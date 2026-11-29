@@ -553,6 +553,36 @@ runTest('Test 21: Wrapped event_result JSON payload with team display_name is pa
     assert.deepStrictEqual(entry.customerIds, [841755, 823143, 1164079]);
 });
 
+runTest('Test 22: Driver names from iRacing (with duplicate numbers or nicknames) are normalized to official website driver names', () => {
+    const rawEntry = {
+        carNumber: '13',
+        teamName: 'GRiD UP Sim Racing',
+        drivers: ['Alexander Cortez', 'Jacob Reid5', 'Matty Roberts'],
+        customerIds: [841755, 823143, 1164079]
+    };
+
+    const lineup = [
+        {
+            carNumber: '13',
+            teamName: 'GRiD UP Sim Racing',
+            carModel: 'Porsche Cup',
+            drivers: ['Jacob Reid', 'Matty Roberts', 'Alex Cortez'],
+            captain: 'Jacob Reid'
+        }
+    ];
+
+    const roster = {
+        'alex-cortez': { name: 'Alex Cortez', iracingId: '841755' },
+        'jacob-reid': { name: 'Jacob Reid', iracingId: '823143' },
+        'matty-roberts': { name: 'Matty Roberts', iracingId: '1164079' }
+    };
+
+    const match = IRacingResultsParser.matchGridUpSquad(rawEntry, lineup, roster);
+    assert.strictEqual(match.isSquad, true);
+    assert.strictEqual(match.matchStatus, 'verified_squad');
+    assert.deepStrictEqual(match.resolvedDrivers, ['Jacob Reid', 'Matty Roberts', 'Alex Cortez']);
+});
+
 console.log(`\nSuite 5 Summary: ${passedTests} Passed, ${failedTests} Failed\n`);
 
 module.exports = {

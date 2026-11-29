@@ -669,6 +669,15 @@
         // ════════════════════════════════════════════════════════════
 
         /**
+         * Cleans iRacing duplicate name suffix digits and trailing whitespace
+         * e.g. "Jacob Reid5" -> "Jacob Reid", "John Doe2" -> "John Doe"
+         */
+        cleanDriverName(name) {
+            if (!name) return '';
+            return String(name).replace(/(?<=[a-zA-Z])\s*\d+$/, '').trim();
+        },
+
+        /**
          * Matches an entry to registered GRiD UP squads and driver profiles
          * @param {Object} entry - Single race result entry
          * @param {Array} lineupTeams - Confirmed lineups from race_lineups/{eventId}
@@ -690,37 +699,7 @@
                 if (d.driverName) nameToDriverMap.set(d.driverName.toLowerCase().trim(), d);
             });
 
-            // 1. Identify matched GRiD UP squad members participating in this entry
-            const matchedDrivers = [];
-            const unknownDrivers = [];
-
-            entry.drivers.forEach((dName, idx) => {
-                const custId = entry.customerIds && entry.customerIds[idx] ? String(entry.customerIds[idx]).trim() : null;
-                let matched = null;
-
-                if (custId && idToDriverMap.has(custId)) {
-                    matched = idToDriverMap.get(custId);
-                } else if (dName && nameToDriverMap.has(dName.toLowerCase().trim())) {
-                    matched = nameToDriverMap.get(dName.toLowerCase().trim());
-                }
-
-                if (matched) {
-                    matchedDrivers.push({
-                        name: dName,
-                        custId,
-                        profile: matched,
-                        isMember: true
-                    });
-                } else {
-                    unknownDrivers.push({
-                        name: dName,
-                        custId,
-                        isMember: false
-                    });
-                }
-            });
-
-            // 2. Check if carNumber matches a confirmed lineup in race_lineups/{eventId}
+            // 1. Check if carNumber matches a confirmed lineup in race_lineups/{eventId}
             const entryCarNum = String(entry.carNumber || '').replace(/[^0-9]/g, '');
             let matchedLineup = null;
 
@@ -729,6 +708,112 @@
                     const lNum = String(t.carNumber || t.number || '').replace(/[^0-9]/g, '');
                     return lNum && lNum === entryCarNum;
                 });
+            }
+
+            // Extract confirmed lineup drivers list if available
+            const lineupDriversList = (matchedLineup && Array.isArray(matchedLineup.drivers)) 
+                ? matchedLineup.drivers.map(d => typeof d === 'string' ? d.trim() : (d.name || '')).filter(Boolean)
+                : [];
+
+            // 2. Identify matched GRiD UP squad members & resolve canonical website names
+            const matchedDrivers = [];
+            const unknownDrivers = [];
+
+            const resolvedDrivers = entry.drivers.map((dName, idx) => {
+                const custId = entry.customerIds && entry.customerIds[idx] ? String(entry.customerIds[idx]).trim() : null;
+                const cleanedDName = this.cleanDriverName(dName);
+                let matched = null;
+                let resolvedCanonicalName = null;
+
+                // Priority 1: Match by iRacing Customer ID (Highest fidelity)
+                if (custId && idToDriverMap.has(custId)) {
+                    matched = idToDriverMap.get(custId);
+                    if (matched && (matched.name || matched.driverName)) {
+                        resolvedCanonicalName = matched.name || matched.driverName;
+                    }
+                }
+
+                // Priority 2: Match against confirmed event lineup drivers
+                if (!resolvedCanonicalName && lineupDriversList.length > 0) {
+                    const exact = lineupDriversList.find(l => l.toLowerCase() === cleanedDName.toLowerCase() || l.toLowerCase() === dName.toLowerCase());
+                    if (exact) {
+                        resolvedCanonicalName = exact;
+                    } else {
+                        // Fuzzy nickname / surname match (e.g. "Alexander Cortez" matches "Alex Cortez")
+                        const fuzzy = lineupDriversList.find(l => {
+                            const lParts = l.trim().toLowerCase().split(/\s+/);
+                            const rParts = cleanedDName.trim().toLowerCase().split(/\s+/);
+                            if (lParts.length > 1 && rParts.length > 1) {
+                                const lSurname = lParts[lParts.length - 1];
+                                const rSurname = rParts[rParts.length - 1];
+                                if (lSurname === rSurname) {
+                                    const lFirst = lParts[0];
+                                    const rFirst = rParts[0];
+                                    if (lFirst.startsWith(rFirst) || rFirst.startsWith(lFirst)) return true;
+                                }
+                            }
+                            return false;
+                        });
+                        if (fuzzy) resolvedCanonicalName = fuzzy;
+                    }
+                }
+
+                // Priority 3: Match by registered driver name (exact or cleaned)
+                if (!matched) {
+                    if (cleanedDName && nameToDriverMap.has(cleanedDName.toLowerCase())) {
+                        matched = nameToDriverMap.get(cleanedDName.toLowerCase());
+                    } else if (dName && nameToDriverMap.has(dName.toLowerCase().trim())) {
+                        matched = nameToDriverMap.get(dName.toLowerCase().trim());
+                    }
+                }
+
+                if (!resolvedCanonicalName && matched) {
+                    resolvedCanonicalName = matched.name || matched.driverName;
+                }
+
+                // Priority 4: Fuzzy roster search (same surname + compatible given name in registered drivers)
+                if (!resolvedCanonicalName) {
+                    for (const prof of driversList) {
+                        const pName = (prof.name || prof.driverName || '').trim();
+                        if (!pName) continue;
+                        const pParts = pName.toLowerCase().split(/\s+/);
+                        const rParts = cleanedDName.toLowerCase().split(/\s+/);
+                        if (pParts.length > 1 && rParts.length > 1 && pParts[pParts.length - 1] === rParts[rParts.length - 1]) {
+                            if (pParts[0].startsWith(rParts[0]) || rParts[0].startsWith(pParts[0])) {
+                                resolvedCanonicalName = pName;
+                                matched = prof;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Fallback: cleaned driver name (stripping trailing iRacing duplicate digits like "Jacob Reid5" -> "Jacob Reid")
+                const finalDriverName = resolvedCanonicalName || cleanedDName || dName;
+
+                if (matched || (resolvedCanonicalName && lineupDriversList.includes(resolvedCanonicalName))) {
+                    matchedDrivers.push({
+                        name: finalDriverName,
+                        originalName: dName,
+                        custId,
+                        profile: matched,
+                        isMember: true
+                    });
+                } else {
+                    unknownDrivers.push({
+                        name: finalDriverName,
+                        originalName: dName,
+                        custId,
+                        isMember: false
+                    });
+                }
+
+                return finalDriverName;
+            });
+
+            // Preserve lineup order if all resolved drivers are in the confirmed lineup (e.g. Captain first)
+            if (lineupDriversList.length > 0 && resolvedDrivers.every(d => lineupDriversList.includes(d))) {
+                resolvedDrivers.sort((a, b) => lineupDriversList.indexOf(a) - lineupDriversList.indexOf(b));
             }
 
             // 3. Fallback team name keyword check
@@ -777,7 +862,8 @@
                 matchedLineup,
                 matchedDrivers,
                 unknownDrivers,
-                resolvedTeamName
+                resolvedTeamName,
+                resolvedDrivers
             };
         },
 

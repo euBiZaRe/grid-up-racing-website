@@ -2210,7 +2210,11 @@ async function renderEventResults(eventId, targetElement) {
         
         let rowsHtml = '';
         docs.forEach(d => {
-            const drivers = Array.isArray(d.drivers) ? d.drivers.join(', ') : (d.drivers || '');
+            const rawDriversList = Array.isArray(d.drivers) ? d.drivers : (d.drivers ? String(d.drivers).split(',') : []);
+            const drivers = rawDriversList
+                .map(s => String(s || '').replace(/(?<=[a-zA-Z])\s*\d+$/, '').trim())
+                .filter(Boolean)
+                .join(', ');
             const finishPos = (d.finish || '-').trim();
             const finishStyle = getFinishPositionStyle(finishPos);
             const finishClass = getFinishPositionClass(finishPos);
@@ -2296,7 +2300,11 @@ async function openEventResultsModal(eventId, eventName = '') {
 
         let rowsHtml = '';
         docs.forEach(d => {
-            const drivers = Array.isArray(d.drivers) ? d.drivers.join(', ') : (d.drivers || '');
+            const rawDriversList = Array.isArray(d.drivers) ? d.drivers : (d.drivers ? String(d.drivers).split(',') : []);
+            const drivers = rawDriversList
+                .map(s => String(s || '').replace(/(?<=[a-zA-Z])\s*\d+$/, '').trim())
+                .filter(Boolean)
+                .join(', ');
             const finishPos = (d.finish || '-').trim();
             const finishStyle = getFinishPositionStyle(finishPos);
             const finishClass = getFinishPositionClass(finishPos);

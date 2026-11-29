@@ -9442,7 +9442,7 @@ body.meeting-mode-active .btn-summary-confirm {
                             teamName: squadMatch.resolvedTeamName || entry.teamName,
                             car: entry.car,
                             carClass: entry.carClass,
-                            drivers: [...entry.drivers],
+                            drivers: (squadMatch.resolvedDrivers && squadMatch.resolvedDrivers.length > 0) ? [...squadMatch.resolvedDrivers] : [...entry.drivers],
                             customerIds: [...entry.customerIds],
                             qualy: entry.qualy || '-',
                             finish: entry.finish,
@@ -9715,6 +9715,10 @@ body.meeting-mode-active .btn-summary-confirm {
                 entry.squadMatch = squadMatch;
                 entry.eventId = targetEvent.id;
                 entry.eventName = targetEvent.name || targetEvent.title || targetEvent.id;
+                if (squadMatch.resolvedTeamName) entry.teamName = squadMatch.resolvedTeamName;
+                if (squadMatch.resolvedDrivers && squadMatch.resolvedDrivers.length > 0) {
+                    entry.drivers = [...squadMatch.resolvedDrivers];
+                }
                 entry.targetDocId = IRacingResultsParser.getDeterministicDocId(
                     targetEvent.id,
                     entry.carNumber,
