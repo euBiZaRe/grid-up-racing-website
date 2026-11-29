@@ -255,7 +255,6 @@
                         incidents: incidents,
                         fastestLap: this.formatLapTime(fastestLap),
                         averageLap: this.formatLapTime(avgLap),
-                        champPoints: champPts,
                         reasonOut: status,
                         drivers: driverName ? [driverName] : [],
                         customerIds: custIdVal ? [custIdVal] : []
@@ -436,7 +435,6 @@
                     fastestLap: this.formatLapTime(bestLapRaw),
                     averageLap: this.formatLapTime(avgLapRaw),
                     reasonOut: status,
-                    champPoints: champPts,
                     drivers,
                     customerIds
                 });

@@ -3223,17 +3223,9 @@ body.meeting-mode-active .btn-summary-confirm {
                                         <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">INCIDENT POINTS (x)</label>
                                         <input type="number" id="result-incidents" placeholder="e.g. 15" class="btn btn-outline" style="width: 100%; text-align: left;" value="0">
                                     </div>
-                                    <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-                                        <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
-                                            <input type="checkbox" id="result-pole"> Class Pole Position (+1 pt)
-                                        </label>
-                                        <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
-                                            <input type="checkbox" id="result-fastest-lap"> Class Fastest Lap (+1 pt)
-                                        </label>
-                                        <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
-                                            <input type="checkbox" id="result-fewest-incidents"> Fewest X's (+1 pt)
-                                        </label>
-                                    </div>
+                                    <input type="checkbox" id="result-pole" style="display: none;">
+                                    <input type="checkbox" id="result-fastest-lap" style="display: none;">
+                                    <input type="checkbox" id="result-fewest-incidents" style="display: none;">
                                 </div>
                             </div>
                             <button onclick="saveRaceResult()" class="btn btn-primary" style="margin-top: 1.5rem; width: 100%;">SAVE TEAM RESULT</button>
@@ -3338,7 +3330,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                         <th style="width: 70px; text-align: center;">Laps</th>
                                         <th style="width: 60px; text-align: center;">Inc</th>
                                         <th style="min-width: 100px;">Fastest Lap</th>
-                                        <th style="min-width: 150px;">Bonuses</th>
+                                        <th style="width: 80px; text-align: center;">Laps Lead</th>
                                         <th style="min-width: 110px;">Status / Conflict</th>
                                     </tr>
                                 </thead>
@@ -9464,12 +9456,8 @@ body.meeting-mode-active .btn-summary-confirm {
                             fastestLap: entry.fastestLap,
                             averageLap: entry.averageLap,
                             reasonOut: entry.reasonOut,
-                            champPoints: entry.champPoints,
                             split: parsedRace.split || 1,
-                            sof: parsedRace.sof || 0,
-                            polePosition: (entry.startingPosition === 1 || entry.qualy === 'P1'),
-                            fastestLapBonus: false,
-                            fewestIncidents: false
+                            sof: parsedRace.sof || 0
                         };
                     });
 
@@ -9652,18 +9640,8 @@ body.meeting-mode-active .btn-summary-confirm {
                         <td style="font-family: monospace; font-size: 0.75rem; color: #00cfff;">
                             ${entry.fastestLap || '-'}
                         </td>
-                        <td>
-                            <div style="display: flex; flex-direction: column; gap: 2px; font-size: 0.68rem;">
-                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                                    <input type="checkbox" ${entry.polePosition ? 'checked' : ''} onchange="updateStagedEntryField(${idx}, 'polePosition', this.checked)"> Pole (+1)
-                                </label>
-                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                                    <input type="checkbox" ${entry.fastestLapBonus ? 'checked' : ''} onchange="updateStagedEntryField(${idx}, 'fastestLapBonus', this.checked)"> Fast Lap (+1)
-                                </label>
-                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
-                                    <input type="checkbox" ${entry.fewestIncidents ? 'checked' : ''} onchange="updateStagedEntryField(${idx}, 'fewestIncidents', this.checked)"> Clean (+1)
-                                </label>
-                            </div>
+                        <td style="text-align: center; font-weight: 700; color: ${entry.lapsLead > 0 ? '#34d399' : 'var(--text-muted)'};">
+                            ${entry.lapsLead || 0}
                         </td>
                         <td>
                             <div style="font-size: 0.72rem; color: #94a3b8;">${entry.reasonOut || 'Running'}</div>
@@ -9785,7 +9763,7 @@ body.meeting-mode-active .btn-summary-confirm {
             const targetEventName = CURRENT_MATCHED_EVENT.name || CURRENT_MATCHED_EVENT.title || targetEventId;
             const subsessionId = CURRENT_PARSED_RACE ? String(CURRENT_PARSED_RACE.subsessionId || '') : '';
 
-            const confirmMsg = `Confirm results import for "${targetEventName}"?\n\n- ${entriesToSave.length} entry/entries will be written to event_results\n- Deterministic Doc IDs will be used to prevent duplicate championship points.\n\nProceed?`;
+            const confirmMsg = `Confirm results import for "${targetEventName}"?\n\n- ${entriesToSave.length} entry/entries will be written to event_results\n- Deterministic Doc IDs will be used to ensure idempotent records.\n\nProceed?`;
             if (!confirm(confirmMsg)) return;
 
             const saveBtn = document.getElementById('btn-save-staged-results');
@@ -9822,12 +9800,8 @@ body.meeting-mode-active .btn-summary-confirm {
                         fastestLap: entry.fastestLap || '-',
                         averageLap: entry.averageLap || '-',
                         reasonOut: entry.reasonOut || 'Running',
-                        champPoints: parseInt(entry.champPoints, 10) || 0,
                         split: String(entry.split || '1'),
                         sof: String(entry.sof || '0'),
-                        polePosition: Boolean(entry.polePosition),
-                        fastestLapBonus: Boolean(entry.fastestLapBonus),
-                        fewestIncidents: Boolean(entry.fewestIncidents),
                         subsessionId: subsessionId || null,
                         sessionId: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.sessionId || null) : null,
                         source: CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.source : 'iracing_export',
