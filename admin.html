@@ -9773,9 +9773,30 @@ body.meeting-mode-active .btn-summary-confirm {
             }
 
             try {
+                // Ensure Firebase Auth is initialized and user is logged in
+                let currentUser = (window.auth && window.auth.currentUser) ? window.auth.currentUser : (typeof auth !== 'undefined' ? auth.currentUser : null);
+                if (!currentUser && window.auth && typeof window.auth.onAuthStateChanged === 'function') {
+                    currentUser = await new Promise(resolve => {
+                        const unsub = window.auth.onAuthStateChanged(user => {
+                            unsub();
+                            resolve(user);
+                        });
+                        setTimeout(() => resolve(null), 1500);
+                    });
+                }
+
+                if (!currentUser) {
+                    alert("⚠️ Authentication required: You are currently not signed in to Firebase. Please refresh the page and ensure you are logged in as an Admin before saving.");
+                    if (saveBtn) {
+                        saveBtn.disabled = false;
+                        saveBtn.textContent = '💾 Confirm & Write Results to Firebase';
+                    }
+                    return;
+                }
+
+                const adminUid = currentUser.uid;
                 const batch = db.batch();
                 const nowTimestamp = firebase.firestore.FieldValue.serverTimestamp();
-                const adminUid = (auth.currentUser ? auth.currentUser.uid : 'MasterAdmin');
 
                 entriesToSave.forEach(entry => {
                     const docRef = db.collection("event_results").doc(entry.targetDocId);
@@ -9813,29 +9834,34 @@ body.meeting-mode-active .btn-summary-confirm {
                     batch.set(docRef, payload, { merge: true });
                 });
 
-                // Write import audit history entry
-                const historyRef = db.collection("results_import_history").doc();
-                batch.set(historyRef, {
-                    subsessionId: subsessionId || 'N/A',
-                    eventId: targetEventId,
-                    eventName: targetEventName,
-                    trackName: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.trackName || '') : '',
-                    source: CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.source : 'iracing_export',
-                    importedAt: nowTimestamp,
-                    importedBy: adminUid,
-                    importedByName: (auth.currentUser ? (auth.currentUser.displayName || auth.currentUser.email) : 'Master Admin'),
-                    entriesCount: entriesToSave.length,
-                    entriesSummary: entriesToSave.map(e => ({
-                        docId: e.targetDocId,
-                        carNumber: e.carNumber,
-                        teamName: e.teamName,
-                        finish: e.finish,
-                        drivers: e.drivers
-                    })),
-                    status: 'success'
-                });
-
+                // Primary write: commit event_results
                 await batch.commit();
+
+                // Non-blocking secondary write: record audit history if rules allow
+                try {
+                    const historyRef = db.collection("results_import_history").doc();
+                    await historyRef.set({
+                        subsessionId: subsessionId || 'N/A',
+                        eventId: targetEventId,
+                        eventName: targetEventName,
+                        trackName: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.trackName || '') : '',
+                        source: CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.source : 'iracing_export',
+                        importedAt: nowTimestamp,
+                        importedBy: adminUid,
+                        importedByName: (currentUser.displayName || currentUser.email || 'Admin'),
+                        entriesCount: entriesToSave.length,
+                        entriesSummary: entriesToSave.map(e => ({
+                            docId: e.targetDocId,
+                            carNumber: e.carNumber,
+                            teamName: e.teamName,
+                            finish: e.finish,
+                            drivers: e.drivers
+                        })),
+                        status: 'success'
+                    });
+                } catch (histErr) {
+                    console.warn("Audit history log write skipped (waiting for rules deployment):", histErr);
+                }
 
                 alert(`🎉 Successfully imported ${entriesToSave.length} race results into "${targetEventName}"!\nWebsite event pages, trophy rooms, and standings are automatically updated.`);
 
