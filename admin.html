@@ -3154,82 +3154,229 @@ body.meeting-mode-active .btn-summary-confirm {
 
             <!-- Race Results Portal Section -->
             <div id="section-race-results" class="tab-content" style="display: none;">
-                <div class="grid" style="grid-template-columns: 1fr 2fr; gap: 2rem; align-items: start;">
-                    <div class="glass" style="padding: 2.5rem;">
-                        <h3 style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">ADD RACE RESULT</h3>
-                        <div style="display: grid; gap: 1.5rem;">
-                            <div>
-                                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">EVENT</label>
-                                <select id="result-event-selector" class="btn btn-outline" style="width: 100%; text-align: left; padding: 1rem; cursor: pointer;" onchange="loadEventResults()">
-                                    <option value="">-- Choose Event --</option>
-                                </select>
-                            </div>
-                            <div id="result-lineup-picker-container" style="display: none;">
-                                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">AUTOFILL FROM CONFIRMED LINEUP</label>
-                                <select id="result-lineup-picker" class="btn btn-outline" style="width: 100%; text-align: left; padding: 0.75rem; border-color: rgba(0, 207, 255, 0.4);" onchange="applyRaceResultLineup(this.value)">
-                                    <option value="">-- Select Confirmed Team --</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">TEAM NAME</label>
-                                <input type="text" id="result-team-name" placeholder="e.g. GRiD UP #77" class="btn btn-outline" style="width: 100%; text-align: left;">
-                            </div>
-                            <div>
-                                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">CAR</label>
-                                <input type="text" id="result-car" placeholder="e.g. Dallara IR18" class="btn btn-outline" style="width: 100%; text-align: left;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <!-- Results Section Sub-Navigation Header -->
+                <div style="display: flex; gap: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 1.25rem; margin-bottom: 2rem; align-items: center; justify-content: space-between; flex-wrap: wrap;">
+                    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+                        <button type="button" id="btn-results-subtab-manual" onclick="switchResultsSubTab('manual')" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700;">Manual Entry</button>
+                        <button type="button" id="btn-results-subtab-import" onclick="switchResultsSubTab('import')" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 6px; border-color: rgba(168,85,247,0.45);"><span style="color: #c084fc;">⚡</span> Import iRacing Results</button>
+                        <button type="button" id="btn-results-subtab-history" onclick="switchResultsSubTab('history')" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 6px; border-color: rgba(0,207,255,0.35);"><span style="color: #00cfff;">📋</span> Import History & Audit</button>
+                    </div>
+                    <div style="font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+                        <span>Auto-Importer:</span>
+                        <span style="background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); border-radius: 4px; padding: 2px 7px; font-weight: 700; font-family: monospace;">.JSON</span>
+                        <span style="background: rgba(0,207,255,0.15); color: #00cfff; border: 1px solid rgba(0,207,255,0.3); border-radius: 4px; padding: 2px 7px; font-weight: 700; font-family: monospace;">.CSV</span>
+                    </div>
+                </div>
+
+                <!-- 1. MANUAL ENTRY SUB-SECTION (Preserved) -->
+                <div id="results-subsect-manual">
+                    <div class="grid" style="grid-template-columns: 1fr 2fr; gap: 2rem; align-items: start;">
+                        <div class="glass" style="padding: 2.5rem;">
+                            <h3 style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">ADD RACE RESULT</h3>
+                            <div style="display: grid; gap: 1.5rem;">
                                 <div>
-                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">SPLIT</label>
-                                    <input type="number" id="result-split" class="btn btn-outline" style="width: 100%; text-align: left;">
+                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">EVENT</label>
+                                    <select id="result-event-selector" class="btn btn-outline" style="width: 100%; text-align: left; padding: 1rem; cursor: pointer;" onchange="loadEventResults()">
+                                        <option value="">-- Choose Event --</option>
+                                    </select>
+                                </div>
+                                <div id="result-lineup-picker-container" style="display: none;">
+                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">AUTOFILL FROM CONFIRMED LINEUP</label>
+                                    <select id="result-lineup-picker" class="btn btn-outline" style="width: 100%; text-align: left; padding: 0.75rem; border-color: rgba(0, 207, 255, 0.4);" onchange="applyRaceResultLineup(this.value)">
+                                        <option value="">-- Select Confirmed Team --</option>
+                                    </select>
                                 </div>
                                 <div>
-                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">SOF</label>
-                                    <input type="number" id="result-sof" class="btn btn-outline" style="width: 100%; text-align: left;">
-                                </div>
-                            </div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                                <div>
-                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">QUALY</label>
-                                    <input type="text" id="result-qualy" class="btn btn-outline" style="width: 100%; text-align: left;" placeholder="e.g. P1">
+                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">TEAM NAME</label>
+                                    <input type="text" id="result-team-name" placeholder="e.g. GRiD UP #77" class="btn btn-outline" style="width: 100%; text-align: left;">
                                 </div>
                                 <div>
-                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">FINISH</label>
-                                    <input type="text" id="result-finish" class="btn btn-outline" style="width: 100%; text-align: left;" placeholder="e.g. P4">
+                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">CAR</label>
+                                    <input type="text" id="result-car" placeholder="e.g. Dallara IR18" class="btn btn-outline" style="width: 100%; text-align: left;">
                                 </div>
-                            </div>
-                            <div>
-                                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">DRIVERS (Comma separated)</label>
-                                <input type="text" id="result-drivers" placeholder="Driver 1, Driver 2..." class="btn btn-outline" style="width: 100%; text-align: left;">
-                            </div>
-                            <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 1rem;">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                    <div>
+                                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">SPLIT</label>
+                                        <input type="number" id="result-split" class="btn btn-outline" style="width: 100%; text-align: left;">
+                                    </div>
+                                    <div>
+                                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">SOF</label>
+                                        <input type="number" id="result-sof" class="btn btn-outline" style="width: 100%; text-align: left;">
+                                    </div>
+                                </div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                                    <div>
+                                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">QUALY</label>
+                                        <input type="text" id="result-qualy" class="btn btn-outline" style="width: 100%; text-align: left;" placeholder="e.g. P1">
+                                    </div>
+                                    <div>
+                                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">FINISH</label>
+                                        <input type="text" id="result-finish" class="btn btn-outline" style="width: 100%; text-align: left;" placeholder="e.g. P4">
+                                    </div>
+                                </div>
                                 <div>
-                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">INCIDENT POINTS (x)</label>
-                                    <input type="number" id="result-incidents" placeholder="e.g. 15" class="btn btn-outline" style="width: 100%; text-align: left;" value="0">
+                                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">DRIVERS (Comma separated)</label>
+                                    <input type="text" id="result-drivers" placeholder="Driver 1, Driver 2..." class="btn btn-outline" style="width: 100%; text-align: left;">
                                 </div>
-                                <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
-                                    <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
-                                        <input type="checkbox" id="result-pole"> Class Pole Position (+1 pt)
-                                    </label>
-                                    <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
-                                        <input type="checkbox" id="result-fastest-lap"> Class Fastest Lap (+1 pt)
-                                    </label>
-                                    <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
-                                        <input type="checkbox" id="result-fewest-incidents"> Fewest X's (+1 pt)
-                                    </label>
+                                <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-top: 1rem;">
+                                    <div>
+                                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">INCIDENT POINTS (x)</label>
+                                        <input type="number" id="result-incidents" placeholder="e.g. 15" class="btn btn-outline" style="width: 100%; text-align: left;" value="0">
+                                    </div>
+                                    <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                                        <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
+                                            <input type="checkbox" id="result-pole"> Class Pole Position (+1 pt)
+                                        </label>
+                                        <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
+                                            <input type="checkbox" id="result-fastest-lap"> Class Fastest Lap (+1 pt)
+                                        </label>
+                                        <label style="display:flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-main); cursor: pointer;">
+                                            <input type="checkbox" id="result-fewest-incidents"> Fewest X's (+1 pt)
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onclick="saveRaceResult()" class="btn btn-primary" style="margin-top: 1.5rem; width: 100%;">SAVE TEAM RESULT</button>
+                        </div>
+
+                        <!-- Results List for selected event -->
+                        <div class="glass" style="padding: 2.5rem;">
+                            <h3 style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">EVENT RESULTS TABLE</h3>
+                            <div id="admin-results-list" class="grid" style="grid-template-columns: 1fr; gap: 1rem;">
+                                <p style="text-align: center; color: var(--text-muted);">Select an event to view/edit results.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. AUTOMATED iRACING IMPORTER SUB-SECTION -->
+                <div id="results-subsect-import" style="display: none;">
+                    <!-- Drag & Drop Upload Zone -->
+                    <div id="results-dropzone" 
+                         style="border: 2px dashed rgba(168,85,247,0.45); border-radius: 12px; padding: 3.5rem 2rem; text-align: center; background: radial-gradient(circle at center, rgba(121,40,202,0.1) 0%, rgba(5,7,15,0.7) 100%); cursor: pointer; transition: all 0.25s ease;"
+                         ondragover="handleResultsDragOver(event)" 
+                         ondragleave="handleResultsDragLeave(event)" 
+                         ondrop="handleResultsDrop(event)" 
+                         onclick="document.getElementById('results-file-input').click()">
+                        <input type="file" id="results-file-input" accept=".json,.csv" style="display: none;" onchange="handleResultsFileSelect(event)">
+                        <div style="font-size: 3.2rem; margin-bottom: 0.75rem; filter: drop-shadow(0 0 15px rgba(168,85,247,0.5));">📁</div>
+                        <h3 style="color: #fff; font-size: 1.25rem; font-weight: 800; margin-bottom: 0.5rem; letter-spacing: 0.5px;">Drop iRacing Exported Results File (.JSON / .CSV)</h3>
+                        <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 580px; margin: 0 auto 1.5rem; line-height: 1.5;">
+                            Drop an official iRacing subsession results export here or click to browse. The engine automatically matches the scheduled GRiD UP event, extracts multi-driver lineups, and detects squad cars.
+                        </p>
+                        <div style="display: inline-flex; gap: 1rem; align-items: center; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); border-radius: 30px; padding: 0.45rem 1.4rem; font-size: 0.78rem; color: #cbd5e1; flex-wrap: wrap; justify-content: center;">
+                            <span style="color: #34d399; font-weight: 700;">✓ Subsession JSON & CSV</span>
+                            <span>•</span>
+                            <span style="color: #c084fc; font-weight: 700;">✓ Multi-Driver Endurance Stints</span>
+                            <span>•</span>
+                            <span style="color: #00cfff; font-weight: 700;">✓ Multiclass Standings</span>
+                            <span>•</span>
+                            <span style="color: #fbbf24; font-weight: 700;">✓ Duplicate Guard</span>
+                        </div>
+                    </div>
+
+                    <!-- Processing / Parse Status Message -->
+                    <div id="results-import-status" style="display: none; margin-top: 1.5rem; padding: 1rem 1.5rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600;"></div>
+
+                    <!-- STAGING & PREVIEW CONTAINER -->
+                    <div id="results-staging-container" style="display: none; margin-top: 2rem;">
+                        <!-- Matched Event & Race Summary Card -->
+                        <div class="glass" style="padding: 1.75rem 2rem; margin-bottom: 1.75rem; border: 1px solid rgba(168,85,247,0.3); background: rgba(15,10,25,0.65);">
+                            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5rem; flex-wrap: wrap;">
+                                <div style="flex: 1; min-width: 280px;">
+                                    <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem; flex-wrap: wrap;">
+                                        <span id="staging-confidence-badge" class="badge" style="background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid #10b981; font-weight: 800; padding: 4px 10px; font-size: 0.75rem;">🟢 High Confidence Match (95%)</span>
+                                        <span id="staging-source-badge" style="background: rgba(255,255,255,0.06); color: var(--text-muted); padding: 3px 8px; border-radius: 4px; font-size: 0.72rem; font-family: monospace;">iRacing Subsession JSON</span>
+                                    </div>
+                                    <h2 id="staging-event-title" style="color: #fff; font-size: 1.35rem; margin: 0 0 0.5rem; letter-spacing: -0.3px;">Daytona 24 Hours</h2>
+                                    <div id="staging-event-meta" style="display: flex; gap: 1.25rem; font-size: 0.8rem; color: var(--text-muted); flex-wrap: wrap;">
+                                        <span>📍 <strong id="staging-meta-track" style="color: #fff;">Daytona International Speedway - Road Course</strong></span>
+                                        <span>📅 <strong id="staging-meta-date" style="color: #fff;">Jan 18, 2026</strong></span>
+                                        <span>🆔 Subsession: <strong id="staging-meta-subsession" style="color: #c084fc; font-family: monospace;">71294821</strong></span>
+                                        <span>⚡ SOF: <strong id="staging-meta-sof" style="color: #00cfff;">2,850</strong> (Split 1)</span>
+                                    </div>
+                                    <div id="staging-match-reasons" style="margin-top: 0.75rem; font-size: 0.74rem; color: #94a3b8; line-height: 1.4;"></div>
+                                </div>
+
+                                <!-- Manual Override Event Selector -->
+                                <div style="min-width: 260px;">
+                                    <label style="display: block; font-size: 0.7rem; color: #c084fc; font-weight: 800; letter-spacing: 1px; margin-bottom: 0.4rem;">MANUAL EVENT OVERRIDE</label>
+                                    <select id="staging-event-override-select" class="btn btn-outline" style="width: 100%; text-align: left; padding: 0.75rem; font-size: 0.82rem; border-color: rgba(168,85,247,0.4);" onchange="handleStagingEventOverride(this.value)">
+                                        <option value="">-- Change Target Event --</option>
+                                    </select>
+                                    <p style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.35rem;">Change if auto-match picked the wrong round or track.</p>
                                 </div>
                             </div>
                         </div>
-                        <button onclick="saveRaceResult()" class="btn btn-primary" style="margin-top: 1.5rem; width: 100%;">SAVE TEAM RESULT</button>
-                    </div>
 
-                <!-- Results List for selected event -->
-                <div class="glass" style="padding: 2.5rem;">
-                    <h3 style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">EVENT RESULTS TABLE</h3>
-                    <div id="admin-results-list" class="grid" style="grid-template-columns: 1fr; gap: 1rem;">
-                        <p style="text-align: center; color: var(--text-muted);">Select an event to view/edit results.</p>
+                        <!-- Staging Table Controls -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap;">
+                            <div style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #fff; cursor: pointer; font-weight: 700; background: rgba(255,255,255,0.05); padding: 6px 14px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);">
+                                    <input type="checkbox" id="staging-filter-squad-only" checked onchange="toggleStagingSquadFilter(this.checked)">
+                                    <span>Import GRiD UP Squad Entries Only (<strong id="staging-squad-count">0</strong>)</span>
+                                </label>
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">Total entries in file: <strong id="staging-total-count" style="color: #fff;">0</strong></span>
+                            </div>
+                            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                <button type="button" onclick="selectAllStagedEntries(true)" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.4rem 0.8rem;">Select All</button>
+                                <button type="button" onclick="selectAllStagedEntries(false)" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.4rem 0.8rem;">Deselect All</button>
+                            </div>
+                        </div>
+
+                        <!-- Staged Entries Table -->
+                        <div class="glass" style="padding: 1.5rem; overflow-x: auto;">
+                            <table class="claims-table" style="font-size: 0.8rem; width: 100%; border-collapse: separate; border-spacing: 0 4px;">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40px; text-align: center;">Import</th>
+                                        <th style="width: 70px;">Car #</th>
+                                        <th style="min-width: 170px;">Team / Entry</th>
+                                        <th style="min-width: 110px;">Class</th>
+                                        <th style="min-width: 220px;">Drivers (Stint / Car Sharing)</th>
+                                        <th style="width: 90px; text-align: center;">Qualy / Finish</th>
+                                        <th style="width: 70px; text-align: center;">Laps</th>
+                                        <th style="width: 60px; text-align: center;">Inc</th>
+                                        <th style="min-width: 100px;">Fastest Lap</th>
+                                        <th style="min-width: 150px;">Bonuses</th>
+                                        <th style="min-width: 110px;">Status / Conflict</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="staging-entries-tbody">
+                                    <!-- Rendered dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <!-- Staging Action Footer -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-top: 1.75rem; flex-wrap: wrap;">
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                                <span>Target Firestore Collection: <code style="color: #a855f7;">event_results/{eventId}_{carNumber}_{subsessionId}</code></span>
+                            </div>
+                            <div style="display: flex; gap: 1rem; align-items: center;">
+                                <button type="button" onclick="clearResultsStaging()" class="btn btn-outline" style="padding: 0.75rem 1.5rem; font-weight: 700;">Cancel</button>
+                                <button type="button" id="btn-save-staged-results" onclick="confirmAndSaveImportedResults()" class="btn btn-primary" style="padding: 0.75rem 2rem; font-weight: 800; font-size: 0.9rem; background: linear-gradient(135deg, #7928ca 0%, #a855f7 100%); box-shadow: 0 0 25px rgba(168,85,247,0.4);">
+                                    💾 Confirm & Write Results to Firebase
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
+
+                <!-- 3. IMPORT HISTORY & AUDIT SUB-SECTION -->
+                <div id="results-subsect-history" style="display: none;">
+                    <div class="glass" style="padding: 2rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+                            <div>
+                                <h3 style="color: var(--primary); margin: 0 0 0.35rem; font-size: 1rem; letter-spacing: 1px;">RESULTS IMPORT AUDIT HISTORY</h3>
+                                <p style="color: var(--text-muted); font-size: 0.75rem; margin: 0;">Log of automated iRacing subsession imports, entries written, and rollback capabilities.</p>
+                            </div>
+                            <button type="button" onclick="loadResultsImportHistory()" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.4rem 1rem;">🔄 Refresh History</button>
+                        </div>
+                        <div id="results-history-table-container">
+                            <p style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading import history...</p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -3846,6 +3993,7 @@ body.meeting-mode-active .btn-summary-confirm {
     <script defer src="js/auth.js?v=20261124v2"></script>
     <script defer src="script.js?v=20261124v2"></script>
     <script defer src="js/stint-planner.js?v=2"></script>
+    <script defer src="js/iracing-results-parser.js?v=20261129"></script>
     <script>
         // Additional Admin Logic
         async function loadClaims() {
@@ -9104,6 +9252,749 @@ body.meeting-mode-active .btn-summary-confirm {
                 loadEventResults();
             } catch (e) {
                 alert("Error deleting: " + e.message);
+            }
+        }
+
+        // ============================================================
+        // AUTOMATED iRACING RESULTS IMPORTER & AUDIT CONTROLLER
+        // ============================================================
+        let CURRENT_PARSED_RACE = null;
+        let CURRENT_MATCHED_EVENT = null;
+        let CURRENT_STAGED_ENTRIES = [];
+        let STAGING_SHOW_SQUAD_ONLY = true;
+
+        function switchResultsSubTab(tabName) {
+            const manualSub = document.getElementById('results-subsect-manual');
+            const importSub = document.getElementById('results-subsect-import');
+            const historySub = document.getElementById('results-subsect-history');
+
+            const btnManual = document.getElementById('btn-results-subtab-manual');
+            const btnImport = document.getElementById('btn-results-subtab-import');
+            const btnHistory = document.getElementById('btn-results-subtab-history');
+
+            if (!manualSub || !importSub || !historySub) return;
+
+            // Reset tabs
+            manualSub.style.display = 'none';
+            importSub.style.display = 'none';
+            historySub.style.display = 'none';
+
+            if (btnManual) { btnManual.className = 'btn btn-outline'; btnManual.style.background = ''; }
+            if (btnImport) { btnImport.className = 'btn btn-outline'; btnImport.style.background = ''; }
+            if (btnHistory) { btnHistory.className = 'btn btn-outline'; btnHistory.style.background = ''; }
+
+            if (tabName === 'import') {
+                importSub.style.display = 'block';
+                if (btnImport) { btnImport.className = 'btn btn-primary'; btnImport.style.background = 'linear-gradient(135deg, #7928ca 0%, #a855f7 100%)'; }
+            } else if (tabName === 'history') {
+                historySub.style.display = 'block';
+                if (btnHistory) { btnHistory.className = 'btn btn-primary'; btnHistory.style.background = '#00cfff'; btnHistory.style.color = '#000'; }
+                loadResultsImportHistory();
+            } else {
+                manualSub.style.display = 'block';
+                if (btnManual) { btnManual.className = 'btn btn-primary'; }
+            }
+        }
+
+        // Drag & Drop handlers
+        function handleResultsDragOver(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const dropzone = document.getElementById('results-dropzone');
+            if (dropzone) {
+                dropzone.style.borderColor = '#00cfff';
+                dropzone.style.background = 'rgba(0, 207, 255, 0.12)';
+                dropzone.style.boxShadow = '0 0 30px rgba(0, 207, 255, 0.25)';
+            }
+        }
+
+        function handleResultsDragLeave(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const dropzone = document.getElementById('results-dropzone');
+            if (dropzone) {
+                dropzone.style.borderColor = 'rgba(168,85,247,0.45)';
+                dropzone.style.background = 'radial-gradient(circle at center, rgba(121,40,202,0.1) 0%, rgba(5,7,15,0.7) 100%)';
+                dropzone.style.boxShadow = 'none';
+            }
+        }
+
+        function handleResultsDrop(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            handleResultsDragLeave(e);
+            const files = e.dataTransfer ? e.dataTransfer.files : null;
+            if (files && files.length > 0) {
+                processUploadedResultsFile(files[0]);
+            }
+        }
+
+        function handleResultsFileSelect(e) {
+            const files = e.target.files;
+            if (files && files.length > 0) {
+                processUploadedResultsFile(files[0]);
+            }
+        }
+
+        function showResultsImportStatus(msg, type = 'info') {
+            const statusEl = document.getElementById('results-import-status');
+            if (!statusEl) return;
+            statusEl.style.display = 'block';
+            if (type === 'error') {
+                statusEl.style.background = 'rgba(239, 68, 68, 0.15)';
+                statusEl.style.border = '1px solid #ef4444';
+                statusEl.style.color = '#fca5a5';
+            } else if (type === 'success') {
+                statusEl.style.background = 'rgba(16, 185, 129, 0.15)';
+                statusEl.style.border = '1px solid #10b981';
+                statusEl.style.color = '#6ee7b7';
+            } else {
+                statusEl.style.background = 'rgba(168, 85, 247, 0.15)';
+                statusEl.style.border = '1px solid #a855f7';
+                statusEl.style.color = '#e9d5ff';
+            }
+            statusEl.innerHTML = msg;
+        }
+
+        async function processUploadedResultsFile(file) {
+            if (!file) return;
+            const validExts = ['.json', '.csv'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+            if (!validExts.includes(fileExt)) {
+                showResultsImportStatus(`⚠️ Unsupported file type "${fileExt}". Please upload an iRacing exported .JSON or .CSV file.`, 'error');
+                return;
+            }
+
+            if (file.size > 20 * 1024 * 1024) {
+                showResultsImportStatus("⚠️ File size exceeds 20MB limit.", 'error');
+                return;
+            }
+
+            showResultsImportStatus(`⏳ Parsing ${file.name} and matching scheduled GRiD UP events...`, 'info');
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const content = e.target.result;
+                    if (typeof IRacingResultsParser === 'undefined') {
+                        throw new Error("Results Parser engine not loaded. Please refresh the page.");
+                    }
+
+                    // 1. Parse File
+                    const parsedRace = IRacingResultsParser.parseFile(content, file.name);
+                    CURRENT_PARSED_RACE = parsedRace;
+
+                    if (!parsedRace.entries || parsedRace.entries.length === 0) {
+                        throw new Error("File parsed successfully but contained 0 race entries.");
+                    }
+
+                    // 2. Ensure ALL_EVENTS is loaded
+                    if (!ALL_EVENTS || ALL_EVENTS.length === 0) {
+                        try {
+                            const evtSnap = await db.collection("events").get();
+                            ALL_EVENTS = [];
+                            evtSnap.forEach(d => ALL_EVENTS.push({ id: d.id, ...d.data() }));
+                        } catch (err) {
+                            console.warn("Could not reload events:", err);
+                        }
+                    }
+
+                    // 3. Ensure Driver Roster is cached for customer ID matching
+                    if (!ROSTER_CACHE || Object.keys(ROSTER_CACHE).length === 0) {
+                        try {
+                            const dSnap = await db.collection("drivers").get();
+                            ROSTER_CACHE = {};
+                            dSnap.forEach(doc => { ROSTER_CACHE[doc.id] = doc.data(); });
+                        } catch (err) {
+                            console.warn("Could not reload drivers roster:", err);
+                        }
+                    }
+
+                    // 4. Automatic Event Matching
+                    const matchResult = IRacingResultsParser.matchEvent(parsedRace, ALL_EVENTS);
+                    CURRENT_MATCHED_EVENT = matchResult.matchedEvent || (matchResult.candidates[0] ? matchResult.candidates[0].event : null);
+
+                    // 5. Load Confirmed Lineup for matched event if available
+                    let lineupTeams = [];
+                    if (CURRENT_MATCHED_EVENT && CURRENT_MATCHED_EVENT.id) {
+                        try {
+                            const lineupDoc = await db.collection("race_lineups").doc(CURRENT_MATCHED_EVENT.id).get();
+                            if (lineupDoc.exists && Array.isArray(lineupDoc.data().teams)) {
+                                lineupTeams = lineupDoc.data().teams;
+                            }
+                        } catch (err) {
+                            console.warn("Could not load event lineup for staging:", err);
+                        }
+                    }
+
+                    // 6. Stage entries & match squads
+                    CURRENT_STAGED_ENTRIES = parsedRace.entries.map((entry, idx) => {
+                        const squadMatch = IRacingResultsParser.matchGridUpSquad(entry, lineupTeams, ROSTER_CACHE);
+                        const targetEventId = CURRENT_MATCHED_EVENT ? CURRENT_MATCHED_EVENT.id : 'unassigned-event';
+                        const carNum = entry.carNumber || '';
+                        const docId = IRacingResultsParser.getDeterministicDocId(
+                            targetEventId, 
+                            carNum, 
+                            parsedRace.subsessionId, 
+                            entry.teamName
+                        );
+
+                        return {
+                            index: idx,
+                            selected: squadMatch.isSquad, // preselect GRiD UP entries by default
+                            squadMatch,
+                            eventId: targetEventId,
+                            eventName: CURRENT_MATCHED_EVENT ? (CURRENT_MATCHED_EVENT.name || CURRENT_MATCHED_EVENT.title || targetEventId) : 'Unassigned',
+                            targetDocId: docId,
+                            carNumber: carNum,
+                            teamName: squadMatch.resolvedTeamName || entry.teamName,
+                            car: entry.car,
+                            carClass: entry.carClass,
+                            drivers: [...entry.drivers],
+                            customerIds: [...entry.customerIds],
+                            qualy: entry.qualy || '-',
+                            finish: entry.finish,
+                            classFinish: entry.classFinish,
+                            finishPositionOverall: entry.finishPositionOverall,
+                            finishPositionInClass: entry.finishPositionInClass,
+                            startingPosition: entry.startingPosition,
+                            lapsCompleted: entry.lapsCompleted,
+                            lapsLead: entry.lapsLead,
+                            incidents: entry.incidents,
+                            fastestLap: entry.fastestLap,
+                            averageLap: entry.averageLap,
+                            reasonOut: entry.reasonOut,
+                            champPoints: entry.champPoints,
+                            split: parsedRace.split || 1,
+                            sof: parsedRace.sof || 0,
+                            polePosition: (entry.startingPosition === 1 || entry.qualy === 'P1'),
+                            fastestLapBonus: false,
+                            fewestIncidents: false
+                        };
+                    });
+
+                    // 7. Check conflicts against existing Firestore results
+                    if (CURRENT_MATCHED_EVENT && CURRENT_MATCHED_EVENT.id) {
+                        try {
+                            const resSnap = await db.collection("event_results").where("eventId", "==", CURRENT_MATCHED_EVENT.id).get();
+                            const existing = [];
+                            resSnap.forEach(d => existing.push({ id: d.id, ...d.data() }));
+                            CURRENT_STAGED_ENTRIES = IRacingResultsParser.checkConflicts(CURRENT_STAGED_ENTRIES, existing);
+                        } catch (eConflict) {
+                            console.warn("Conflict pre-flight check warning:", eConflict);
+                        }
+                    }
+
+                    showResultsImportStatus(`✅ File processed: ${parsedRace.entries.length} race entries parsed from ${file.name}. Review staged data below.`, 'success');
+                    renderStagingUI(matchResult);
+
+                } catch (err) {
+                    console.error("Error processing results file:", err);
+                    showResultsImportStatus(`❌ Parsing Error: ${err.message}`, 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function renderStagingUI(matchResult) {
+            const container = document.getElementById('results-staging-container');
+            if (!container) return;
+            container.style.display = 'block';
+
+            // Populate manual override selector
+            const overrideSelect = document.getElementById('staging-event-override-select');
+            if (overrideSelect && Array.isArray(ALL_EVENTS)) {
+                overrideSelect.innerHTML = '<option value="">-- Change Target Event --</option>' + 
+                    ALL_EVENTS.map(evt => `<option value="${evt.id}" ${CURRENT_MATCHED_EVENT && CURRENT_MATCHED_EVENT.id === evt.id ? 'selected' : ''}>${evt.name || evt.id} (${evt.track || 'Track TBD'})</option>`).join('');
+            }
+
+            // Update matched card details
+            const badgeEl = document.getElementById('staging-confidence-badge');
+            const titleEl = document.getElementById('staging-event-title');
+            const trackEl = document.getElementById('staging-meta-track');
+            const dateEl = document.getElementById('staging-meta-date');
+            const subsessionEl = document.getElementById('staging-meta-subsession');
+            const sofEl = document.getElementById('staging-meta-sof');
+            const reasonsEl = document.getElementById('staging-match-reasons');
+            const sourceBadge = document.getElementById('staging-source-badge');
+
+            if (CURRENT_MATCHED_EVENT) {
+                titleEl.textContent = CURRENT_MATCHED_EVENT.name || CURRENT_MATCHED_EVENT.id;
+            } else {
+                titleEl.textContent = 'Unmatched Event (Select from dropdown)';
+            }
+
+            if (badgeEl) {
+                const confScore = matchResult ? matchResult.confidenceScore : 0;
+                if (confScore >= 75) {
+                    badgeEl.textContent = `🟢 High Confidence Match (${confScore}%)`;
+                    badgeEl.style.background = 'rgba(16,185,129,0.2)';
+                    badgeEl.style.color = '#34d399';
+                    badgeEl.style.borderColor = '#10b981';
+                } else if (confScore >= 50) {
+                    badgeEl.textContent = `🟡 Medium Confidence Match (${confScore}%)`;
+                    badgeEl.style.background = 'rgba(245,158,11,0.2)';
+                    badgeEl.style.color = '#fbbf24';
+                    badgeEl.style.borderColor = '#f59e0b';
+                } else {
+                    badgeEl.textContent = `🔴 Low / Uncertain Match (${confScore}%)`;
+                    badgeEl.style.background = 'rgba(239,68,68,0.2)';
+                    badgeEl.style.color = '#f87171';
+                    badgeEl.style.borderColor = '#ef4444';
+                }
+            }
+
+            if (sourceBadge && CURRENT_PARSED_RACE) {
+                sourceBadge.textContent = CURRENT_PARSED_RACE.source === 'iracing_export_json' ? 'iRacing Subsession JSON' : 'iRacing CSV Export';
+            }
+
+            if (trackEl && CURRENT_PARSED_RACE) {
+                trackEl.textContent = CURRENT_PARSED_RACE.trackName ? `${CURRENT_PARSED_RACE.trackName} ${CURRENT_PARSED_RACE.trackConfig ? '- ' + CURRENT_PARSED_RACE.trackConfig : ''}` : (CURRENT_MATCHED_EVENT ? CURRENT_MATCHED_EVENT.track : 'Track N/A');
+            }
+
+            if (dateEl && CURRENT_PARSED_RACE) {
+                dateEl.textContent = CURRENT_PARSED_RACE.startTime ? new Date(CURRENT_PARSED_RACE.startTime).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) : 'Date N/A';
+            }
+
+            if (subsessionEl && CURRENT_PARSED_RACE) {
+                subsessionEl.textContent = CURRENT_PARSED_RACE.subsessionId || 'N/A';
+            }
+
+            if (sofEl && CURRENT_PARSED_RACE) {
+                sofEl.textContent = CURRENT_PARSED_RACE.sof ? `${CURRENT_PARSED_RACE.sof.toLocaleString()} (Split ${CURRENT_PARSED_RACE.split || 1})` : `Split ${CURRENT_PARSED_RACE.split || 1}`;
+            }
+
+            if (reasonsEl && matchResult && matchResult.reasons) {
+                reasonsEl.innerHTML = `<strong>Matching Rationale:</strong> ${matchResult.reasons.join(' • ')}`;
+            }
+
+            renderStagingTable();
+        }
+
+        function renderStagingTable() {
+            const tbody = document.getElementById('staging-entries-tbody');
+            const squadCountEl = document.getElementById('staging-squad-count');
+            const totalCountEl = document.getElementById('staging-total-count');
+            if (!tbody) return;
+
+            const squadEntries = CURRENT_STAGED_ENTRIES.filter(e => e.squadMatch && e.squadMatch.isSquad);
+            if (squadCountEl) squadCountEl.textContent = squadEntries.length;
+            if (totalCountEl) totalCountEl.textContent = CURRENT_STAGED_ENTRIES.length;
+
+            const visibleEntries = STAGING_SHOW_SQUAD_ONLY ? squadEntries : CURRENT_STAGED_ENTRIES;
+
+            if (visibleEntries.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 2rem; color: var(--text-muted);">
+                    No entries match current filter. Toggle "Show GRiD UP Squad Entries Only" above to review all competitors.
+                </td></tr>`;
+                return;
+            }
+
+            let html = '';
+            visibleEntries.forEach(entry => {
+                const idx = entry.index;
+                const squad = entry.squadMatch || {};
+                let statusBadge = '<span class="badge" style="background: rgba(255,255,255,0.05); color: #94a3b8; font-size: 0.68rem;">Competitor</span>';
+                if (squad.matchStatus === 'verified_squad') {
+                    statusBadge = '<span class="badge badge-success" style="font-size: 0.68rem; font-weight: 800;">✓ Verified Squad</span>';
+                } else if (squad.matchStatus === 'potential_squad') {
+                    statusBadge = '<span class="badge badge-warning" style="font-size: 0.68rem; font-weight: 800;">⚠️ Potential Squad</span>';
+                }
+
+                let conflictBadge = '';
+                if (entry.conflict) {
+                    if (entry.conflict.type === 'exact_duplicate') {
+                        conflictBadge = '<div style="margin-top: 4px; font-size: 0.65rem; color: #fbbf24;" title="Existing import found. Will be updated.">🔄 Existing Record (Update)</div>';
+                    } else if (entry.conflict.type === 'manual_conflict') {
+                        conflictBadge = '<div style="margin-top: 4px; font-size: 0.65rem; color: #f87171;" title="Manual entry conflict">⚠️ Overwrites Manual Result</div>';
+                    }
+                }
+
+                // Format driver tags
+                const driverPills = entry.drivers.map((d, dIdx) => {
+                    const isMatchedMember = squad.matchedDrivers && squad.matchedDrivers.some(md => md.name.toLowerCase() === d.toLowerCase());
+                    return `<span style="display: inline-block; background: ${isMatchedMember ? 'rgba(168,85,247,0.2)' : 'rgba(255,255,255,0.05)'}; color: ${isMatchedMember ? '#c084fc' : '#cbd5e1'}; border: 1px solid ${isMatchedMember ? 'rgba(168,85,247,0.4)' : 'rgba(255,255,255,0.1)'}; border-radius: 4px; padding: 1px 6px; font-size: 0.72rem; margin: 2px 2px;">${d} ${isMatchedMember ? '★' : ''}</span>`;
+                }).join('');
+
+                const rowBg = entry.selected ? (squad.isSquad ? 'rgba(121,40,202,0.12)' : 'rgba(255,255,255,0.03)') : 'transparent';
+
+                html += `
+                    <tr style="background: ${rowBg}; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                        <td style="text-align: center; vertical-align: middle;">
+                            <input type="checkbox" ${entry.selected ? 'checked' : ''} onchange="toggleStagedEntrySelection(${idx}, this.checked)">
+                        </td>
+                        <td>
+                            <input type="text" value="${entry.carNumber}" style="width: 55px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-weight: 800; text-align: center;" onchange="updateStagedEntryField(${idx}, 'carNumber', this.value)">
+                        </td>
+                        <td>
+                            <input type="text" value="${entry.teamName}" style="width: 100%; min-width: 150px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 700;" onchange="updateStagedEntryField(${idx}, 'teamName', this.value)">
+                            <div style="margin-top: 3px;">${statusBadge}</div>
+                        </td>
+                        <td>
+                            <input type="text" value="${entry.carClass || ''}" style="width: 80px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #c084fc; padding: 4px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700;" onchange="updateStagedEntryField(${idx}, 'carClass', this.value)">
+                            <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 2px;">${entry.car || ''}</div>
+                        </td>
+                        <td>
+                            <div style="max-width: 250px;">${driverPills || '<span style="color:var(--text-muted);">-</span>'}</div>
+                        </td>
+                        <td style="text-align: center;">
+                            <div style="font-weight: 800; color: #fff; font-size: 0.85rem;">
+                                <input type="text" value="${entry.finish}" style="width: 50px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #34d399; padding: 3px 6px; border-radius: 4px; font-weight: 800; text-align: center;" onchange="updateStagedEntryField(${idx}, 'finish', this.value)">
+                            </div>
+                            <div style="font-size: 0.68rem; color: var(--text-muted); margin-top: 2px;">Grid: ${entry.qualy}</div>
+                        </td>
+                        <td style="text-align: center; font-weight: 700; color: #e2e8f0;">
+                            ${entry.lapsCompleted}
+                        </td>
+                        <td style="text-align: center;">
+                            <input type="number" value="${entry.incidents}" style="width: 45px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: ${entry.incidents > 10 ? '#f87171' : '#fff'}; padding: 3px 4px; border-radius: 4px; font-size: 0.75rem; text-align: center;" onchange="updateStagedEntryField(${idx}, 'incidents', parseInt(this.value)||0)">
+                        </td>
+                        <td style="font-family: monospace; font-size: 0.75rem; color: #00cfff;">
+                            ${entry.fastestLap || '-'}
+                        </td>
+                        <td>
+                            <div style="display: flex; flex-direction: column; gap: 2px; font-size: 0.68rem;">
+                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                                    <input type="checkbox" ${entry.polePosition ? 'checked' : ''} onchange="updateStagedEntryField(${idx}, 'polePosition', this.checked)"> Pole (+1)
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                                    <input type="checkbox" ${entry.fastestLapBonus ? 'checked' : ''} onchange="updateStagedEntryField(${idx}, 'fastestLapBonus', this.checked)"> Fast Lap (+1)
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 4px; cursor: pointer;">
+                                    <input type="checkbox" ${entry.fewestIncidents ? 'checked' : ''} onchange="updateStagedEntryField(${idx}, 'fewestIncidents', this.checked)"> Clean (+1)
+                                </label>
+                            </div>
+                        </td>
+                        <td>
+                            <div style="font-size: 0.72rem; color: #94a3b8;">${entry.reasonOut || 'Running'}</div>
+                            ${conflictBadge}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tbody.innerHTML = html;
+        }
+
+        function toggleStagedEntrySelection(idx, isSelected) {
+            if (CURRENT_STAGED_ENTRIES[idx]) {
+                CURRENT_STAGED_ENTRIES[idx].selected = isSelected;
+                renderStagingTable();
+            }
+        }
+
+        function selectAllStagedEntries(isSelected) {
+            CURRENT_STAGED_ENTRIES.forEach(e => {
+                if (!STAGING_SHOW_SQUAD_ONLY || (e.squadMatch && e.squadMatch.isSquad)) {
+                    e.selected = isSelected;
+                }
+            });
+            renderStagingTable();
+        }
+
+        function toggleStagingSquadFilter(checked) {
+            STAGING_SHOW_SQUAD_ONLY = Boolean(checked);
+            renderStagingTable();
+        }
+
+        function updateStagedEntryField(idx, field, value) {
+            if (CURRENT_STAGED_ENTRIES[idx]) {
+                CURRENT_STAGED_ENTRIES[idx][field] = value;
+                // Re-calculate targetDocId if carNumber changes
+                if (field === 'carNumber') {
+                    CURRENT_STAGED_ENTRIES[idx].targetDocId = IRacingResultsParser.getDeterministicDocId(
+                        CURRENT_STAGED_ENTRIES[idx].eventId,
+                        value,
+                        CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.subsessionId : null,
+                        CURRENT_STAGED_ENTRIES[idx].teamName
+                    );
+                }
+            }
+        }
+
+        async function handleStagingEventOverride(overrideEventId) {
+            if (!overrideEventId) return;
+            const targetEvent = ALL_EVENTS.find(e => e.id === overrideEventId);
+            if (!targetEvent) return;
+
+            CURRENT_MATCHED_EVENT = targetEvent;
+            showResultsImportStatus(`Target event changed to: "${targetEvent.name || targetEvent.id}". Recalculating lineups & conflicts...`, 'info');
+
+            // Load lineup for new event
+            let lineupTeams = [];
+            try {
+                const lineupDoc = await db.collection("race_lineups").doc(targetEvent.id).get();
+                if (lineupDoc.exists && Array.isArray(lineupDoc.data().teams)) {
+                    lineupTeams = lineupDoc.data().teams;
+                }
+            } catch (e) {
+                console.warn("Lineup fetch warning:", e);
+            }
+
+            // Re-match squads and recalculate doc IDs
+            CURRENT_STAGED_ENTRIES.forEach(entry => {
+                const squadMatch = IRacingResultsParser.matchGridUpSquad(entry, lineupTeams, ROSTER_CACHE);
+                entry.squadMatch = squadMatch;
+                entry.eventId = targetEvent.id;
+                entry.eventName = targetEvent.name || targetEvent.title || targetEvent.id;
+                entry.targetDocId = IRacingResultsParser.getDeterministicDocId(
+                    targetEvent.id,
+                    entry.carNumber,
+                    CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.subsessionId : null,
+                    entry.teamName
+                );
+            });
+
+            // Re-check conflicts
+            try {
+                const resSnap = await db.collection("event_results").where("eventId", "==", targetEvent.id).get();
+                const existing = [];
+                resSnap.forEach(d => existing.push({ id: d.id, ...d.data() }));
+                CURRENT_STAGED_ENTRIES = IRacingResultsParser.checkConflicts(CURRENT_STAGED_ENTRIES, existing);
+            } catch (_) {}
+
+            renderStagingUI({ confidenceScore: 100, reasons: ['Manually selected by administrator'] });
+            showResultsImportStatus(`Event assigned to: "${targetEvent.name || targetEvent.id}". Review and confirm results import.`, 'success');
+        }
+
+        function clearResultsStaging() {
+            CURRENT_PARSED_RACE = null;
+            CURRENT_MATCHED_EVENT = null;
+            CURRENT_STAGED_ENTRIES = [];
+            const container = document.getElementById('results-staging-container');
+            if (container) container.style.display = 'none';
+            const statusEl = document.getElementById('results-import-status');
+            if (statusEl) statusEl.style.display = 'none';
+            const fileInput = document.getElementById('results-file-input');
+            if (fileInput) fileInput.value = '';
+        }
+
+        async function confirmAndSaveImportedResults() {
+            const entriesToSave = CURRENT_STAGED_ENTRIES.filter(e => e.selected);
+            if (entriesToSave.length === 0) {
+                alert("Please select at least one entry to import.");
+                return;
+            }
+
+            if (!CURRENT_MATCHED_EVENT || !CURRENT_MATCHED_EVENT.id) {
+                alert("Please select a target GRiD UP Event before importing.");
+                return;
+            }
+
+            const targetEventId = CURRENT_MATCHED_EVENT.id;
+            const targetEventName = CURRENT_MATCHED_EVENT.name || CURRENT_MATCHED_EVENT.title || targetEventId;
+            const subsessionId = CURRENT_PARSED_RACE ? String(CURRENT_PARSED_RACE.subsessionId || '') : '';
+
+            const confirmMsg = `Confirm results import for "${targetEventName}"?\n\n- ${entriesToSave.length} entry/entries will be written to event_results\n- Deterministic Doc IDs will be used to prevent duplicate championship points.\n\nProceed?`;
+            if (!confirm(confirmMsg)) return;
+
+            const saveBtn = document.getElementById('btn-save-staged-results');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.textContent = '⏳ Writing to Firestore...';
+            }
+
+            try {
+                const batch = db.batch();
+                const nowTimestamp = firebase.firestore.FieldValue.serverTimestamp();
+                const adminUid = (auth.currentUser ? auth.currentUser.uid : 'MasterAdmin');
+
+                entriesToSave.forEach(entry => {
+                    const docRef = db.collection("event_results").doc(entry.targetDocId);
+                    const payload = {
+                        eventId: targetEventId,
+                        eventName: targetEventName,
+                        teamName: entry.teamName || 'GRiD UP',
+                        car: entry.car || 'Race Car',
+                        carClass: entry.carClass || 'All',
+                        carNumber: entry.carNumber || '',
+                        drivers: Array.isArray(entry.drivers) ? entry.drivers : [entry.drivers],
+                        customerIds: Array.isArray(entry.customerIds) ? entry.customerIds : [],
+                        qualy: entry.qualy || '-',
+                        finish: entry.finish || '-',
+                        classFinish: entry.classFinish || '',
+                        finishPositionOverall: entry.finishPositionOverall || null,
+                        finishPositionInClass: entry.finishPositionInClass || null,
+                        startingPosition: entry.startingPosition || null,
+                        lapsCompleted: entry.lapsCompleted || 0,
+                        lapsLead: entry.lapsLead || 0,
+                        incidents: parseInt(entry.incidents, 10) || 0,
+                        fastestLap: entry.fastestLap || '-',
+                        averageLap: entry.averageLap || '-',
+                        reasonOut: entry.reasonOut || 'Running',
+                        champPoints: parseInt(entry.champPoints, 10) || 0,
+                        split: String(entry.split || '1'),
+                        sof: String(entry.sof || '0'),
+                        polePosition: Boolean(entry.polePosition),
+                        fastestLapBonus: Boolean(entry.fastestLapBonus),
+                        fewestIncidents: Boolean(entry.fewestIncidents),
+                        subsessionId: subsessionId || null,
+                        sessionId: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.sessionId || null) : null,
+                        source: CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.source : 'iracing_export',
+                        importedAt: nowTimestamp,
+                        importedBy: adminUid,
+                        importStatus: 'published',
+                        timestamp: nowTimestamp
+                    };
+                    batch.set(docRef, payload, { merge: true });
+                });
+
+                // Write import audit history entry
+                const historyRef = db.collection("results_import_history").doc();
+                batch.set(historyRef, {
+                    subsessionId: subsessionId || 'N/A',
+                    eventId: targetEventId,
+                    eventName: targetEventName,
+                    trackName: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.trackName || '') : '',
+                    source: CURRENT_PARSED_RACE ? CURRENT_PARSED_RACE.source : 'iracing_export',
+                    importedAt: nowTimestamp,
+                    importedBy: adminUid,
+                    importedByName: (auth.currentUser ? (auth.currentUser.displayName || auth.currentUser.email) : 'Master Admin'),
+                    entriesCount: entriesToSave.length,
+                    entriesSummary: entriesToSave.map(e => ({
+                        docId: e.targetDocId,
+                        carNumber: e.carNumber,
+                        teamName: e.teamName,
+                        finish: e.finish,
+                        drivers: e.drivers
+                    })),
+                    status: 'success'
+                });
+
+                await batch.commit();
+
+                alert(`🎉 Successfully imported ${entriesToSave.length} race results into "${targetEventName}"!\nWebsite event pages, trophy rooms, and standings are automatically updated.`);
+
+                // Switch to manual view with that event selected to show imported results
+                const eventSelector = document.getElementById('result-event-selector');
+                if (eventSelector) {
+                    eventSelector.value = targetEventId;
+                    loadEventResults();
+                }
+                clearResultsStaging();
+                switchResultsSubTab('manual');
+
+            } catch (err) {
+                console.error("Error saving imported results to Firestore:", err);
+                alert("Failed to write results to Firestore: " + err.message);
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = '💾 Confirm & Write Results to Firebase';
+                }
+            }
+        }
+
+        async function loadResultsImportHistory() {
+            const container = document.getElementById('results-history-table-container');
+            if (!container) return;
+            container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Loading audit history...</p>';
+
+            try {
+                const snap = await db.collection("results_import_history").orderBy("importedAt", "desc").limit(20).get();
+                if (snap.empty) {
+                    container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 2rem;">No results imports recorded yet.</p>';
+                    return;
+                }
+
+                let html = `
+                    <table class="claims-table" style="font-size: 0.8rem; width: 100%;">
+                        <thead>
+                            <tr>
+                                <th>Import Date</th>
+                                <th>Event & Track</th>
+                                <th>Subsession ID</th>
+                                <th>Entries</th>
+                                <th>Imported By</th>
+                                <th style="text-align: right;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                `;
+
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    const dateStr = d.importedAt && d.importedAt.toDate ? d.importedAt.toDate().toLocaleString() : 'Recent';
+                    const summary = Array.isArray(d.entriesSummary) ? d.entriesSummary.map(s => `#${s.carNumber} (${s.finish})`).join(', ') : `${d.entriesCount || 0} entries`;
+
+                    html += `
+                        <tr>
+                            <td>
+                                <strong>${dateStr}</strong><br>
+                                <span style="font-size: 0.68rem; color: var(--text-muted); font-family: monospace;">${doc.id}</span>
+                            </td>
+                            <td>
+                                <strong style="color: #fff;">${d.eventName || d.eventId}</strong><br>
+                                <span style="font-size: 0.72rem; color: var(--text-muted);">${d.trackName || 'Track N/A'}</span>
+                            </td>
+                            <td>
+                                <span style="background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); border-radius: 4px; padding: 2px 6px; font-family: monospace; font-weight: 700;">${d.subsessionId || 'N/A'}</span>
+                            </td>
+                            <td>
+                                <strong>${d.entriesCount || 0}</strong><br>
+                                <span style="font-size: 0.7rem; color: var(--text-muted);">${summary}</span>
+                            </td>
+                            <td>
+                                <span style="font-size: 0.75rem; color: #cbd5e1;">${d.importedByName || d.importedBy || 'Admin'}</span>
+                            </td>
+                            <td style="text-align: right;">
+                                <button onclick="rollbackImportedResults('${doc.id}', '${d.subsessionId}', '${d.eventId}')" class="btn btn-outline" style="padding: 0.35rem 0.75rem; font-size: 0.7rem; color: #ff4444; border-color: rgba(255,0,0,0.35); font-weight: 700;" title="Deletes imported event_results matching this subsession ID">
+                                    Rollback / Delete
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += '</tbody></table>';
+                container.innerHTML = html;
+
+            } catch (err) {
+                console.error("Error loading import history:", err);
+                container.innerHTML = `<p style="color: #ff4444; padding: 1.5rem;">Failed to load history: ${err.message}</p>`;
+            }
+        }
+
+        async function rollbackImportedResults(historyDocId, subsessionId, eventId) {
+            if (!confirm(`Are you sure you want to ROLLBACK and delete all results imported for subsession ${subsessionId}?\n\nThis will remove the associated event_results documents from Firestore.`)) return;
+
+            try {
+                let query = db.collection("event_results");
+                if (subsessionId && subsessionId !== 'N/A') {
+                    query = query.where("subsessionId", "==", subsessionId);
+                } else if (eventId) {
+                    query = query.where("eventId", "==", eventId);
+                } else {
+                    alert("Cannot rollback: missing subsessionId and eventId.");
+                    return;
+                }
+
+                const snap = await query.get();
+                const batch = db.batch();
+                let deletedCount = 0;
+
+                snap.forEach(doc => {
+                    batch.delete(doc.ref);
+                    deletedCount++;
+                });
+
+                // Delete history record
+                if (historyDocId) {
+                    batch.delete(db.collection("results_import_history").doc(historyDocId));
+                }
+
+                await batch.commit();
+                alert(`Rollback complete. ${deletedCount} event results document(s) deleted.`);
+                loadResultsImportHistory();
+
+                // Refresh manual view
+                const eventSelector = document.getElementById('result-event-selector');
+                if (eventSelector && eventSelector.value === eventId) {
+                    loadEventResults();
+                }
+
+            } catch (err) {
+                console.error("Rollback error:", err);
+                alert("Rollback failed: " + err.message);
             }
         }
 

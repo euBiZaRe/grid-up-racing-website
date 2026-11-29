@@ -74,6 +74,10 @@ rules_version = '2';
 //   - Fields: type (optional string <= 64), discord (optional string <= 120),
 //             message (string 1..3000), pageUrl (optional string <= 500),
 //             userId (optional string/null == auth.uid), status (optional 'new'), timestamp
+//
+// Collection: results_import_history/{docId}
+//   - Audit history logs for iRacing race results imports
+//   - Read/write strictly restricted to admins
 // ===============================================================
 
 service cloud.firestore {
@@ -682,6 +686,10 @@ service cloud.firestore {
     // ===============================================================
 
     match /sync_requests/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /results_import_history/{docId} {
       allow read, write: if isAdmin();
     }
 

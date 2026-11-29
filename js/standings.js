@@ -29,6 +29,20 @@ function parsePosition(posStr) {
 }
 
 function calculateStandings(resultsData) {
+    // Deduplicate results by unique key: ID or (eventId + carNumber/teamName + subsessionId)
+    // Ensures idempotent points calculation even if historical records are re-imported
+    const seenResults = new Set();
+    const cleanResults = [];
+    (resultsData || []).forEach(res => {
+        if (!res) return;
+        const key = res.id || `${res.eventId || ''}_${res.carNumber || res.teamName || ''}_${res.subsessionId || ''}`;
+        if (key && key !== '__') {
+            if (seenResults.has(key)) return;
+            seenResults.add(key);
+        }
+        cleanResults.push(res);
+    });
+
     // Combined pool — both GT3 and GT4 together
     const teams = {};
     const drivers = {};
@@ -44,7 +58,7 @@ function calculateStandings(resultsData) {
         return p;
     }
 
-    resultsData.forEach(res => {
+    cleanResults.forEach(res => {
         const teamName = res.teamName || 'Unknown Team';
         if (isExcluded(teamName)) return;
 

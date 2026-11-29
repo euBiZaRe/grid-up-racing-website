@@ -71,5 +71,11 @@ runTest('database.rules.json enforces default read/write false at root', () => {
     assert(dbRules.includes('".write": false'), 'Root write false missing');
 });
 
+// 8. Results Import History Protection
+runTest('results_import_history collection is restricted to admins only', () => {
+    assert(firestoreRules.includes("match /results_import_history/{docId}"), 'results_import_history rule missing');
+    assert(firestoreRules.includes("allow read, write: if isAdmin();"), 'results_import_history must be admin read/write only');
+});
+
 console.log(`\nSuite 3 Summary: ${passedTests} Passed, ${failedTests} Failed\n`);
 module.exports = { passedTests, failedTests };
