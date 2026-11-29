@@ -822,7 +822,8 @@ async function checkPublicMaintenanceMode() {
 
             if (isAdmin) {
                 removeMaintenanceLockStyle();
-                showAdminMaintenanceNotice(isMaster);
+                const existingNotice = document.getElementById('admin-maint-notice');
+                if (existingNotice) existingNotice.remove();
                 const existingOverlay = document.getElementById('gridup-maintenance-overlay');
                 if (existingOverlay) existingOverlay.remove();
                 document.body.style.overflow = '';
@@ -868,34 +869,13 @@ function removeMaintenanceLockStyle() {
 }
 
 function showAdminMaintenanceNotice(isMaster = false) {
-    if (!window.GRIDUP_MAINTENANCE_ACTIVE && localStorage.getItem('gridup_maint_active') !== 'true') {
-        const existing = document.getElementById('admin-maint-notice');
-        if (existing) existing.remove();
-        return;
-    }
-    if (document.getElementById('admin-maint-notice')) return;
-    const banner = document.createElement('div');
-    banner.id = 'admin-maint-notice';
-    banner.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:rgba(239,68,68,0.95);backdrop-filter:blur(10px);border:1px solid #ff4455;color:#fff;padding:8px 16px;border-radius:8px;font-size:0.75rem;font-weight:700;box-shadow:0 4px 20px rgba(0,0,0,0.5);display:flex;align-items:center;gap:8px;font-family:system-ui,-apple-system,sans-serif;';
-    banner.innerHTML = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;"></span> EMERGENCY MAINTENANCE ACTIVE (${isMaster ? 'Master Admin Bypass' : 'Admin Bypass'})`;
-    document.body.appendChild(banner);
+    const existing = document.getElementById('admin-maint-notice');
+    if (existing) existing.remove();
 }
 
 function showUnlockedMaintenanceNotice() {
-    if (!window.GRIDUP_MAINTENANCE_ACTIVE && localStorage.getItem('gridup_maint_active') !== 'true') {
-        const existing = document.getElementById('maint-unlocked-notice');
-        if (existing) existing.remove();
-        return;
-    }
-    if (document.getElementById('maint-unlocked-notice')) return;
-    const banner = document.createElement('div');
-    banner.id = 'maint-unlocked-notice';
-    banner.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:rgba(16,185,129,0.95);backdrop-filter:blur(10px);border:1px solid #10b981;color:#fff;padding:8px 16px;border-radius:8px;font-size:0.75rem;font-weight:700;box-shadow:0 4px 20px rgba(0,0,0,0.5);display:flex;align-items:center;gap:12px;font-family:system-ui,-apple-system,sans-serif;';
-    banner.innerHTML = `
-        <span>🔑 MAINTENANCE ACCESS ACTIVE (Unlocked)</span>
-        <button onclick="window.relockMaintenance()" style="background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.5);color:#fff;border-radius:4px;padding:2px 8px;font-size:0.7rem;cursor:pointer;font-weight:700;">Lock Site</button>
-    `;
-    document.body.appendChild(banner);
+    const existing = document.getElementById('maint-unlocked-notice');
+    if (existing) existing.remove();
 }
 
 // SHA-256 Hash of access password (prevents plaintext password exposure in client code)
