@@ -495,6 +495,64 @@ runTest('Test 20: Championship standings calculation is 100% idempotent against 
     assert.strictEqual(pointsFromSingle, pointsFromDuplicate);
 });
 
+runTest('Test 21: Wrapped event_result JSON payload with team display_name is parsed accurately', () => {
+    const wrappedJson = JSON.stringify({
+        type: 'event_result',
+        data: {
+            subsession_id: 90438648,
+            series_name: 'Creventic 992 Endurance Cup',
+            track: {
+                track_name: 'Circuit de Spa-Francorchamps',
+                config_name: 'Endurance'
+            },
+            session_results: [
+                {
+                    simsession_number: -2,
+                    simsession_type_name: 'Practice',
+                    results: []
+                },
+                {
+                    simsession_number: 0,
+                    simsession_type_name: 'Race',
+                    results: [
+                        {
+                            finish_position: 19,
+                            display_name: 'GRiD UP Sim Racing',
+                            livery: { car_number: '13' },
+                            car_name: 'Porsche 911 Cup (992.2)',
+                            car_class_short_name: 'Porsche 992.2',
+                            laps_complete: 302,
+                            incidents: 88,
+                            best_lap_time: 1370582,
+                            driver_results: [
+                                { display_name: 'Alexander Cortez', cust_id: 841755, laps_complete: 151 },
+                                { display_name: 'Jacob Reid5', cust_id: 823143, laps_complete: 122 },
+                                { display_name: 'Matty Roberts', cust_id: 1164079, laps_complete: 29 }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    });
+
+    const parsed = IRacingResultsParser.parseFile(wrappedJson, 'SR.json');
+    assert.strictEqual(parsed.subsessionId, '90438648');
+    assert.strictEqual(parsed.seriesName, 'Creventic 992 Endurance Cup');
+    assert.strictEqual(parsed.trackName, 'Circuit de Spa-Francorchamps');
+    assert.strictEqual(parsed.trackConfig, 'Endurance');
+    assert.strictEqual(parsed.entries.length, 1);
+
+    const entry = parsed.entries[0];
+    assert.strictEqual(entry.teamName, 'GRiD UP Sim Racing');
+    assert.strictEqual(entry.carNumber, '13');
+    assert.strictEqual(entry.finish, 'P20');
+    assert.strictEqual(entry.lapsCompleted, 302);
+    assert.strictEqual(entry.incidents, 88);
+    assert.deepStrictEqual(entry.drivers, ['Alexander Cortez', 'Jacob Reid5', 'Matty Roberts']);
+    assert.deepStrictEqual(entry.customerIds, [841755, 823143, 1164079]);
+});
+
 console.log(`\nSuite 5 Summary: ${passedTests} Passed, ${failedTests} Failed\n`);
 
 module.exports = {

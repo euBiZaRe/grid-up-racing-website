@@ -313,6 +313,11 @@
                 throw new Error("JSON results payload is empty or invalid.");
             }
 
+            // Handle wrapped iRacing JSON responses e.g. { type: "event_result", data: { ... } }
+            if (data.data && typeof data.data === 'object' && !Array.isArray(data.data)) {
+                data = data.data;
+            }
+
             // Extract session metadata
             const subsessionId = data.subsession_id ? String(data.subsession_id) : (data.subsessionId ? String(data.subsessionId) : null);
             const sessionId = data.session_id ? String(data.session_id) : null;
@@ -346,6 +351,8 @@
                 sessionResultsArray = data.results;
             } else if (Array.isArray(data.driver_results)) {
                 sessionResultsArray = data.driver_results;
+            } else if (Array.isArray(data)) {
+                sessionResultsArray = data;
             }
 
             if (!sessionResultsArray || !Array.isArray(sessionResultsArray)) {
@@ -392,6 +399,10 @@
 
                 if (Array.isArray(r.driver_results) && r.driver_results.length > 0) {
                     // Multi-driver team endurance structure
+                    // Official iRacing team exports store the team name in r.display_name
+                    if (!teamName && r.display_name) {
+                        teamName = r.display_name;
+                    }
                     r.driver_results.forEach(d => {
                         const name = d.display_name || d.name;
                         if (name && !drivers.includes(name)) drivers.push(name);
