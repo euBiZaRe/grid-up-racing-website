@@ -9489,6 +9489,13 @@ body.meeting-mode-active .btn-summary-confirm {
             if (!container) return;
             container.style.display = 'block';
 
+            // Ensure save button is enabled and reset for every staged file
+            const saveBtn = document.getElementById('btn-save-staged-results');
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = '💾 Confirm & Write Results to Firebase';
+            }
+
             // Populate manual override selector
             const overrideSelect = document.getElementById('staging-event-override-select');
             if (overrideSelect && Array.isArray(ALL_EVENTS)) {
@@ -9749,6 +9756,11 @@ body.meeting-mode-active .btn-summary-confirm {
             if (statusEl) statusEl.style.display = 'none';
             const fileInput = document.getElementById('results-file-input');
             if (fileInput) fileInput.value = '';
+            const saveBtn = document.getElementById('btn-save-staged-results');
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = '💾 Confirm & Write Results to Firebase';
+            }
         }
 
         async function confirmAndSaveImportedResults() {
@@ -9881,6 +9893,7 @@ body.meeting-mode-active .btn-summary-confirm {
             } catch (err) {
                 console.error("Error saving imported results to Firestore:", err);
                 alert("Failed to write results to Firestore: " + err.message);
+            } finally {
                 if (saveBtn) {
                     saveBtn.disabled = false;
                     saveBtn.textContent = '💾 Confirm & Write Results to Firebase';
