@@ -691,6 +691,11 @@ if (typeof fetch === 'function') {
 // Supports subfolders (e.g. assets/tracks/oulton-park/fosters.png), layout variants, and flat fallbacks
 function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     if (explicitTrackImg && typeof explicitTrackImg === 'string' && explicitTrackImg.startsWith('assets/tracks/') && !explicitTrackImg.includes('daytona.png')) {
+        if (explicitTrackImg.includes('assets/tracks/vir/') || explicitTrackImg === 'assets/tracks/vir.png') {
+            return (eventId && String(eventId).toLowerCase().includes('production-car-challenge'))
+                ? 'assets/tracks/virginia/2022-grand.png'
+                : 'assets/tracks/virginia/2022-full.png';
+        }
         return explicitTrackImg;
     }
     if (typeof eventBanners !== 'undefined' && eventBanners && eventBanners[eventId]) {
@@ -829,8 +834,11 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
         return 'assets/tracks/fuji/gp.png';
     }
     // VIR
-    if (t.includes('vir') || t.includes('virginia international') || id.includes('vir')) {
-        return 'assets/tracks/vir/full.png';
+    if (t.includes('vir') || t.includes('virginia') || id.includes('vir')) {
+        if (t.includes('grand') || id.includes('production-car-challenge')) {
+            return 'assets/tracks/virginia/2022-grand.png';
+        }
+        return 'assets/tracks/virginia/2022-full.png';
     }
     // Lime Rock
     if (t.includes('lime rock') || id.includes('lime-rock')) {
@@ -1219,7 +1227,7 @@ function populateNextEventDashboard(nextEvent, staticIds = [], eventBanners = {}
             name: 'THE PRODUCTION CAR CHALLENGE',
             trackName: 'VIRGINIA INTERNATIONAL RACEWAY',
             trackSpecs: '4.20mi (6.76km) • 24 TURNS • GRAND COURSE',
-            trackImg: 'assets/tracks/vir/full.png',
+            trackImg: 'assets/tracks/virginia/2022-grand.png',
             date: 'DECEMBER 18–19, 2026',
             classes: ['MAZDA MX-5 CUP', 'RENAULT CLIO R.S.', 'TOYOTA GR86', 'BMW M2 CS RACING'],
             metrics: [
@@ -1322,6 +1330,18 @@ function populateNextEventDashboard(nextEvent, staticIds = [], eventBanners = {}
 
     const trackImg = document.getElementById('hero-track-img');
     if (trackImg) {
+        trackImg.onerror = function() {
+            if (!this.dataset.fallbackTried) {
+                this.dataset.fallbackTried = '1';
+                const parts = (this.getAttribute('src') || '').split('/');
+                if (parts.length >= 4 && parts[0] === 'assets' && parts[1] === 'tracks') {
+                    this.src = `assets/tracks/${parts[2]}.png`;
+                    return;
+                }
+            }
+            this.onerror = null;
+        };
+        delete trackImg.dataset.fallbackTried;
         trackImg.src = profile.trackImg;
         trackImg.alt = profile.trackName;
     }
