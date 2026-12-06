@@ -152,7 +152,9 @@ function inferTrackKey(eventId = '', eventName = '') {
     if (s.includes('road-atlanta') || s.includes('atlanta') || s.includes('petit')) return 'road-atlanta';
     if (s.includes('suzuka')) return 'suzuka';
     if (s.includes('le-mans') || s.includes('lemans') || s.includes('sarthe')) return 'lemans';
-    if (s.includes('indy-oval') || s.includes('indy 500') || s.includes('indy-500') || s.includes('indy')) return 'indy';
+    if (s.includes('indy-8') || s.includes('indy-road') || s.includes('8 hours of indianapolis')) return 'indy-road';
+    if (s.includes('indy-oval') || s.includes('indy 500') || s.includes('indy-500') || s.includes('brickyard') || s.includes('indy')) return 'indy';
+    if (s.includes('vir') || s.includes('virginia') || s.includes('production-car-challenge')) return 'vir';
     if (s.includes('bathurst') || s.includes('panorama')) return 'bathurst';
     if (s.includes('portimao') || s.includes('algarve')) return 'portimao';
     return 'daytona';
