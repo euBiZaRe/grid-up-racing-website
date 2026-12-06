@@ -795,6 +795,8 @@
     font-weight: 800;
     padding: 3px 8px;
     border-radius: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 /* Search Box */
@@ -805,19 +807,21 @@
 
 .pool-search-wrap .search-icon {
     position: absolute;
-    left: 10px;
+    left: 11px;
     top: 50%;
     transform: translateY(-50%);
     font-size: 0.75rem;
     color: var(--tb-text-muted);
+    pointer-events: none;
 }
 
 .pool-search-input {
     width: 100%;
+    box-sizing: border-box;
     background: rgba(0, 0, 0, 0.45);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 8px;
-    padding: 0.5rem 2rem 0.5rem 2rem;
+    padding: 0.48rem 2rem 0.48rem 2.15rem !important;
     font-size: 0.78rem;
     color: #ffffff;
     outline: none;
@@ -1835,14 +1839,296 @@
 }
 
 /* ===================================================
+   TEAM BUILDER STUDIO ENHANCEMENTS (POOL SORT, QUICK ASSIGN, TOAST)
+   =================================================== */
+.pool-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 0.5rem;
+}
+
+.pool-sort-select {
+    flex: 1;
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 7px;
+    color: #cbd5e1;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.3rem 0.5rem;
+    outline: none;
+    cursor: pointer;
+}
+
+.pool-sort-select:focus {
+    border-color: var(--primary);
+}
+
+.pool-hide-assigned-btn {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 7px;
+    color: #94a3b8;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.3rem 0.55rem;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+}
+
+.pool-hide-assigned-btn:hover {
+    border-color: rgba(255, 255, 255, 0.25);
+    color: #fff;
+}
+
+.pool-hide-assigned-btn.active {
+    background: rgba(168, 85, 247, 0.2);
+    border-color: rgba(168, 85, 247, 0.55);
+    color: #e9d5ff;
+}
+
+.pool-driver-ir-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 5px;
+    padding: 1px 5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.btn-pool-quick-assign {
+    background: rgba(168, 85, 247, 0.16);
+    border: 1px solid rgba(168, 85, 247, 0.4);
+    color: #e9d5ff;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.btn-pool-quick-assign:hover {
+    background: rgba(168, 85, 247, 0.35);
+    border-color: #a855f7;
+    color: #fff;
+    transform: translateY(-1px);
+}
+
+.assigned-squad-tag.clickable-reassign {
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.assigned-squad-tag.clickable-reassign:hover {
+    filter: brightness(1.2);
+    transform: translateY(-1px);
+}
+
+/* Quick Assign Popover */
+.tb-quick-assign-popover {
+    position: fixed;
+    z-index: 10050;
+    width: 265px;
+    background: rgba(10, 15, 28, 0.98);
+    border: 1px solid rgba(168, 85, 247, 0.45);
+    border-radius: 12px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.06);
+    padding: 0.6rem;
+    backdrop-filter: blur(16px);
+    animation: tbPopIn 0.14s ease-out;
+}
+
+@keyframes tbPopIn {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.tb-qa-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.25rem 0.35rem 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    margin-bottom: 0.4rem;
+}
+
+.tb-qa-driver {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tb-qa-close {
+    background: none;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 2px 5px;
+}
+
+.tb-qa-close:hover { color: #fff; }
+
+.tb-qa-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 290px;
+    overflow-y: auto;
+}
+
+.tb-qa-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 8px;
+    padding: 0.42rem 0.55rem;
+    color: #e2e8f0;
+    cursor: pointer;
+    transition: all 0.14s ease;
+}
+
+.tb-qa-item:hover {
+    background: rgba(168, 85, 247, 0.18);
+    border-color: rgba(168, 85, 247, 0.5);
+    color: #fff;
+}
+
+.tb-qa-item.is-current {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.45);
+}
+
+.tb-qa-item.is-unassign {
+    margin-top: 4px;
+    border-color: rgba(239, 68, 68, 0.3);
+    color: #fca5a5;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.72rem;
+}
+
+.tb-qa-item.is-unassign:hover {
+    background: rgba(239, 68, 68, 0.18);
+    border-color: rgba(239, 68, 68, 0.6);
+    color: #fff;
+}
+
+.tb-qa-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.tb-qa-name {
+    font-size: 0.76rem;
+    font-weight: 700;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tb-qa-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+/* Studio Toast Notification */
+.tb-studio-toast {
+    position: fixed;
+    bottom: 72px;
+    right: 24px;
+    z-index: 10060;
+    background: rgba(13, 20, 36, 0.96);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #ecfdf5;
+    padding: 0.6rem 1rem;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    transition: all 0.2s ease;
+}
+
+.tb-studio-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Unsaved Changes Pill */
+.tb-unsaved-badge {
+    display: none;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.4px;
+}
+
+.tb-unsaved-badge.visible {
+    display: inline-flex;
+}
+
+/* Whole-card drag-over highlight */
+.builder-car-card.card-drag-over {
+    border-color: #a855f7 !important;
+    box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.75), 0 14px 36px rgba(168, 85, 247, 0.3) !important;
+    transform: translateY(-2px) !important;
+}
+
+/* Meeting-mode only toolbar controls hidden outside meeting mode */
+.meeting-only-control {
+    display: none !important;
+}
+
+/* ===================================================
    MEETING MODE ACTIVE OVERRIDES
-   Optimized for Discord Screenshare at 1080p / 1440p / Auto-Fit
+   Studio-Grade Team Setup Workspace (1080p / 1440p / Discord Screenshare)
    =================================================== */
 html:has(body.meeting-mode-active),
 body.meeting-mode-active {
     overflow-x: hidden !important;
     width: 100% !important;
     max-width: 100vw !important;
+    background: radial-gradient(circle at 20% 0%, rgba(139, 92, 246, 0.08), transparent 45%), #060913 !important;
 }
 
 body.meeting-mode-active #navbar,
@@ -1850,8 +2136,17 @@ body.meeting-mode-active .admin-hero-header,
 body.meeting-mode-active .admin-nav-bar,
 body.meeting-mode-active .tb-event-meta-banner,
 body.meeting-mode-active .lap-sync-area,
-body.meeting-mode-active .tab-content:not(#section-races) {
+body.meeting-mode-active .tab-content:not(#section-races),
+body.meeting-mode-active .tb-progress-stepper,
+body.meeting-mode-active .tb-telemetry-control-wrap,
+body.meeting-mode-active #stat-telemetry-route-pill,
+body.meeting-mode-active .grid-panel-header,
+body.meeting-mode-active .non-meeting-control {
     display: none !important;
+}
+
+body.meeting-mode-active .meeting-only-control {
+    display: inline-flex !important;
 }
 
 body.meeting-mode-active #section-races {
@@ -1861,8 +2156,8 @@ body.meeting-mode-active #section-races {
 body.meeting-mode-active .admin-container {
     max-width: 100% !important;
     width: 100% !important;
-    margin-top: 0.5rem !important;
-    padding: 0.5rem 1rem 4.5rem 1rem !important;
+    margin-top: 0 !important;
+    padding: 0.75rem 1.1rem 4.75rem 1.1rem !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
 }
@@ -1871,64 +2166,123 @@ body.meeting-mode-active #admin-hub {
     max-width: 100% !important;
     width: 100% !important;
     box-sizing: border-box !important;
-    padding-bottom: 2rem !important;
+    padding-bottom: 1rem !important;
 }
 
-/* Hide clutter buttons during meeting / screenshare */
-body.meeting-mode-active .grid-panel-actions {
-    display: none !important;
-}
-
-/* Compact, Clean Top Header in Meeting Mode */
+/* Sleek Unified Command Bar in Meeting Mode */
 body.meeting-mode-active .tb-header-card {
-    padding: 0.6rem 1rem !important;
-    margin-bottom: 0.75rem !important;
-    border-radius: 10px !important;
+    padding: 0.65rem 1rem !important;
+    margin-bottom: 0.9rem !important;
+    border-radius: 12px !important;
+    background: rgba(12, 18, 34, 0.94) !important;
+    border: 1px solid rgba(139, 92, 246, 0.28) !important;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45) !important;
     box-sizing: border-box !important;
 }
 
 body.meeting-mode-active .tb-header-top-row {
-    margin-bottom: 0.4rem !important;
-    padding-bottom: 0.4rem !important;
+    margin-bottom: 0.55rem !important;
+    padding-bottom: 0.55rem !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
     gap: 0.75rem !important;
+    flex-wrap: wrap !important;
 }
 
 body.meeting-mode-active .tb-logo-badge {
-    width: 32px !important;
-    height: 32px !important;
-    font-size: 0.85rem !important;
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 0.9rem !important;
+    border-radius: 9px !important;
 }
 
 body.meeting-mode-active .tb-title-eyebrow {
-    font-size: 0.6rem !important;
+    font-size: 0.58rem !important;
+    letter-spacing: 1.5px !important;
+    color: #a855f7 !important;
 }
 
 body.meeting-mode-active .tb-main-title {
-    font-size: 1.15rem !important;
+    font-size: 1.05rem !important;
+    letter-spacing: 0.6px !important;
 }
 
-body.meeting-mode-active .tb-progress-stepper {
-    display: none !important;
+body.meeting-mode-active .tb-header-utility-actions {
+    gap: 0.6rem !important;
+    flex-wrap: wrap !important;
+}
+
+body.meeting-mode-active .tb-event-selector-wrap {
+    background: rgba(15, 23, 42, 0.95) !important;
+    border: 1px solid rgba(168, 85, 247, 0.35) !important;
+    border-radius: 9px !important;
+    padding: 0.25rem 0.65rem !important;
+}
+
+body.meeting-mode-active .studio-event-select {
+    font-size: 0.84rem !important;
+    font-weight: 800 !important;
+    color: #fff !important;
 }
 
 body.meeting-mode-active .tb-header-bottom-row {
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
-    gap: 0.5rem !important;
+    gap: 0.65rem !important;
     flex-wrap: wrap !important;
 }
 
 body.meeting-mode-active .tb-stats-strip {
-    gap: 6px !important;
+    gap: 7px !important;
+    flex-wrap: wrap !important;
 }
 
 body.meeting-mode-active .tb-stat-pill {
-    padding: 3px 8px !important;
+    padding: 4px 10px !important;
     font-size: 0.74rem !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 8px !important;
 }
 
-/* High-Readability & Auto-Fit Screenshare Workspace Layout */
+body.meeting-mode-active .tb-stat-num {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-weight: 800 !important;
+    color: #fff !important;
+}
+
+body.meeting-mode-active .tb-stat-lbl {
+    font-size: 0.62rem !important;
+    color: #94a3b8 !important;
+    letter-spacing: 0.6px !important;
+}
+
+body.meeting-mode-active .tb-action-buttons-group {
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+}
+
+body.meeting-mode-active .tb-action-buttons-group .btn-tool {
+    padding: 0.38rem 0.72rem !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.11) !important;
+}
+
+body.meeting-mode-active .tb-action-buttons-group .btn-tool:hover {
+    background: rgba(168, 85, 247, 0.16) !important;
+    border-color: rgba(168, 85, 247, 0.45) !important;
+}
+
+body.meeting-mode-active .tb-action-buttons-group .btn-tool.is-toggle-active {
+    background: rgba(168, 85, 247, 0.22) !important;
+    border-color: rgba(168, 85, 247, 0.6) !important;
+    color: #f3e8ff !important;
+}
+
+/* Main Two-Column Studio Workspace */
 body.meeting-mode-active .team-builder-workspace {
     display: flex !important;
     flex-direction: row !important;
@@ -1937,89 +2291,121 @@ body.meeting-mode-active .team-builder-workspace {
     max-width: 100% !important;
     box-sizing: border-box !important;
     align-items: flex-start !important;
-    margin-bottom: 2rem !important;
+    margin-bottom: 1.5rem !important;
 }
 
-/* Driver Pool Panel: Compact & Streamlined */
+/* Left Driver Pool Panel: Spacious, Scannable, Always Visible */
 body.meeting-mode-active .tb-driver-pool-panel {
-    flex: 0 0 250px !important;
-    width: 250px !important;
-    max-width: 270px !important;
-    min-width: 210px !important;
+    flex: 0 0 300px !important;
+    width: 300px !important;
+    max-width: 310px !important;
+    min-width: 260px !important;
     box-sizing: border-box !important;
-    padding: 0.75rem 0.85rem !important;
+    padding: 0.85rem !important;
     top: 10px !important;
-    max-height: calc(100vh - 80px) !important;
+    max-height: calc(100vh - 155px) !important;
+    background: rgba(12, 18, 34, 0.94) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 12px !important;
+}
+
+body.meeting-mode-active .pool-header {
+    margin-bottom: 0.6rem !important;
+}
+
+body.meeting-mode-active .pool-subtitle {
+    font-size: 0.68rem !important;
+    color: #94a3b8 !important;
+}
+
+body.meeting-mode-active .pool-filter-chips {
+    gap: 4px !important;
+    margin-bottom: 0.5rem !important;
+}
+
+body.meeting-mode-active .pool-chip {
+    font-size: 0.64rem !important;
+    padding: 3px 7px !important;
+    border-radius: 6px !important;
 }
 
 body.meeting-mode-active .driver-pool-card {
-    padding: 0.45rem 0.6rem !important;
-    gap: 3px !important;
+    padding: 0.55rem 0.65rem !important;
+    gap: 5px !important;
+    border-radius: 9px !important;
+    background: rgba(20, 29, 51, 0.85) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+body.meeting-mode-active .driver-pool-card:hover {
+    background: rgba(30, 41, 70, 0.95) !important;
+    border-color: rgba(168, 85, 247, 0.45) !important;
+}
+
+body.meeting-mode-active .driver-pool-card.is-assigned {
+    opacity: 0.72 !important;
+    background: rgba(15, 23, 42, 0.6) !important;
 }
 
 body.meeting-mode-active .driver-pool-card .driver-name {
-    font-size: 0.88rem !important;
+    font-size: 0.86rem !important;
     font-weight: 800 !important;
+    color: #f8fafc !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
 }
 
 body.meeting-mode-active .driver-preferred-car {
-    font-size: 0.66rem !important;
+    font-size: 0.68rem !important;
+    color: #94a3b8 !important;
 }
 
-body.meeting-mode-active .assigned-squad-tag,
-body.meeting-mode-active .driver-status-badge {
-    font-size: 0.62rem !important;
-    padding: 1px 5px !important;
+body.meeting-mode-active .drag-handle-hint {
+    display: none !important;
 }
 
-/* Teams Grid Panel: Full-Width Auto-Fitting Canvas */
+/* Teams Grid Panel: Full-Width Canvas */
 body.meeting-mode-active .tb-teams-grid-panel {
     flex: 1 1 auto !important;
     min-width: 0 !important;
-    max-width: calc(100% - 265px) !important;
+    max-width: calc(100% - 316px) !important;
     width: 100% !important;
     box-sizing: border-box !important;
 }
 
-body.meeting-mode-active .grid-panel-header {
-    margin-bottom: 0.65rem !important;
-}
-
-body.meeting-mode-active .grid-panel-title {
-    font-size: 1.15rem !important;
-    letter-spacing: 0.5px !important;
-}
-
-body.meeting-mode-active .grid-panel-subtitle {
-    font-size: 0.75rem !important;
-    color: #94a3b8 !important;
-}
-
-/* 2-Column Responsive Grid that NEVER overflows */
+/* Adaptive 3-Column Grid (fits all 6 squads at once on desktop!) with 2-Col toggle */
 body.meeting-mode-active .builder-canvas-grid {
     display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.85rem !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.9rem !important;
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
 }
 
-/* Individual Team Card */
+body.meeting-mode-active.meeting-cols-2 .builder-canvas-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+/* Individual Team Card: Broadcast Slate Style with Crisp Top Squad Accent */
 body.meeting-mode-active .builder-car-card {
     min-width: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
     box-sizing: border-box !important;
-    padding: 0.85rem 1rem !important;
+    padding: 0.9rem 0.95rem !important;
     gap: 0.65rem !important;
-    border-width: 1.5px !important;
-    background: rgba(10, 15, 26, 0.94) !important;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55) !important;
+    border-radius: 12px !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-top: 3px solid var(--squad-accent, #a855f7) !important;
+    background: linear-gradient(180deg, rgba(16, 24, 44, 0.96) 0%, rgba(10, 15, 28, 0.98) 100%) !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
     overflow: hidden !important;
+}
+
+body.meeting-mode-active .builder-car-card.is-empty-squad-hidden {
+    display: none !important;
 }
 
 /* Card Top Bar */
@@ -2027,29 +2413,31 @@ body.meeting-mode-active .team-card-top-bar {
     display: flex !important;
     justify-content: space-between !important;
     align-items: center !important;
-    gap: 6px !important;
+    gap: 8px !important;
     min-width: 0 !important;
     width: 100% !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
 }
 
 body.meeting-mode-active .team-card-identity {
     display: flex !important;
     align-items: center !important;
-    gap: 8px !important;
+    gap: 9px !important;
     flex: 1 1 auto !important;
     min-width: 0 !important;
 }
 
 body.meeting-mode-active .racing-number-plate {
-    min-width: 44px !important;
-    padding: 3px 6px !important;
-    border-width: 2px !important;
+    min-width: 42px !important;
+    padding: 3px 5px !important;
+    border-width: 1.5px !important;
+    border-radius: 7px !important;
+    background: rgba(0, 0, 0, 0.65) !important;
     flex-shrink: 0 !important;
 }
 
 body.meeting-mode-active .number-plate-input {
-    font-size: 1.15rem !important;
+    font-size: 1.02rem !important;
     font-weight: 900 !important;
     width: 34px !important;
 }
@@ -2060,50 +2448,78 @@ body.meeting-mode-active .team-name-wrap {
     overflow: hidden !important;
 }
 
+/* In Meeting Mode, hide duplicate h4 text & style the select cleanly as the team title */
 body.meeting-mode-active .team-title-text {
-    font-size: 1.15rem !important;
+    display: none !important;
+}
+
+body.meeting-mode-active .studio-team-select-mini {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 6px !important;
+    color: #ffffff !important;
+    font-size: 1rem !important;
     font-weight: 900 !important;
-    letter-spacing: 0.4px !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    letter-spacing: 0.3px !important;
+    padding: 2px 4px !important;
     margin: 0 !important;
+    cursor: pointer !important;
+    text-overflow: ellipsis !important;
+}
+
+body.meeting-mode-active .studio-team-select-mini:hover,
+body.meeting-mode-active .studio-team-select-mini:focus {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    outline: none !important;
+}
+
+body.meeting-mode-active .studio-team-select-mini option {
+    background: #0f172a !important;
+    color: #ffffff !important;
 }
 
 body.meeting-mode-active .team-status-pill {
-    font-size: 0.76rem !important;
-    padding: 4px 8px !important;
-    font-weight: 800 !important;
-    white-space: nowrap !important;
-    flex-shrink: 0 !important;
+    display: none !important;
 }
 
 body.meeting-mode-active .team-sof-box {
-    padding: 4px 8px !important;
-    min-width: 72px !important;
-    border-width: 1.5px !important;
-    background: rgba(0, 0, 0, 0.65) !important;
+    padding: 4px 9px !important;
+    min-width: 68px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(56, 189, 248, 0.25) !important;
+    background: rgba(6, 11, 22, 0.8) !important;
     flex-shrink: 0 !important;
     text-align: right !important;
 }
 
-body.meeting-mode-active .team-sof-box .sof-val {
-    font-size: 1.15rem !important;
-    font-weight: 900 !important;
-    color: #38bdf8 !important;
-    line-height: 1.1 !important;
+body.meeting-mode-active .team-sof-box .sof-label {
+    font-size: 0.52rem !important;
+    color: #94a3b8 !important;
 }
 
-/* Card Controls Bar */
+body.meeting-mode-active .team-sof-box .sof-val {
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 1rem !important;
+    font-weight: 900 !important;
+    color: #38bdf8 !important;
+    line-height: 1.15 !important;
+}
+
+/* Clean Car Selection Strip (Class + Full-Width Car Model) */
 body.meeting-mode-active .team-card-sub-bar {
-    padding: 6px 8px !important;
-    background: rgba(0, 0, 0, 0.5) !important;
-    border-color: rgba(255, 255, 255, 0.1) !important;
+    padding: 5px 7px !important;
+    background: rgba(6, 10, 20, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.07) !important;
+    border-radius: 8px !important;
     display: flex !important;
     align-items: center !important;
     justify-content: space-between !important;
     gap: 6px !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
     width: 100% !important;
     box-sizing: border-box !important;
     min-width: 0 !important;
@@ -2112,25 +2528,45 @@ body.meeting-mode-active .team-card-sub-bar {
 body.meeting-mode-active .team-car-box {
     display: flex !important;
     align-items: center !important;
-    gap: 5px !important;
+    gap: 6px !important;
     min-width: 0 !important;
     flex: 1 1 auto !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
 }
 
-body.meeting-mode-active .studio-class-select,
+body.meeting-mode-active .car-tag-title {
+    display: none !important;
+}
+
+body.meeting-mode-active .studio-class-select {
+    font-size: 0.72rem !important;
+    padding: 0.28rem 0.45rem !important;
+    font-weight: 800 !important;
+    flex: 0 0 auto !important;
+    max-width: 110px !important;
+    background: rgba(139, 92, 246, 0.16) !important;
+    border: 1px solid rgba(139, 92, 246, 0.35) !important;
+    color: #e9d5ff !important;
+    border-radius: 6px !important;
+}
+
 body.meeting-mode-active .studio-model-select {
-    font-size: 0.78rem !important;
-    padding: 0.28rem 0.48rem !important;
-    font-weight: 800 !important;
-    max-width: 130px !important;
+    font-size: 0.75rem !important;
+    padding: 0.28rem 0.5rem !important;
+    font-weight: 700 !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    color: #f1f5f9 !important;
+    border-radius: 6px !important;
 }
 
-body.meeting-mode-active .studio-captain-select {
-    font-size: 0.78rem !important;
-    padding: 0.28rem 0.48rem !important;
-    font-weight: 800 !important;
-    max-width: 130px !important;
+/* Hide redundant Captain select & Stints/Intel clutter in Meeting Mode (keep delete for custom cars) */
+body.meeting-mode-active .team-captain-select-wrap,
+body.meeting-mode-active .team-quick-actions .btn-quick-tool:not(.btn-tool-delete) {
+    display: none !important;
 }
 
 body.meeting-mode-active .team-quick-actions {
@@ -2140,29 +2576,60 @@ body.meeting-mode-active .team-quick-actions {
     flex-shrink: 0 !important;
 }
 
-body.meeting-mode-active .btn-quick-tool {
-    font-size: 0.68rem !important;
-    padding: 0.28rem 0.5rem !important;
+/* Roster Section & Driver Rows */
+body.meeting-mode-active .roster-header {
+    margin-bottom: 5px !important;
 }
 
-/* Roster Rows & Drop Target */
 body.meeting-mode-active .roster-title {
-    font-size: 0.78rem !important;
-    letter-spacing: 0.6px !important;
+    font-size: 0.68rem !important;
+    letter-spacing: 0.9px !important;
+    color: #94a3b8 !important;
 }
 
 body.meeting-mode-active .roster-count {
-    font-size: 0.76rem !important;
-    padding: 2px 7px !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    padding: 2px 8px !important;
+    border-radius: 999px !important;
+}
+
+body.meeting-mode-active .team-drop-zone {
+    min-height: 112px !important;
+    padding: 0.45rem !important;
+    border-radius: 9px !important;
+    background: rgba(6, 10, 20, 0.45) !important;
+    border: 1px dashed rgba(255, 255, 255, 0.12) !important;
+}
+
+body.meeting-mode-active .team-drop-zone:not(.is-empty) {
+    border-style: solid !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+body.meeting-mode-active .roster-drivers-list {
+    gap: 5px !important;
 }
 
 body.meeting-mode-active .roster-driver-row {
-    padding: 0.48rem 0.65rem !important;
-    border-radius: 7px !important;
-    background: rgba(255, 255, 255, 0.05) !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
+    padding: 0.48rem 0.6rem !important;
+    border-radius: 8px !important;
+    background: rgba(255, 255, 255, 0.045) !important;
+    border: 1px solid rgba(255, 255, 255, 0.09) !important;
     gap: 6px !important;
     min-width: 0 !important;
+    transition: background 0.14s ease, border-color 0.14s ease !important;
+}
+
+body.meeting-mode-active .roster-driver-row:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+body.meeting-mode-active .roster-driver-row.is-captain-row {
+    background: rgba(251, 191, 36, 0.07) !important;
+    border-color: rgba(251, 191, 36, 0.28) !important;
 }
 
 body.meeting-mode-active .driver-row-identity {
@@ -2172,7 +2639,7 @@ body.meeting-mode-active .driver-row-identity {
 }
 
 body.meeting-mode-active .driver-row-name {
-    font-size: 0.95rem !important;
+    font-size: 0.88rem !important;
     font-weight: 800 !important;
     color: #ffffff !important;
     white-space: nowrap !important;
@@ -2188,62 +2655,67 @@ body.meeting-mode-active .driver-row-details {
 }
 
 body.meeting-mode-active .driver-row-ir {
-    font-size: 0.82rem !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.76rem !important;
     padding: 2px 6px !important;
-    font-weight: 900 !important;
+    font-weight: 800 !important;
     color: #38bdf8 !important;
+    background: rgba(56, 189, 248, 0.1) !important;
+    border-radius: 5px !important;
 }
 
 body.meeting-mode-active .driver-row-car {
-    font-size: 0.74rem !important;
-    padding: 2px 6px !important;
+    display: none !important;
 }
 
 body.meeting-mode-active .captain-badge {
-    font-size: 0.68rem !important;
-    padding: 2px 6px !important;
+    font-size: 0.58rem !important;
+    padding: 1px 5px !important;
+    letter-spacing: 0.5px !important;
 }
 
-body.meeting-mode-active .driver-roster-dropzone {
-    min-height: 58px !important;
-    padding: 0.55rem !important;
+body.meeting-mode-active .empty-drop-area {
+    padding: 0.75rem 0.5rem !important;
 }
 
 body.meeting-mode-active .drop-prompt-text {
-    font-size: 0.82rem !important;
+    font-size: 0.76rem !important;
     font-weight: 800 !important;
+    color: #94a3b8 !important;
 }
 
 body.meeting-mode-active .drop-sub-text {
-    font-size: 0.72rem !important;
+    font-size: 0.68rem !important;
+    color: #64748b !important;
 }
 
 /* Bottom Summary Bar */
 body.meeting-mode-active .tb-sticky-summary-bar {
-    padding: 0.55rem 1.5rem !important;
-    background: rgba(8, 12, 22, 0.98) !important;
+    padding: 0.6rem 1.4rem !important;
+    background: rgba(8, 13, 25, 0.97) !important;
+    border-top: 1px solid rgba(139, 92, 246, 0.35) !important;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55) !important;
     gap: 0.75rem !important;
 }
 
-body.meeting-mode-active .summary-left {
-    gap: 10px !important;
-}
-
+body.meeting-mode-active .summary-left,
 body.meeting-mode-active .summary-right {
     gap: 10px !important;
 }
 
 body.meeting-mode-active .summary-title {
-    font-size: 0.75rem !important;
+    font-size: 0.72rem !important;
+    color: #a855f7 !important;
 }
 
 body.meeting-mode-active .summary-stat-group {
     font-size: 0.78rem !important;
-    gap: 6px !important;
+    gap: 8px !important;
 }
 
 body.meeting-mode-active .summary-stat-group strong {
-    font-size: 0.88rem !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.86rem !important;
 }
 
 body.meeting-mode-active .summary-readiness-indicator {
@@ -2251,20 +2723,31 @@ body.meeting-mode-active .summary-readiness-indicator {
 }
 
 body.meeting-mode-active .btn-summary-confirm {
-    padding: 0.45rem 1rem !important;
-    font-size: 0.78rem !important;
+    padding: 0.5rem 1.2rem !important;
+    font-size: 0.8rem !important;
+    font-weight: 900 !important;
+    border-radius: 9px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 7px !important;
 }
 
-/* Auto-Fit Breakpoints */
+/* Auto-Fit Breakpoints for Meeting Mode */
+@media (max-width: 1360px) {
+    body.meeting-mode-active .builder-canvas-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
 @media (max-width: 1080px) {
     body.meeting-mode-active .tb-driver-pool-panel {
-        flex: 0 0 220px !important;
-        width: 220px !important;
-        min-width: 190px !important;
+        flex: 0 0 250px !important;
+        width: 250px !important;
+        min-width: 220px !important;
         padding: 0.65rem !important;
     }
     body.meeting-mode-active .tb-teams-grid-panel {
-        max-width: calc(100% - 235px) !important;
+        max-width: calc(100% - 266px) !important;
     }
 }
 
@@ -2276,13 +2759,14 @@ body.meeting-mode-active .btn-summary-confirm {
         flex: 1 1 100% !important;
         width: 100% !important;
         max-width: 100% !important;
-        max-height: 320px !important;
+        max-height: 340px !important;
         position: static !important;
     }
     body.meeting-mode-active .tb-teams-grid-panel {
         max-width: 100% !important;
     }
-    body.meeting-mode-active .builder-canvas-grid {
+    body.meeting-mode-active .builder-canvas-grid,
+    body.meeting-mode-active.meeting-cols-2 .builder-canvas-grid {
         grid-template-columns: 1fr !important;
     }
 }
@@ -2613,28 +3097,40 @@ body.meeting-mode-active .btn-summary-confirm {
 
                         <!-- Action Toolbar -->
                         <div class="tb-action-buttons-group">
+                            <button type="button" onclick="toggleMeetingGridCols()" id="btn-meeting-cols" class="btn btn-tool meeting-only-control" title="Switch between 3-column (all 6 squads at once) and 2-column layout">
+                                <i class="fas fa-table-columns" style="color:#a855f7;"></i> <span>3-COL GRID</span>
+                            </button>
+                            <button type="button" onclick="toggleMeetingHideEmpty()" id="btn-meeting-hide-empty" class="btn btn-tool meeting-only-control" title="Hide empty squads for a clean final review or screenshare">
+                                <i class="fas fa-eye-slash" style="color:#94a3b8;"></i> <span>HIDE EMPTY</span>
+                            </button>
+                            <button type="button" onclick="addBuilderCar()" class="btn btn-tool meeting-only-control" title="Add another car entry to the grid">
+                                <i class="fas fa-plus" style="color:#34d399;"></i> <span>ADD CAR</span>
+                            </button>
                             <button type="button" onclick="openAutoBalanceModal()" class="btn btn-tool" title="Auto-balance available drivers into squads by iRating">
                                 <i class="fas fa-wand-magic-sparkles" style="color:var(--primary);"></i> AUTO BALANCE
                             </button>
-                            <button type="button" onclick="syncDriverStatsLive()" id="btn-builder-sync-stats" class="btn btn-tool" title="Sync live iRating and Safety Ratings for all drivers">
+                            <button type="button" onclick="syncDriverStatsLive()" id="btn-builder-sync-stats" class="btn btn-tool non-meeting-control" title="Sync live iRating and Safety Ratings for all drivers">
                                 <i class="fas fa-arrows-rotate" style="color:#38bdf8;"></i> SYNC STATS
                             </button>
-                            <button type="button" onclick="undoBuilderAction()" id="btn-builder-undo" class="btn btn-tool" title="Undo last change" disabled style="opacity:0.5;">
+                            <button type="button" onclick="undoBuilderAction()" id="btn-builder-undo" class="btn btn-tool" title="Undo last change (Ctrl+Z)" disabled style="opacity:0.5;">
                                 <i class="fas fa-undo-alt"></i> UNDO
                             </button>
-                            <button type="button" onclick="clearAllBuilderDrivers()" class="btn btn-tool btn-danger-soft" title="Clear all team rosters back to pool">
-                                <i class="fas fa-trash-can" style="color:#f87171;"></i> CLEAR ALL
+                            <button type="button" onclick="copyMeetingLineupToDiscord()" id="btn-copy-discord-lineup" class="btn btn-tool meeting-only-control" title="Copy formatted team lineups ready to paste into Discord">
+                                <i class="fab fa-discord" style="color:#818cf8;"></i> <span>COPY DISCORD</span>
                             </button>
-                            <button type="button" onclick="viewLiveStintsFromAdmin()" class="btn btn-tool" title="Open live stint schedule">
+                            <button type="button" onclick="clearAllBuilderDrivers()" class="btn btn-tool btn-danger-soft" title="Clear all team rosters back to pool">
+                                <i class="fas fa-trash-can" style="color:#f87171;"></i> CLEAR
+                            </button>
+                            <button type="button" onclick="viewLiveStintsFromAdmin()" class="btn btn-tool non-meeting-control" title="Open live stint schedule">
                                 <i class="fas fa-stopwatch" style="color:var(--primary);"></i> STINTS
                             </button>
-                            <button type="button" onclick="openTeamTelemetryFromAdmin()" class="btn btn-tool" title="Open driver session telemetry & setup intel">
+                            <button type="button" onclick="openTeamTelemetryFromAdmin()" class="btn btn-tool non-meeting-control" title="Open driver session telemetry & setup intel">
                                 <i class="fas fa-microchip" style="color:#fbbf24;"></i> SETUP & INTEL
                             </button>
-                            <button type="button" onclick="toggleLapSync()" class="btn btn-tool" title="Sync fastest laps from Garage61 or iRacingData">
+                            <button type="button" onclick="toggleLapSync()" class="btn btn-tool non-meeting-control" title="Sync fastest laps from Garage61 or iRacingData">
                                 <i class="fas fa-bolt" style="color:#34d399;"></i> GARAGE61
                             </button>
-                            <button type="button" onclick="publishBuilderLineups()" class="btn btn-primary btn-confirm-grid" id="btn-confirm-grid">
+                            <button type="button" onclick="publishBuilderLineups()" class="btn btn-primary btn-confirm-grid non-meeting-control" id="btn-confirm-grid">
                                 <i class="fas fa-check-circle"></i> CONFIRM GRID
                             </button>
                         </div>
@@ -2684,14 +3180,26 @@ body.meeting-mode-active .btn-summary-confirm {
                             </button>
                         </div>
 
+                        <!-- Sort & Hide Assigned Controls -->
+                        <div class="pool-controls-row">
+                            <select id="driver-pool-sort" class="pool-sort-select" onchange="setDriverPoolSort(this.value)" title="Sort driver pool">
+                                <option value="irating">iRating (High → Low)</option>
+                                <option value="status">Availability Status</option>
+                                <option value="name">Name (A → Z)</option>
+                            </select>
+                            <button type="button" id="btn-pool-hide-assigned" class="pool-hide-assigned-btn" onclick="togglePoolHideAssigned()" title="Hide drivers already placed in a team">
+                                <i class="fas fa-filter"></i> <span>Unassigned</span>
+                            </button>
+                        </div>
+
                         <!-- Filter Chips -->
                         <div class="pool-filter-chips">
                             <button type="button" class="pool-chip active" data-filter="all" onclick="setDriverPoolFilter('all')" title="Drivers who submitted availability for this event">RESPONSES</button>
-                            <button type="button" class="pool-chip" data-filter="all_drivers" onclick="setDriverPoolFilter('all_drivers')" title="All Endurance Team drivers from the roster">👥 ALL DRIVERS</button>
+                            <button type="button" class="pool-chip" data-filter="all_drivers" onclick="setDriverPoolFilter('all_drivers')" title="All Endurance Team drivers from the roster">ALL ROSTER</button>
                             <button type="button" class="pool-chip" data-filter="available" onclick="setDriverPoolFilter('available')" title="Available drivers ready to assign">🟢 AVAILABLE</button>
                             <button type="button" class="pool-chip" data-filter="assigned" onclick="setDriverPoolFilter('assigned')" title="Drivers assigned to squads">🟣 ASSIGNED</button>
                             <button type="button" class="pool-chip" data-filter="interested" onclick="setDriverPoolFilter('interested')" title="Tentative / Interested drivers">🟡 INTERESTED</button>
-                            <button type="button" class="pool-chip" data-filter="unnotified" onclick="setDriverPoolFilter('unnotified')" title="Endurance Team drivers who haven't submitted availability yet">⚪ NOT NOTIFIED</button>
+                            <button type="button" class="pool-chip" data-filter="unnotified" onclick="setDriverPoolFilter('unnotified')" title="Endurance Team drivers who haven't submitted availability yet">⚪ NO REPLY</button>
                         </div>
 
                         <!-- Drop Here To Unassign Zone -->
@@ -2745,15 +3253,22 @@ body.meeting-mode-active .btn-summary-confirm {
                     </div>
 
                     <div class="summary-right">
+                        <span class="tb-unsaved-badge" id="tb-unsaved-badge">
+                            <i class="fas fa-circle" style="font-size:0.45rem;"></i> UNSAVED CHANGES
+                        </span>
                         <div class="summary-readiness-indicator" id="summary-readiness-indicator">
                             <span class="readiness-dot yellow"></span>
                             <span class="readiness-text yellow">⚠️ Initializing squads...</span>
                         </div>
                         <button type="button" onclick="publishBuilderLineups()" class="btn btn-primary btn-summary-confirm" id="btn-summary-confirm">
-                            <i class="fas fa-check-circle"></i> CONFIRM TEAM GRID
+                            <i class="fas fa-check-circle"></i> CONFIRM &amp; PUBLISH GRID
                         </button>
                     </div>
                 </div>
+
+                <!-- Quick Assign Popover & Studio Toast -->
+                <div id="tb-quick-assign-popover" class="tb-quick-assign-popover" style="display: none;"></div>
+                <div id="tb-studio-toast" class="tb-studio-toast" role="status" aria-live="polite"></div>
 
                 <!-- 4. Auto Balance Preview Modal -->
                 <div id="auto-balance-modal" class="tb-modal-backdrop" style="display: none;">
@@ -7008,9 +7523,37 @@ body.meeting-mode-active .btn-summary-confirm {
         // Undo & Meeting Mode & Pool Filter State
         window._adminBuilderHistory = [];
         window._meetingModeActive = false;
+        window._meetingGridCols = 3;
+        window._meetingHideEmpty = false;
         window._driverPoolSearchQuery = '';
         window._driverPoolActiveFilter = 'all';
+        window._driverPoolSort = 'irating';
+        window._driverPoolHideAssigned = false;
+        window._builderHasUnsavedChanges = false;
+        window._builderToastTimer = null;
         window._pendingAutoBalance = null;
+
+        // Unsaved Changes Indicator
+        window.markBuilderUnsaved = function(isDirty) {
+            window._builderHasUnsavedChanges = !!isDirty;
+            const badge = document.getElementById('tb-unsaved-badge');
+            if (badge) {
+                badge.classList.toggle('visible', window._builderHasUnsavedChanges);
+            }
+        };
+
+        // Non-blocking Studio Toast Notification
+        window.showBuilderToast = function(message, icon = 'fa-check-circle', color = '#34d399') {
+            const toast = document.getElementById('tb-studio-toast');
+            if (!toast) return;
+            toast.innerHTML = `<i class="fas ${icon}" style="color:${color}; font-size:0.95rem;"></i> <span>${escapeHtml(message)}</span>`;
+            toast.style.borderColor = color === '#f87171' ? 'rgba(248, 113, 113, 0.5)' : (color === '#a855f7' ? 'rgba(168, 85, 247, 0.55)' : 'rgba(52, 211, 153, 0.45)');
+            toast.classList.add('show');
+            if (window._builderToastTimer) clearTimeout(window._builderToastTimer);
+            window._builderToastTimer = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2600);
+        };
 
         // Save History Snapshot for Undo
         function saveBuilderHistoryState() {
@@ -7026,6 +7569,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 undoBtn.disabled = false;
                 undoBtn.style.opacity = '1';
             }
+            markBuilderUnsaved(true);
         }
 
         // Undo Last Action
@@ -7037,7 +7581,9 @@ body.meeting-mode-active .btn-summary-confirm {
                     undoBtn.disabled = (window._adminBuilderHistory.length === 0);
                     undoBtn.style.opacity = undoBtn.disabled ? '0.5' : '1';
                 }
+                markBuilderUnsaved(true);
                 refreshAdminBuilderUI();
+                showBuilderToast('Undid last change', 'fa-undo-alt', '#a855f7');
             }
         };
 
@@ -7050,28 +7596,295 @@ body.meeting-mode-active .btn-summary-confirm {
                 car.captain = "";
             });
             refreshAdminBuilderUI();
+            showBuilderToast('Cleared all team rosters back to pool', 'fa-trash-can', '#fbbf24');
         };
 
-        // Toggle Meeting Mode for Discord Screenshare
+        // Toggle Meeting Mode for Discord Screenshare & Live Team Setup
         window.toggleMeetingMode = function() {
             window._meetingModeActive = !window._meetingModeActive;
             const body = document.body;
             const btn = document.getElementById('btn-meeting-mode');
+            closeQuickAssignPopover();
 
             if (window._meetingModeActive) {
                 body.classList.add('meeting-mode-active');
+                body.classList.toggle('meeting-cols-2', window._meetingGridCols === 2);
                 if (btn) {
                     btn.innerHTML = `<i class="fas fa-circle-stop" style="color:#ef4444;"></i> <span>EXIT MEETING MODE</span>`;
                     btn.classList.add('active-recording');
                 }
             } else {
                 body.classList.remove('meeting-mode-active');
+                body.classList.remove('meeting-cols-2');
                 if (btn) {
                     btn.innerHTML = `<i class="fas fa-video"></i> <span>MEETING MODE</span>`;
                     btn.classList.remove('active-recording');
                 }
             }
             refreshAdminBuilderUI();
+        };
+
+        // Toggle 3-Col / 2-Col Squad Grid in Meeting Mode
+        window.toggleMeetingGridCols = function() {
+            window._meetingGridCols = (window._meetingGridCols === 3) ? 2 : 3;
+            document.body.classList.toggle('meeting-cols-2', window._meetingGridCols === 2);
+            const btn = document.getElementById('btn-meeting-cols');
+            if (btn) {
+                btn.classList.toggle('is-toggle-active', window._meetingGridCols === 2);
+                btn.innerHTML = `<i class="fas fa-table-columns" style="color:#a855f7;"></i> <span>${window._meetingGridCols}-COL GRID</span>`;
+            }
+            showBuilderToast(`Switched to ${window._meetingGridCols}-column squad layout`, 'fa-table-columns', '#a855f7');
+        };
+
+        // Toggle Hide Empty Squads in Meeting Mode
+        window.toggleMeetingHideEmpty = function() {
+            window._meetingHideEmpty = !window._meetingHideEmpty;
+            const btn = document.getElementById('btn-meeting-hide-empty');
+            if (btn) {
+                btn.classList.toggle('is-toggle-active', window._meetingHideEmpty);
+                btn.innerHTML = window._meetingHideEmpty
+                    ? `<i class="fas fa-eye" style="color:#a855f7;"></i> <span>SHOW EMPTY</span>`
+                    : `<i class="fas fa-eye-slash" style="color:#94a3b8;"></i> <span>HIDE EMPTY</span>`;
+            }
+            refreshAdminBuilderUI();
+            showBuilderToast(window._meetingHideEmpty ? 'Hiding empty squads' : 'Showing all squads', window._meetingHideEmpty ? 'fa-eye-slash' : 'fa-eye', '#a855f7');
+        };
+
+        // Copy Formatted Lineup for Discord
+        window.copyMeetingLineupToDiscord = async function() {
+            const cars = (window._adminBuilderCars || []).filter(c => (c.drivers || []).length > 0);
+            if (cars.length === 0) {
+                showBuilderToast('Assign at least one driver before copying', 'fa-exclamation-circle', '#fbbf24');
+                return;
+            }
+            const ev = window._adminBuilderCurrentEvent;
+            const evName = ev ? ev.name : 'GRiD UP Race';
+            const trackName = ev && ev.track ? ev.track : '';
+            const responses = window._adminBuilderResponses || [];
+
+            const lines = [];
+            lines.push(`🏁 **${evName} — Official Team Lineups**`);
+            if (trackName) lines.push(`📍 ${trackName}`);
+            lines.push('');
+
+            cars.forEach(car => {
+                const tName = car.name || car.teamName || 'GRiD UP';
+                const num = car.carNumber ? `#${car.carNumber} ` : '';
+                const model = car.carModel || car.car_class || '';
+                const sofPart = car.teamSOF ? ` • SOF ${car.teamSOF.toLocaleString()} iR` : '';
+                lines.push(`**${num}${tName}** — ${model}${car.car_class ? ` (${car.car_class})` : ''}${sofPart}`);
+                (car.drivers || []).forEach(dn => {
+                    const isCap = car.captain && car.captain.trim().toLowerCase() === dn.trim().toLowerCase();
+                    const resp = responses.find(r => (r.driverName || '').trim().toLowerCase() === dn.trim().toLowerCase());
+                    const ir = getDriverIRating(resp ? resp.id : null, car.car_class) || getDriverIRating(dn, car.car_class);
+                    const irTxt = ir ? ` (${ir.toLocaleString()} iR)` : '';
+                    lines.push(`• ${isCap ? '👑 ' : ''}${dn}${isCap ? ' *(C)*' : ''}${irTxt}`);
+                });
+                lines.push('');
+            });
+
+            const text = lines.join('\n').trim();
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                showBuilderToast(`Copied ${cars.length} team lineup${cars.length > 1 ? 's' : ''} for Discord!`, 'fa-clipboard-check', '#34d399');
+            } catch (err) {
+                console.warn('Clipboard copy failed:', err);
+                showBuilderToast('Could not access clipboard', 'fa-exclamation-triangle', '#f87171');
+            }
+        };
+
+        // 1-Click Quick-Assign Popover (No Drag Required!)
+        window.closeQuickAssignPopover = function() {
+            const pop = document.getElementById('tb-quick-assign-popover');
+            if (pop) {
+                pop.style.display = 'none';
+                pop.innerHTML = '';
+            }
+        };
+
+        window.openQuickAssignPopover = function(event, driverName) {
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
+            }
+            const pop = document.getElementById('tb-quick-assign-popover');
+            if (!pop || !driverName) return;
+
+            const cars = window._adminBuilderCars || [];
+            if (cars.length === 0) return;
+
+            const isSolo = isSoloEvent(window._adminBuilderCurrentEvent || window._lastLoadedLineupEventId);
+            const reqDrivers = isSolo ? 1 : 2;
+            const safeDriverArg = encodeURIComponent(driverName);
+
+            let currentCarIdx = -1;
+            cars.forEach((c, idx) => {
+                if ((c.drivers || []).some(dn => dn && dn.trim().toLowerCase() === driverName.trim().toLowerCase())) {
+                    currentCarIdx = idx;
+                }
+            });
+
+            const itemsHtml = cars.map((car, idx) => {
+                const tName = (car.name || car.teamName || `Car #${car.carNumber}`).replace(/Esports\s*/gi, '').trim();
+                const shortName = tName.replace(/^GRiD UP\s*/i, '') || tName;
+                const theme = getTeamTheme(tName);
+                const dCount = (car.drivers || []).length;
+                const isCurrent = idx === currentCarIdx;
+                const sofStr = car.teamSOF ? `${car.teamSOF.toLocaleString()} iR` : `${dCount}/${reqDrivers}`;
+
+                return `
+                    <button type="button" class="tb-qa-item ${isCurrent ? 'is-current' : ''}" onclick="quickAssignDriverToCar(${idx}, decodeURIComponent('${safeDriverArg}'))">
+                        <span class="tb-qa-dot" style="background:${theme.color};"></span>
+                        <span class="tb-qa-name">#${escapeHtml(car.carNumber || theme.number)} ${escapeHtml(shortName)}</span>
+                        <span class="tb-qa-meta">${isCurrent ? '✓ Here' : `${dCount}/${reqDrivers} • ${car.teamSOF ? car.teamSOF.toLocaleString() : '—'}`}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const unassignHtml = currentCarIdx >= 0 ? `
+                <button type="button" class="tb-qa-item is-unassign" onclick="quickUnassignDriver(decodeURIComponent('${safeDriverArg}'))">
+                    <i class="fas fa-user-minus"></i> Unassign from Squad
+                </button>
+            ` : '';
+
+            pop.innerHTML = `
+                <div class="tb-qa-header">
+                    <span class="tb-qa-driver" title="${escapeHtml(driverName)}">${currentCarIdx >= 0 ? 'Move' : 'Assign'} ${escapeHtml(driverName)}</span>
+                    <button type="button" class="tb-qa-close" onclick="closeQuickAssignPopover()" aria-label="Close">&times;</button>
+                </div>
+                <div class="tb-qa-list">
+                    ${itemsHtml}
+                    ${unassignHtml}
+                </div>
+            `;
+
+            pop.style.display = 'block';
+            const popW = 265;
+            const popH = Math.min(360, pop.offsetHeight || 280);
+            const rect = event && event.currentTarget ? event.currentTarget.getBoundingClientRect() : { left: 260, bottom: 200, top: 180 };
+            let left = rect.left;
+            let top = rect.bottom + 6;
+            if (left + popW > window.innerWidth - 14) left = window.innerWidth - popW - 14;
+            if (left < 10) left = 10;
+            if (top + popH > window.innerHeight - 68) {
+                top = Math.max(12, rect.top - popH - 6);
+            }
+            pop.style.left = `${Math.round(left)}px`;
+            pop.style.top = `${Math.round(top)}px`;
+        };
+
+        window.quickAssignDriverToCar = function(carIdx, driverName) {
+            closeQuickAssignPopover();
+            if (!driverName || !window._adminBuilderCars || !window._adminBuilderCars[carIdx]) return;
+            const car = window._adminBuilderCars[carIdx];
+            car.drivers = car.drivers || [];
+            if (car.drivers.some(d => d && d.trim().toLowerCase() === driverName.trim().toLowerCase())) {
+                return;
+            }
+
+            saveBuilderHistoryState();
+            window._adminBuilderCars.forEach((otherCar, oIdx) => {
+                if (oIdx !== carIdx && otherCar.drivers) {
+                    otherCar.drivers = otherCar.drivers.filter(d => d.trim().toLowerCase() !== driverName.trim().toLowerCase());
+                    if (otherCar.captain && otherCar.captain.trim().toLowerCase() === driverName.trim().toLowerCase()) {
+                        otherCar.captain = otherCar.drivers[0] || '';
+                    }
+                }
+            });
+
+            car.drivers.push(driverName);
+            if (!car.captain) car.captain = driverName;
+            refreshAdminBuilderUI();
+            const shortTeam = (car.name || car.teamName || `Car #${car.carNumber}`).replace(/^GRiD UP\s*/i, '');
+            showBuilderToast(`${driverName} → #${car.carNumber} ${shortTeam}`, 'fa-user-check', '#34d399');
+        };
+
+        window.quickUnassignDriver = function(driverName) {
+            closeQuickAssignPopover();
+            if (!driverName || !window._adminBuilderCars) return;
+            let removed = false;
+            window._adminBuilderCars.forEach(car => {
+                if (car.drivers && car.drivers.some(d => d && d.trim().toLowerCase() === driverName.trim().toLowerCase())) {
+                    if (!removed) {
+                        saveBuilderHistoryState();
+                        removed = true;
+                    }
+                    car.drivers = car.drivers.filter(d => d.trim().toLowerCase() !== driverName.trim().toLowerCase());
+                    if (car.captain && car.captain.trim().toLowerCase() === driverName.trim().toLowerCase()) {
+                        car.captain = car.drivers[0] || '';
+                    }
+                }
+            });
+            if (removed) {
+                refreshAdminBuilderUI();
+                showBuilderToast(`Unassigned ${driverName}`, 'fa-user-minus', '#fbbf24');
+            }
+        };
+
+        // Close Quick-Assign Popover on outside click & handle Ctrl+Z / Escape shortcuts
+        document.addEventListener('click', function(e) {
+            const pop = document.getElementById('tb-quick-assign-popover');
+            if (pop && pop.style.display !== 'none' && !pop.contains(e.target)) {
+                closeQuickAssignPopover();
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                const pop = document.getElementById('tb-quick-assign-popover');
+                if (pop && pop.style.display !== 'none') {
+                    closeQuickAssignPopover();
+                    return;
+                }
+                const modal = document.getElementById('auto-balance-modal');
+                if (modal && modal.style.display !== 'none') {
+                    closeAutoBalanceModal();
+                    return;
+                }
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+                const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+                const raceSec = document.getElementById('section-races');
+                if (raceSec && raceSec.style.display !== 'none' && Array.isArray(window._adminBuilderHistory) && window._adminBuilderHistory.length > 0) {
+                    e.preventDefault();
+                    undoBuilderAction();
+                }
+            }
+        });
+
+        // Driver Pool Sort & Hide Assigned Controls
+        window.setDriverPoolSort = function(val) {
+            window._driverPoolSort = val || 'irating';
+            renderAdminDriverPool(
+                window._adminBuilderCurrentEvent,
+                window._adminBuilderEligibleClasses || ['GT3'],
+                window._adminBuilderResponses || []
+            );
+        };
+
+        window.togglePoolHideAssigned = function() {
+            window._driverPoolHideAssigned = !window._driverPoolHideAssigned;
+            const btn = document.getElementById('btn-pool-hide-assigned');
+            if (btn) {
+                btn.classList.toggle('active', window._driverPoolHideAssigned);
+            }
+            renderAdminDriverPool(
+                window._adminBuilderCurrentEvent,
+                window._adminBuilderEligibleClasses || ['GT3'],
+                window._adminBuilderResponses || []
+            );
         };
 
         // Driver Pool Search & Filters
@@ -7153,6 +7966,9 @@ body.meeting-mode-active .btn-summary-confirm {
             const reqDrivers = isSolo ? 1 : 2;
 
             let readyTeamsCount = 0;
+            let activeTeamsCount = 0;
+            let activeNeedingDriversCount = 0;
+            let emptyTeamsCount = 0;
             let missingDriversCount = 0;
             let missingCarCount = 0;
             const teamSOFs = [];
@@ -7160,11 +7976,17 @@ body.meeting-mode-active .btn-summary-confirm {
             cars.forEach(c => {
                 const dCount = (c.drivers || []).length;
                 const hasCar = !!(c.carModel && c.carModel.trim() && !c.carModel.includes('Select Car'));
+                if (dCount > 0) activeTeamsCount++;
+                else emptyTeamsCount++;
+
                 if (dCount >= reqDrivers && hasCar) {
                     readyTeamsCount++;
                 }
-                if (dCount < reqDrivers) missingDriversCount++;
-                if (!hasCar) missingCarCount++;
+                if (dCount < reqDrivers) {
+                    missingDriversCount++;
+                    if (dCount > 0) activeNeedingDriversCount++;
+                }
+                if (dCount > 0 && !hasCar) missingCarCount++;
                 if (typeof c.teamSOF === 'number' && c.teamSOF > 0) {
                     teamSOFs.push(c.teamSOF);
                 }
@@ -7173,7 +7995,7 @@ body.meeting-mode-active .btn-summary-confirm {
             const avgSOF = teamSOFs.length > 0 ? Math.round(teamSOFs.reduce((a, b) => a + b, 0) / teamSOFs.length) : null;
             const openSeats = Math.max(0, (totalTeams * reqDrivers) - assignedCount);
 
-            // Top Header Counters
+            // Top Header Counters (pure numbers — HTML already renders the labels!)
             const statTeams = document.getElementById('stat-total-teams');
             const statAssigned = document.getElementById('stat-assigned-drivers');
             const statUnassigned = document.getElementById('stat-unassigned-drivers');
@@ -7182,9 +8004,9 @@ body.meeting-mode-active .btn-summary-confirm {
             const statAvgSofPill = document.getElementById('stat-avg-sof-pill');
 
             if (statTeams) statTeams.textContent = totalTeams;
-            if (statAssigned) statAssigned.textContent = `${assignedCount} Assigned`;
-            if (statUnassigned) statUnassigned.textContent = `${unassignedCount} Unassigned`;
-            if (statReady) statReady.textContent = `${readyTeamsCount}/${totalTeams} Ready`;
+            if (statAssigned) statAssigned.textContent = assignedCount;
+            if (statUnassigned) statUnassigned.textContent = unassignedCount;
+            if (statReady) statReady.textContent = `${readyTeamsCount}/${totalTeams}`;
             if (statAvgSof && avgSOF) {
                 statAvgSof.textContent = `${avgSOF.toLocaleString()} iR`;
                 if (statAvgSofPill) statAvgSofPill.style.display = 'inline-flex';
@@ -7198,7 +8020,7 @@ body.meeting-mode-active .btn-summary-confirm {
             const stepConfirm = document.getElementById('step-confirm');
             if (stepDrivers) stepDrivers.classList.add('active');
             if (stepBuild) stepBuild.classList.toggle('active', assignedCount > 0);
-            if (stepConfirm) stepConfirm.classList.toggle('active', readyTeamsCount === totalTeams && totalTeams > 0);
+            if (stepConfirm) stepConfirm.classList.toggle('active', readyTeamsCount > 0 && activeNeedingDriversCount === 0);
 
             // Sticky Bottom Bar
             const sumTeams = document.getElementById('summary-total-teams');
@@ -7208,20 +8030,27 @@ body.meeting-mode-active .btn-summary-confirm {
             const sumReadyInd = document.getElementById('summary-readiness-indicator');
             const sumConfirmBtn = document.getElementById('btn-summary-confirm');
 
-            if (sumTeams) sumTeams.textContent = totalTeams;
+            if (sumTeams) sumTeams.textContent = activeTeamsCount > 0 && activeTeamsCount < totalTeams ? `${activeTeamsCount}/${totalTeams}` : totalTeams;
             if (sumAssigned) sumAssigned.textContent = assignedCount;
             if (sumSeats) sumSeats.textContent = openSeats;
             if (sumSof) sumSof.textContent = avgSOF ? `${avgSOF.toLocaleString()} iR` : '—';
 
             if (sumReadyInd) {
                 if (readyTeamsCount === totalTeams && totalTeams > 0) {
-                    sumReadyInd.innerHTML = `<span class="status-dot green"></span> <span class="readiness-text green">🟢 GRID READY (${readyTeamsCount}/${totalTeams} Teams Ready)</span>`;
+                    sumReadyInd.innerHTML = `<span class="status-dot green"></span> <span class="readiness-text green">ALL ${readyTeamsCount} TEAMS READY</span>`;
+                    if (sumConfirmBtn) sumConfirmBtn.classList.add('btn-grid-ready');
+                } else if (readyTeamsCount > 0 && activeNeedingDriversCount === 0 && missingCarCount === 0) {
+                    sumReadyInd.innerHTML = `<span class="status-dot green"></span> <span class="readiness-text green">${readyTeamsCount} READY • ${emptyTeamsCount} EMPTY</span>`;
                     if (sumConfirmBtn) sumConfirmBtn.classList.add('btn-grid-ready');
                 } else {
                     const issues = [];
-                    if (missingDriversCount > 0) issues.push(`${missingDriversCount} team${missingDriversCount > 1 ? 's' : ''} need drivers`);
-                    if (missingCarCount > 0) issues.push(`${missingCarCount} team${missingCarCount > 1 ? 's' : ''} missing car`);
-                    sumReadyInd.innerHTML = `<span class="status-dot yellow"></span> <span class="readiness-text yellow">⚠️ ${issues.join(' • ')}</span>`;
+                    if (activeNeedingDriversCount > 0) {
+                        issues.push(`${activeNeedingDriversCount} active team${activeNeedingDriversCount > 1 ? 's need' : ' needs'} drivers`);
+                    } else if (missingDriversCount > 0) {
+                        issues.push(`${missingDriversCount} team${missingDriversCount > 1 ? 's need' : ' needs'} drivers`);
+                    }
+                    if (missingCarCount > 0) issues.push(`${missingCarCount} missing car`);
+                    sumReadyInd.innerHTML = `<span class="status-dot yellow"></span> <span class="readiness-text yellow">${issues.join(' • ')}</span>`;
                     if (sumConfirmBtn) sumConfirmBtn.classList.remove('btn-grid-ready');
                 }
             }
@@ -7375,6 +8204,7 @@ body.meeting-mode-active .btn-summary-confirm {
                     window._adminBuilderCars = [];
                 }
                 ensureAllDefaultTeamsPresent(eligibleClasses, durationHours);
+                markBuilderUnsaved(false);
             }
 
             // Load Driver Availability Responses for this Event
@@ -7586,6 +8416,14 @@ body.meeting-mode-active .btn-summary-confirm {
                 filtered = [...unconfirmedEndurance].sort((a, b) => (a.driverName || '').localeCompare(b.driverName || ''));
             }
 
+            // Apply Hide-Assigned toggle (unless user explicitly selected the Assigned chip)
+            if (window._driverPoolHideAssigned && activeFilter !== 'assigned') {
+                filtered = filtered.filter(r => {
+                    const dName = (r.driverName || '').trim().toLowerCase();
+                    return !(window._adminBuilderCars || []).some(c => (c.drivers || []).some(dn => dn && dn.trim().toLowerCase() === dName));
+                });
+            }
+
             // Apply search query
             if (window._driverPoolSearchQuery) {
                 const q = window._driverPoolSearchQuery.toLowerCase();
@@ -7598,11 +8436,38 @@ body.meeting-mode-active .btn-summary-confirm {
                 });
             }
 
+            // Compute iRating for sorting & display
+            const primaryClass = (eligibleClasses && eligibleClasses[0]) || 'GT3';
+            const sortMode = window._driverPoolSort || 'irating';
+            const statusRank = { 'signed_up': 1, 'interested': 2, 'tentative': 2, 'unconfirmed': 3, 'not_notified': 3 };
+
+            const enriched = filtered.map(d => {
+                const driverName = (d.driverName || 'Driver').trim();
+                const dClass = d.preferredClass || primaryClass;
+                const ir = getDriverIRating(d.id, dClass) || getDriverIRating(driverName, dClass) || getDriverIRating(d.id, primaryClass) || getDriverIRating(driverName, primaryClass) || 0;
+                return { d, driverName, ir };
+            });
+
+            enriched.sort((a, b) => {
+                if (sortMode === 'irating') {
+                    if (b.ir !== a.ir) return b.ir - a.ir;
+                    const sDiff = (statusRank[a.d.status] || 9) - (statusRank[b.d.status] || 9);
+                    if (sDiff !== 0) return sDiff;
+                    return a.driverName.localeCompare(b.driverName);
+                } else if (sortMode === 'status') {
+                    const sDiff = (statusRank[a.d.status] || 9) - (statusRank[b.d.status] || 9);
+                    if (sDiff !== 0) return sDiff;
+                    if (b.ir !== a.ir) return b.ir - a.ir;
+                    return a.driverName.localeCompare(b.driverName);
+                }
+                return a.driverName.localeCompare(b.driverName);
+            });
+
             if (countBadge) {
                 if (activeFilter === 'all_drivers') {
-                    countBadge.textContent = `${combinedAllDrivers.length} Drivers`;
+                    countBadge.textContent = `${enriched.length} / ${combinedAllDrivers.length}`;
                 } else if (activeFilter === 'unnotified') {
-                    countBadge.textContent = `${unconfirmedEndurance.length} Not Notified`;
+                    countBadge.textContent = `${unconfirmedEndurance.length} No Reply`;
                 } else if (activeFilter === 'assigned') {
                     const assignedTotal = (window._adminBuilderCars || []).reduce((acc, c) => acc + (c.drivers || []).length, 0);
                     countBadge.textContent = `${assignedTotal} Assigned`;
@@ -7615,22 +8480,24 @@ body.meeting-mode-active .btn-summary-confirm {
                 }
             }
 
-            if (filtered.length === 0) {
+            if (enriched.length === 0) {
                 poolList.innerHTML = `
                     <div style="text-align: center; padding: 2rem 1rem; color: var(--text-muted); font-size: 0.8rem;">
-                        <i class="fas fa-search" style="font-size: 1.4rem; color: var(--primary); opacity: 0.5; margin-bottom: 0.5rem; display: block;"></i>
-                        No drivers matching "${escapeHtml(window._driverPoolSearchQuery || window._driverPoolActiveFilter)}"
+                        <i class="fas fa-check-circle" style="font-size: 1.4rem; color: #34d399; opacity: 0.65; margin-bottom: 0.5rem; display: block;"></i>
+                        ${window._driverPoolHideAssigned && !window._driverPoolSearchQuery
+                            ? 'All drivers in this view are assigned!'
+                            : `No drivers matching "${escapeHtml(window._driverPoolSearchQuery || window._driverPoolActiveFilter)}"`
+                        }
                     </div>
                 `;
                 return;
             }
 
-            poolList.innerHTML = filtered.map(d => {
-                const driverName = (d.driverName || 'Driver').trim();
+            poolList.innerHTML = enriched.map(({ d, driverName, ir }) => {
                 const isInterested = d.status === 'interested' || d.status === 'tentative';
                 const isUnconfirmed = d.status === 'unconfirmed' || d.status === 'not_notified';
                 const statusDotClass = d.status === 'signed_up' ? 'green' : (isInterested ? 'yellow' : 'slate');
-                const statusLabel = d.status === 'signed_up' ? "AVAILABLE" : (isInterested ? 'INTERESTED' : 'NOT NOTIFIED');
+                const statusLabel = d.status === 'signed_up' ? "AVAIL" : (isInterested ? 'MAYBE' : 'NO REPLY');
                 const statusBadgeClass = d.status === 'signed_up' ? 'status-avail' : (isInterested ? 'status-int' : 'status-unconfirmed');
 
                 // Check assigned team
@@ -7644,29 +8511,27 @@ body.meeting-mode-active .btn-summary-confirm {
                 });
 
                 const isOwner = d.isOwner || (d.role && d.role.toLowerCase().includes('owner')) || (d.category && d.category.toLowerCase().includes('owner')) || (driverName.toLowerCase() === 'adam jones');
-                const driverClass = d.preferredClass || (eligibleClasses && eligibleClasses[0]) || 'GT3';
+                const driverClass = d.preferredClass || primaryClass;
                 const driverChassis = d.preferredChassis || d.preferredCar || d.chassis || d.selectedCar || d.car || '';
                 const isEligible = !driverClass || eligibleClasses.some(ec => ec.toLowerCase() === driverClass.toLowerCase() || (ec === 'Supercars' && driverClass.toLowerCase().includes('supercar')));
                 const safeDriverArg = encodeURIComponent(driverName);
                 const squadShort = assignedTeamName ? assignedTeamName.replace(/^GRiD UP\s*/i, '') : '';
-                const defaultTag = isOwner ? '👑 Owner' : (isUnconfirmed ? 'Endurance Team' : 'Any Car');
+                const defaultTag = isOwner ? '👑 Owner' : (isUnconfirmed ? 'Endurance Roster' : 'Any Car');
+                const irBadgeHtml = ir > 0 ? `<span class="pool-driver-ir-pill">${ir.toLocaleString()} iR</span>` : '';
 
                 return `
                     <div class="driver-pool-card ${assignedTeamName ? 'is-assigned' : ''}"
                          draggable="true"
                          ondragstart="adminOnDriverDragStart(event, decodeURIComponent('${safeDriverArg}'), '${assignedTeamName ? 'assigned' : 'pool'}', ${assignedCarIdx})"
                          ondragend="adminOnDriverDragEnd(event)"
-                         title="Drag onto any team card on the right to assign">
+                         title="Drag onto any team card or click + Assign">
                         <div class="driver-card-top">
                             <div class="driver-name-status">
-                                <span class="status-dot ${assignedTeamName ? 'purple' : statusDotClass}"></span>
+                                <span class="status-dot ${assignedTeamName ? 'purple' : statusDotClass}" title="${assignedTeamName ? 'Assigned' : statusLabel}"></span>
                                 <strong class="driver-name" title="${escapeHtml(driverName)}">${escapeHtml(driverName)}</strong>
                             </div>
-                            <div>
-                                ${assignedTeamName 
-                                    ? `<span class="assigned-squad-tag" title="Assigned to ${escapeHtml(assignedTeamName)}"><i class="fas fa-check"></i> ${escapeHtml(squadShort)}</span>`
-                                    : `<span class="driver-status-badge ${statusBadgeClass}">${statusLabel}</span>`
-                                }
+                            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                                ${irBadgeHtml}
                             </div>
                         </div>
 
@@ -7675,9 +8540,12 @@ body.meeting-mode-active .btn-summary-confirm {
                                 <i class="fas ${isOwner ? 'fa-crown' : 'fa-car-side'}" style="color:${isOwner ? '#fbbf24' : 'var(--primary)'}; font-size:0.65rem;"></i>
                                 <span class="pref-value" style="${isOwner ? 'color:#fbbf24; font-weight:700;' : ''}">${escapeHtml(driverChassis || defaultTag)}</span>
                             </div>
-                            <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
-                                <span class="drag-handle-hint"><i class="fas fa-grip-lines"></i> DRAG</span>
+                            <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
                                 ${!isEligible ? `<span style="color:#f87171; font-size:0.62rem; font-weight:800;" title="Class: ${escapeHtml(driverClass)}">⚠️ ${escapeHtml(driverClass)}</span>` : ''}
+                                ${assignedTeamName
+                                    ? `<span class="assigned-squad-tag clickable-reassign" onclick="openQuickAssignPopover(event, decodeURIComponent('${safeDriverArg}'))" title="Assigned to ${escapeHtml(assignedTeamName)} — click to move or unassign"><i class="fas fa-check"></i> ${escapeHtml(squadShort)}</span>`
+                                    : `${(isInterested || isUnconfirmed) ? `<span class="driver-status-badge ${statusBadgeClass}">${statusLabel}</span>` : ''}<button type="button" class="btn-pool-quick-assign" onclick="openQuickAssignPopover(event, decodeURIComponent('${safeDriverArg}'))" title="1-click assign ${escapeHtml(driverName)} to a squad"><i class="fas fa-plus"></i> Assign</button>`
+                                }
                             </div>
                         </div>
                     </div>
@@ -7767,9 +8635,9 @@ body.meeting-mode-active .btn-summary-confirm {
                 if (carDriversList.length === 0) {
                     driversListHtml = `
                         <div class="empty-drop-area">
-                            <div class="drop-pulse-ring"><i class="fas fa-arrows-up-down"></i></div>
+                            <div class="drop-pulse-ring"><i class="fas fa-user-plus"></i></div>
                             <div class="drop-prompt-text">DROP DRIVER HERE</div>
-                            <div class="drop-sub-text">Build this squad</div>
+                            <div class="drop-sub-text">or click + Assign in Driver Pool</div>
                         </div>
                     `;
                 } else {
@@ -7820,8 +8688,14 @@ body.meeting-mode-active .btn-summary-confirm {
                     `;
                 }
 
+                const hideEmptyClass = (window._meetingModeActive && window._meetingHideEmpty && carDriversList.length === 0) ? 'is-empty-squad-hidden' : '';
+
                 carsHtml += `
-                    <div class="builder-car-card" style="border-color: ${theme.border}; background: ${theme.bg}; box-shadow: ${theme.glow};">
+                    <div class="builder-car-card ${hideEmptyClass}"
+                         style="--squad-accent: ${theme.color}; border-color: ${theme.border}; background: ${theme.bg}; box-shadow: ${theme.glow};"
+                         ondragover="adminOnTeamDragOver(event)"
+                         ondragleave="adminOnTeamDragLeave(event)"
+                         ondrop="adminOnTeamDrop(event, ${cIdx})">
                         <!-- Top Bar: Car #, Team Name, Status, SOF -->
                         <div class="team-card-top-bar">
                             <div class="team-card-identity">
@@ -7831,15 +8705,15 @@ body.meeting-mode-active .btn-summary-confirm {
                                 </div>
                                 <div class="team-name-wrap">
                                     <h4 class="team-title-text" style="color: #fff;">${currentTeamName}</h4>
-                                    <select class="studio-team-select-mini" onchange="onAdminCarTeamSelect(${cIdx}, this.value)">
+                                    <select class="studio-team-select-mini" onchange="onAdminCarTeamSelect(${cIdx}, this.value)" title="Change squad name">
                                         ${teamOptionsHtml}
                                     </select>
                                 </div>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
                                 ${statusBadgeHtml}
                                 <div class="team-sof-box">
-                                    <span class="sof-label"><i class="fas fa-chart-line"></i> TEAM SOF</span>
+                                    <span class="sof-label"><i class="fas fa-chart-line"></i> SOF</span>
                                     <span class="sof-val ${teamSOF ? '' : 'empty'}">${teamSOF ? teamSOF.toLocaleString() + ' <small>iR</small>' : '—'}</span>
                                 </div>
                             </div>
@@ -7849,14 +8723,14 @@ body.meeting-mode-active .btn-summary-confirm {
                         <div class="team-card-sub-bar">
                             <div class="team-car-box">
                                 <span class="car-tag-title"><i class="fas fa-car-side" style="color:var(--primary);"></i> CHASSIS:</span>
-                                <select onchange="updateAdminCarClass(${cIdx}, this.value)" class="studio-class-select">
+                                <select onchange="updateAdminCarClass(${cIdx}, this.value)" class="studio-class-select" title="Car Class">
                                     ${classOptionsHtml}
                                 </select>
-                                <select onchange="updateAdminCarField(${cIdx}, 'carModel', this.value)" class="studio-model-select">
+                                <select onchange="updateAdminCarField(${cIdx}, 'carModel', this.value)" class="studio-model-select" title="Car Model">
                                     ${modelOptionsHtml}
                                 </select>
                             </div>
-                            <div style="display:flex; align-items:center; gap:6px;">
+                            <div class="team-captain-select-wrap" style="display:flex; align-items:center; gap:6px;">
                                 <span style="font-size:0.65rem; font-weight:800; color:#fbbf24;">👑</span>
                                 <select onchange="setAdminTeamCaptain(${cIdx}, this.value)" class="studio-captain-select">
                                     ${captainOptionsHtml}
@@ -7881,23 +8755,32 @@ body.meeting-mode-active .btn-summary-confirm {
                         <div class="team-roster-section">
                             <div class="roster-header">
                                 <span class="roster-title">
-                                    <i class="fas fa-users" style="color:${theme.color}; margin-right:4px;"></i> TEAM ROSTER
+                                    <i class="fas fa-users" style="color:${theme.color}; margin-right:4px;"></i> ROSTER
                                 </span>
                                 <span class="roster-count ${carDriversList.length >= reqDrivers ? 'count-ready' : 'count-needed'}">
-                                    ${carDriversList.length} / ${reqDrivers}
+                                    ${carDriversList.length >= reqDrivers ? '✓ ' : ''}${carDriversList.length}/${reqDrivers}${carDriversList.length >= reqDrivers ? ' READY' : ''}
                                 </span>
                             </div>
                             <div class="team-drop-zone ${carDriversList.length === 0 ? 'is-empty' : ''}"
-                                 style="border-color: ${theme.border};"
-                                 ondragover="adminOnTeamDragOver(event)"
-                                 ondragleave="adminOnTeamDragLeave(event)"
-                                 ondrop="adminOnTeamDrop(event, ${cIdx})">
+                                 style="border-color: ${theme.border};">
                                 ${driversListHtml}
                             </div>
                         </div>
                     </div>
                 `;
             });
+
+            const visibleSquads = (window._adminBuilderCars || []).filter(c => !(window._meetingModeActive && window._meetingHideEmpty && (c.drivers || []).length === 0));
+            if (window._meetingModeActive && window._meetingHideEmpty && visibleSquads.length === 0) {
+                carsHtml += `
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 3.5rem 1.5rem; border: 1px dashed rgba(168,85,247,0.35); border-radius: 14px; background: rgba(15,23,42,0.6);">
+                        <i class="fas fa-eye-slash" style="font-size: 1.8rem; color: #a855f7; margin-bottom: 0.75rem; display: block;"></i>
+                        <div style="color: #fff; font-weight: 800; font-size: 1rem; margin-bottom: 0.35rem;">All squads are currently empty</div>
+                        <div style="color: #94a3b8; font-size: 0.82rem; margin-bottom: 1rem;">Show empty squads to start assigning drivers.</div>
+                        <button type="button" onclick="toggleMeetingHideEmpty()" class="btn btn-primary" style="font-size:0.8rem;">Show All Squads</button>
+                    </div>
+                `;
+            }
 
             canvas.innerHTML = carsHtml;
         }
@@ -7943,6 +8826,7 @@ body.meeting-mode-active .btn-summary-confirm {
             document.removeEventListener('dragover', handleDragWindowAutoScroll);
 
             document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
             const unassignZone = document.getElementById('pool-unassign-dropzone');
             if (unassignZone) unassignZone.classList.remove('active');
         };
@@ -7950,20 +8834,29 @@ body.meeting-mode-active .btn-summary-confirm {
         window.adminOnTeamDragOver = function(e) {
             e.preventDefault();
             e.dataTransfer.dropEffect = "move";
-            const zone = e.currentTarget;
-            if (zone && !zone.classList.contains('drag-over')) zone.classList.add('drag-over');
+            const card = e.currentTarget;
+            if (card && !card.classList.contains('card-drag-over')) {
+                card.classList.add('card-drag-over');
+                const dz = card.querySelector('.team-drop-zone');
+                if (dz) dz.classList.add('drag-over');
+            }
         };
 
         window.adminOnTeamDragLeave = function(e) {
-            const zone = e.currentTarget;
-            if (zone) zone.classList.remove('drag-over');
+            const card = e.currentTarget;
+            if (card && (!e.relatedTarget || !card.contains(e.relatedTarget))) {
+                card.classList.remove('card-drag-over');
+                const dz = card.querySelector('.team-drop-zone');
+                if (dz) dz.classList.remove('drag-over');
+            }
         };
 
         window.adminOnTeamDrop = function(e, carIdx) {
             e.preventDefault();
-            const zone = e.currentTarget;
-            if (zone) zone.classList.remove('drag-over');
+            const card = e.currentTarget;
+            if (card) card.classList.remove('card-drag-over');
             document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            document.querySelectorAll('.card-drag-over').forEach(el => el.classList.remove('card-drag-over'));
             const unassignZone = document.getElementById('pool-unassign-dropzone');
             if (unassignZone) unassignZone.classList.remove('active');
 
@@ -7997,6 +8890,8 @@ body.meeting-mode-active .btn-summary-confirm {
                 car.captain = driverName;
             }
             refreshAdminBuilderUI();
+            const shortTeam = (car.name || car.teamName || `Car #${car.carNumber}`).replace(/^GRiD UP\s*/i, '');
+            showBuilderToast(`${driverName} → #${car.carNumber} ${shortTeam}`, 'fa-user-check', '#34d399');
         };
 
         // Drop on Driver Pool to Unassign
@@ -8086,6 +8981,7 @@ body.meeting-mode-active .btn-summary-confirm {
         window.updateAdminCarField = function(carIdx, field, val) {
             if (window._adminBuilderCars && window._adminBuilderCars[carIdx]) {
                 window._adminBuilderCars[carIdx][field] = val;
+                markBuilderUnsaved(true);
             }
         };
 
@@ -8313,7 +9209,12 @@ body.meeting-mode-active .btn-summary-confirm {
                     }
                 }
 
-                alert("Official team lineups published successfully! Team captains can now plan and schedule their team stints in the Stint Planner.");
+                markBuilderUnsaved(false);
+                if (window._meetingModeActive) {
+                    showBuilderToast('Official team lineups published live!', 'fa-check-circle', '#34d399');
+                } else {
+                    alert("Official team lineups published successfully! Team captains can now plan and schedule their team stints in the Stint Planner.");
+                }
             } catch (err) {
                 console.error("Error publishing lineups:", err);
                 alert("Failed to publish: " + err.message);
