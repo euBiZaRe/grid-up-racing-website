@@ -469,7 +469,13 @@ async function updateAuthUI(user, isTentative = false) {
     let basePath = '';
     if (path.includes('/events/past/')) {
         basePath = '../../';
-    } else if (path.includes('/events/') || path.includes('/drivers/')) {
+    } else if (
+        path.includes('/events/') ||
+        path.includes('/drivers/') ||
+        path.includes('/driver-stats/') ||
+        path.includes('/trophy-room/') ||
+        path.includes('/overlays/')
+    ) {
         basePath = '../';
     }
 
@@ -527,14 +533,18 @@ async function updateAuthUI(user, isTentative = false) {
     } else {
         // Logged Out State
         if (navActions) {
+            const isLoginPage = path.endsWith('/login.html') || path.endsWith('login.html');
+            const isResultsPage = path.endsWith('/results.html') || path.endsWith('results.html');
+            const loginActiveAttr = isLoginPage ? ' active" style="border-color: #8b5cf6; background: rgba(139, 92, 246, 0.2);' : '';
+            const resultsActiveAttr = isResultsPage ? ' active" style="border-color: #8b5cf6; background: rgba(139, 92, 246, 0.2);' : '';
             navActions.innerHTML = `
-                <a href="${basePath}login.html" id="login-link" class="btn-nav-login">
+                <a href="${basePath}login.html" id="login-link" class="btn-nav-login${loginActiveAttr}" title="Driver Portal">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    LOGIN
+                    <span>DRIVER LOGIN</span>
                 </a>
-                <a href="${basePath}results.html" class="btn-nav-join">
+                <a href="${basePath}results.html" class="btn-nav-join${resultsActiveAttr}" title="Official Results">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.45 1-1 1H7v2h10v-2h-2c-.55 0-1-.45-1-1v-2.34c3.27-.64 5-3.08 5-6.66V4H5v4c0 3.58 1.73 6.02 5 6.66z"></path></svg>
-                    RECENT RESULTS
+                    <span>RECENT RESULTS</span>
                 </a>
             `;
         }
