@@ -1050,7 +1050,7 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-storage-compat.js" integrity="sha384-4s4o5fPwqMeQnZAFIAep4aIscaOq5IJVkGUMvwcs3txY9018FlaijuGrgvuuiIrm" crossorigin="anonymous"></script>
-    <script defer src="js/auth.js?v=20261206v1"></script>
+    <script defer src="js/auth.js?v=20261211v1"></script>
     <script defer src="script.js?v=20261121v3"></script>
     <script>
         // Tab Navigation Logic
@@ -1177,6 +1177,19 @@
                     if (claimStatusDiv) claimStatusDiv.style.display = 'block';
                     if (claimData.status === 'verified') {
                         const verifiedDriverName = claims.docs[0].id;
+                        window.VERIFIED_DRIVER_NAME = verifiedDriverName;
+                        if (doc.exists && typeof window.syncPublicDriverProfile === 'function') {
+                            const d = doc.data();
+                            window.syncPublicDriverProfile(verifiedDriverName, {
+                                age: d.age || '',
+                                country: d.country || '',
+                                favCar: d.favCar || '',
+                                favTrack: d.favTrack || '',
+                                advice: d.advice || '',
+                                customAvatarUrl: d.customAvatarUrl || '',
+                                verified: true
+                            });
+                        }
                         if (claimBadge) claimBadge.style.display = 'inline-flex';
                         if (claimStatusDiv) claimStatusDiv.innerHTML = `<div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem;"><span style="color: #10b981; font-weight: 800; font-size: 0.8rem;"><i class="fas fa-check-circle" style="margin-right: 6px;"></i> VERIFIED TEAM DRIVER: ${typeof escapeHtml === 'function' ? escapeHtml(verifiedDriverName) : verifiedDriverName}</span><span style="color: var(--text-muted); font-size: 0.72rem;">Official Roster Sync Connected</span></div>`;
 
@@ -1542,6 +1555,17 @@
                     advice: document.getElementById('input-advice').value,
                     lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
+                const publicProfileTarget = (window.VERIFIED_DRIVER_NAME || driverNameVal || '').trim();
+                if (publicProfileTarget && typeof window.syncPublicDriverProfile === 'function') {
+                    await window.syncPublicDriverProfile(publicProfileTarget, {
+                        age: document.getElementById('input-age').value,
+                        country: document.getElementById('input-country').value,
+                        favCar: document.getElementById('input-fav-car').value,
+                        favTrack: document.getElementById('input-fav-track').value,
+                        advice: document.getElementById('input-advice').value,
+                        verified: true
+                    });
+                }
                 
                 if (driverNameVal) {
                     const nameElt = document.getElementById('user-name');
@@ -1620,6 +1644,13 @@
                             customAvatarUrl: dataUrl,
                             lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
                         }, { merge: true });
+                        const publicAvatarTarget = (window.VERIFIED_DRIVER_NAME || document.getElementById('input-name')?.value || '').trim();
+                        if (publicAvatarTarget && typeof window.syncPublicDriverProfile === 'function') {
+                            await window.syncPublicDriverProfile(publicAvatarTarget, {
+                                customAvatarUrl: dataUrl,
+                                verified: true
+                            });
+                        }
 
                         const avatar = document.getElementById('user-avatar');
                         if (avatar) avatar.src = dataUrl;

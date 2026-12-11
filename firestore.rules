@@ -20,6 +20,21 @@ rules_version = '2';
 //   - Create/Update: owner or admin with strict schema + URL validation;
 //                    isAdmin & role strictly restricted to hardcoded admins
 //
+// Collection: public_profiles/{driverName}
+//   - Public zero-PII driver bio profiles displayed on public drivers/*.html pages
+//   - Document ID: driverName (1..120 chars, no '/')
+//   - Allowed fields (strictly non-PII): driverName (optional nullable string <= 120, no '/'),
+//                     age (optional nullable string <= 16 or int 0..120),
+//                     country (optional nullable string <= 100),
+//                     favCar (optional nullable string <= 120),
+//                     favTrack (optional nullable string <= 120),
+//                     advice (optional nullable string <= 1000),
+//                     customAvatarUrl (optional nullable https:// or safe base64 image <= 200000),
+//                     verified (optional bool), lastUpdated (optional timestamp)
+//   - Read: public (zero PII)
+//   - Create/Update: admin or authenticated driver with verified claims/{driverName}
+//   - Delete: admin only
+//
 // Collection: claims/{claimId}
 //   - Document ID: driver name (1..120 chars)
 //   - Fields: discordId (string, == auth.uid), discordName (string <= 120),
@@ -309,6 +324,22 @@ service cloud.firestore {
         isOptionalNullableBool(data, 'isAdmin') &&
         isOptionalNullableString(data, 'role', 32) &&
         isOptionalTimestamp(data, 'lastSeen') &&
+        isOptionalTimestamp(data, 'lastUpdated');
+    }
+
+    function isValidPublicProfile(data) {
+      return hasOnlyAllowedFields([
+          'driverName', 'age', 'country', 'favCar', 'favTrack',
+          'advice', 'customAvatarUrl', 'verified', 'lastUpdated'
+        ]) &&
+        (!('driverName' in data) || data.driverName == null || (data.driverName is string && data.driverName.size() <= 120 && !data.driverName.matches('.*/.*'))) &&
+        (!('age' in data) || data.age == null || (data.age is string && data.age.size() <= 16) || (data.age is int && data.age >= 0 && data.age <= 120)) &&
+        isOptionalNullableString(data, 'country', 100) &&
+        isOptionalNullableString(data, 'favCar', 120) &&
+        isOptionalNullableString(data, 'favTrack', 120) &&
+        isOptionalNullableString(data, 'advice', 1000) &&
+        isOptionalNullableAvatarUrl(data, 'customAvatarUrl', 200000) &&
+        isOptionalBool(data, 'verified') &&
         isOptionalTimestamp(data, 'lastUpdated');
     }
 
@@ -701,6 +732,24 @@ service cloud.firestore {
       );
 
       // Only admins can delete profiles
+      allow delete: if isAdmin();
+    }
+
+    // Public zero-PII driver bio profiles (displayed on public drivers/*.html pages)
+    match /public_profiles/{driverName} {
+      allow read: if true;
+      allow create, update: if driverName.size() > 0 &&
+        driverName.size() <= 120 &&
+        !driverName.matches('.*/.*') &&
+        isValidPublicProfile(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            isAuthenticated() &&
+            isVerifiedClaimForDriver(driverName) &&
+            (!('verified' in request.resource.data) || request.resource.data.verified == true)
+          )
+        );
       allow delete: if isAdmin();
     }
 

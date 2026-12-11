@@ -4544,7 +4544,7 @@ body.meeting-mode-active .btn-summary-confirm {
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js" integrity="sha384-grmC0pfpaPqWq+qECwReRV8PH0JVnrRGo3iRC6FcVXv6Sv2EqgON68UDisDfj5tA" crossorigin="anonymous"></script>
-    <script defer src="js/auth.js?v=20261206v1"></script>
+    <script defer src="js/auth.js?v=20261211v1"></script>
     <script defer src="script.js?v=20261124v2"></script>
     <script defer src="js/stint-planner.js?v=2"></script>
     <script defer src="js/iracing-results-parser.js?v=20261129"></script>
@@ -4577,11 +4577,47 @@ body.meeting-mode-active .btn-summary-confirm {
 
                 // Update count badges
                 let countVerified = 0, countPending = 0;
+                const verifiedClaimsList = [];
                 snapshot.forEach(doc => {
-                    const st = doc.data().status;
-                    if (st === 'verified') countVerified++;
-                    else if (st === 'pending') countPending++;
+                    const cData = doc.data();
+                    const st = cData.status;
+                    if (st === 'verified') {
+                        countVerified++;
+                        if (cData.discordId) verifiedClaimsList.push({ driverName: doc.id, discordId: cData.discordId });
+                    } else if (st === 'pending') countPending++;
                 });
+
+                // Background one-time backfill of verified driver public bios -> public_profiles/{driverName}
+                if (verifiedClaimsList.length > 0 && !window._publicProfilesBackfilledThisSession && typeof window.syncPublicDriverProfile === 'function') {
+                    window._publicProfilesBackfilledThisSession = true;
+                    (async () => {
+                        try {
+                            const existingSnap = await db.collection("public_profiles").get();
+                            const existingMap = new Map();
+                            existingSnap.forEach(d => existingMap.set(d.id, d.data()));
+                            for (const item of verifiedClaimsList) {
+                                const ex = existingMap.get(item.driverName);
+                                const hasExBio = ex && (ex.age || ex.country || ex.favCar || ex.favTrack || ex.advice || ex.customAvatarUrl);
+                                if (hasExBio && ex.verified === true) continue;
+                                try {
+                                    const uDoc = await db.collection("users").doc(item.discordId).get();
+                                    const u = uDoc.exists ? uDoc.data() : {};
+                                    await window.syncPublicDriverProfile(item.driverName, {
+                                        age: u.age || '',
+                                        country: u.country || '',
+                                        favCar: u.favCar || '',
+                                        favTrack: u.favTrack || '',
+                                        advice: u.advice || '',
+                                        customAvatarUrl: u.customAvatarUrl || '',
+                                        verified: true
+                                    });
+                                } catch (_) {}
+                            }
+                        } catch (syncErr) {
+                            console.warn("Admin public_profiles backfill skipped:", syncErr.message || syncErr);
+                        }
+                    })();
+                }
                 const elTotal    = document.getElementById('claims-count-total');
                 const elVerified = document.getElementById('claims-count-verified');
                 const elPending  = document.getElementById('claims-count-pending');

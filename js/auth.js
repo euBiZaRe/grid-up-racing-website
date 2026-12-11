@@ -124,9 +124,19 @@ function sanitizeHttpUrl(url) {
     return '';
 }
 
+function sanitizeAvatarUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+        return trimmed;
+    }
+    return sanitizeHttpUrl(trimmed);
+}
+
 if (typeof window !== 'undefined') {
     window.escapeHtml = escapeHtml;
     window.sanitizeHttpUrl = sanitizeHttpUrl;
+    window.sanitizeAvatarUrl = sanitizeAvatarUrl;
 }
 
 // --- GLOBAL STYLES FOR SOCIALS ---
@@ -1304,53 +1314,158 @@ initAuth();
     }
 })();
 
+async function syncPublicDriverProfile(driverName, profileData) {
+    if (!driverName || typeof driverName !== 'string') return false;
+    const cleanName = driverName.trim();
+    if (!cleanName || cleanName.length > 120 || cleanName.includes('/')) return false;
+    const dbRef = window.db || (typeof db !== 'undefined' ? db : null);
+    if (!dbRef) return false;
+
+    const payload = {
+        driverName: cleanName,
+        lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if ('age' in profileData && profileData.age !== undefined) payload.age = profileData.age === null ? null : String(profileData.age).slice(0, 16);
+    if ('country' in profileData && profileData.country !== undefined) payload.country = profileData.country === null ? null : String(profileData.country).slice(0, 100);
+    if ('favCar' in profileData && profileData.favCar !== undefined) payload.favCar = profileData.favCar === null ? null : String(profileData.favCar).slice(0, 120);
+    if ('favTrack' in profileData && profileData.favTrack !== undefined) payload.favTrack = profileData.favTrack === null ? null : String(profileData.favTrack).slice(0, 120);
+    if ('advice' in profileData && profileData.advice !== undefined) payload.advice = profileData.advice === null ? null : String(profileData.advice).slice(0, 1000);
+    if ('customAvatarUrl' in profileData && profileData.customAvatarUrl !== undefined) {
+        const safeAv = sanitizeAvatarUrl(profileData.customAvatarUrl);
+        if (safeAv && safeAv.length <= 200000) payload.customAvatarUrl = safeAv;
+        else if (!profileData.customAvatarUrl) payload.customAvatarUrl = '';
+    }
+    if ('verified' in profileData && typeof profileData.verified === 'boolean') {
+        payload.verified = profileData.verified;
+    }
+
+    try {
+        await dbRef.collection("public_profiles").doc(cleanName).set(payload, { merge: true });
+        return true;
+    } catch (e) {
+        console.warn("Public profile sync skipped:", e.message || e);
+        return false;
+    }
+}
+
+window.syncPublicDriverProfile = syncPublicDriverProfile;
+
 async function loadDriverCustomInfo(driverName) {
+    const applyProfileData = (data) => {
+        if (!data) return false;
+        let hasBio = false;
+
+        if (data.verified === true) {
+            const badge = document.getElementById('verified-badge-container');
+            if (badge) badge.style.display = 'flex';
+        }
+
+        if (data.customAvatarUrl) {
+            const safeAvatar = sanitizeAvatarUrl(data.customAvatarUrl);
+            if (safeAvatar) {
+                const avatarEl = document.getElementById("driver-avatar-container") || document.querySelector(".driver-avatar-container");
+                if (avatarEl) {
+                    avatarEl.innerHTML = `<img src="${escapeHtml(safeAvatar)}" alt="Driver Avatar" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
+                }
+                hasBio = true;
+            }
+        }
+        if (data.age !== undefined && data.age !== null && String(data.age).trim() !== '') {
+            const ageEl = document.getElementById("profile-age");
+            if (ageEl) ageEl.textContent = String(data.age);
+            hasBio = true;
+        }
+        if (data.country && String(data.country).trim() !== '') {
+            const countryEl = document.getElementById("profile-country");
+            if (countryEl) countryEl.textContent = String(data.country);
+            hasBio = true;
+        }
+        if (data.favCar && String(data.favCar).trim() !== '') {
+            const favCarEl = document.getElementById("profile-fav-car");
+            if (favCarEl) favCarEl.textContent = String(data.favCar);
+            hasBio = true;
+        }
+        if (data.favTrack && String(data.favTrack).trim() !== '') {
+            const favTrackEl = document.getElementById("profile-fav-track");
+            if (favTrackEl) favTrackEl.textContent = String(data.favTrack);
+            hasBio = true;
+        }
+        if (data.advice && String(data.advice).trim() !== '') {
+            const adviceEl = document.getElementById("profile-advice");
+            if (adviceEl) adviceEl.textContent = `"${data.advice}"`;
+            hasBio = true;
+        }
+        return hasBio;
+    };
+
     const dbInterval = setInterval(async () => {
         if (window.db) {
             clearInterval(dbInterval);
+            let publicLoaded = false;
+
+            // 1. Primary path: read zero-PII public_profiles/{driverName} (works for everyone, logged out or in)
             try {
-                const claimDoc = await window.db.collection("claims").doc(driverName).get();
-                if (claimDoc.exists && claimDoc.data().status === 'verified') {
-                    const discordId = claimDoc.data().discordId;
-                    if (discordId) {
-                        const userDoc = await window.db.collection("users").doc(discordId).get();
-                        if (userDoc.exists) {
-                            const userData = userDoc.data();
-                            
-                            if (userData.customAvatarUrl) {
-                                const safeAvatar = sanitizeHttpUrl(userData.customAvatarUrl);
-                                if (safeAvatar) {
-                                    const avatarEl = document.getElementById("driver-avatar-container") || document.querySelector(".driver-avatar-container");
-                                    if (avatarEl) {
-                                        avatarEl.innerHTML = `<img src="${escapeHtml(safeAvatar)}" alt="Driver Avatar" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;">`;
-                                    }
-                                }
-                            }
-                            if (userData.age) {
-                                const ageEl = document.getElementById("profile-age");
-                                if (ageEl) ageEl.textContent = userData.age;
-                            }
-                            if (userData.country) {
-                                const countryEl = document.getElementById("profile-country");
-                                if (countryEl) countryEl.textContent = userData.country;
-                            }
-                            if (userData.favCar) {
-                                const favCarEl = document.getElementById("profile-fav-car");
-                                if (favCarEl) favCarEl.textContent = userData.favCar;
-                            }
-                            if (userData.favTrack) {
-                                const favTrackEl = document.getElementById("profile-fav-track");
-                                if (favTrackEl) favTrackEl.textContent = userData.favTrack;
-                            }
-                            if (userData.advice) {
-                                const adviceEl = document.getElementById("profile-advice");
-                                if (adviceEl) adviceEl.textContent = `"${userData.advice}"`;
+                const pubDoc = await window.db.collection("public_profiles").doc(driverName).get();
+                if (pubDoc.exists) {
+                    publicLoaded = applyProfileData(pubDoc.data());
+                }
+            } catch (pubErr) {
+                console.warn("public_profiles lookup skipped:", pubErr.message || pubErr);
+            }
+
+            // 2. Auth-aware fallback & automatic self-healing backfill for already-completed profiles
+            const runAuthFallback = async (user) => {
+                if (!user) return;
+                try {
+                    const claimDoc = await window.db.collection("claims").doc(driverName).get();
+                    if (claimDoc.exists && claimDoc.data().status === 'verified') {
+                        const badge = document.getElementById('verified-badge-container');
+                        if (badge) badge.style.display = 'flex';
+
+                        const discordId = claimDoc.data().discordId;
+                        const canReadUserDoc = discordId && (
+                            user.uid === discordId ||
+                            KNOWN_ADMIN_UIDS.includes(user.uid) ||
+                            window.IS_ADMIN === true
+                        );
+                        if (!publicLoaded && canReadUserDoc) {
+                            const userDoc = await window.db.collection("users").doc(discordId).get();
+                            if (userDoc.exists) {
+                                const userData = userDoc.data();
+                                applyProfileData({ ...userData, verified: true });
+                                // Backfill public_profiles so all future public visitors see this profile immediately
+                                syncPublicDriverProfile(driverName, {
+                                    age: userData.age || '',
+                                    country: userData.country || '',
+                                    favCar: userData.favCar || '',
+                                    favTrack: userData.favTrack || '',
+                                    advice: userData.advice || '',
+                                    customAvatarUrl: userData.customAvatarUrl || '',
+                                    verified: true
+                                });
                             }
                         }
                     }
+                } catch (e) {
+                    console.warn("Auth fallback driver profile check:", e.message || e);
                 }
+            };
 
-                // Also check and sync live ratings from drivers collection if newer than static render
+            try {
+                if (typeof firebase !== 'undefined' && firebase.auth) {
+                    if (firebase.auth().currentUser) {
+                        runAuthFallback(firebase.auth().currentUser);
+                    } else {
+                        const unsub = firebase.auth().onAuthStateChanged((user) => {
+                            if (typeof unsub === 'function') unsub();
+                            if (user) runAuthFallback(user);
+                        });
+                    }
+                }
+            } catch (_) {}
+
+            // 3. Also check and sync live ratings timestamp from drivers collection if newer than static render
+            try {
                 const dSnap = await window.db.collection("drivers").where("name", "==", driverName).limit(1).get();
                 if (!dSnap.empty) {
                     const driverData = dSnap.docs[0].data();
@@ -1371,7 +1486,7 @@ async function loadDriverCustomInfo(driverName) {
                     }
                 }
             } catch (e) {
-                console.error("Error loading driver custom info:", e);
+                console.error("Error loading driver live ratings timestamp:", e);
             }
         }
     }, 100);
