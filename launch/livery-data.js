@@ -5,9 +5,9 @@
  * paths here. All sections and the final fleet lineup are generated from
  * this configuration.
  *
- * NOTE: The 5 new team liveries reflect the actual vehicle renders supplied:
- * RED, BLUE, BLACK, PURPLE, and WHITE. If GREEN (#36A875) or GOLD (#D4B46B)
- * liveries are added later, simply update or append an entry below.
+ * NOTE: Reflects the actual vehicle renders supplied: the original blue/red/black
+ * #64 Ferrari 296 GT3, plus the new generation MAIN (Acid Lime), RED, BLUE,
+ * BLACK, PURPLE, and WHITE entries. Update or append entries below as needed.
  */
 
 window.GRIDUP_LIVERY_CONFIG = {
@@ -18,18 +18,32 @@ window.GRIDUP_LIVERY_CONFIG = {
         heading: 'WHERE IT ALL BEGAN.',
         teamName: 'GRiD UP ORIGINAL',
         chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
-        accent: '#C8E62E',
-        accentRgb: '200, 230, 46',
+        accent: '#2563EB',
+        accentRgb: '37, 99, 235',
         description: 'Before the new colours, there was one identity. The original GRiD UP livery. The foundation everything else was built on.',
         imageWebp: '../assets/liveries/gridup-original.webp',
         imageFallback: '../assets/liveries/gridup-original.png',
-        imageAlt: 'Original GRiD UP Ferrari 296 GT3 #64 livery in matte carbon and acid lime'
+        imageAlt: 'Original GRiD UP Ferrari 296 GT3 #64 livery in blue, red, and carbon'
     },
     teams: [
         {
-            id: 'red',
+            id: 'main',
             sequence: '01',
             eyebrow: '01 // New Generation',
+            teamName: 'GRiD UP MAIN',
+            chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
+            accent: '#C8E62E',
+            accentRgb: '200, 230, 46',
+            tagline: 'The flagship evolution.',
+            description: 'Matte carbon and brushed silver sharpened with high-visibility acid lime — the new flagship identity leading GRiD UP into 2026.',
+            imageWebp: '../assets/liveries/gridup-main.webp',
+            imageFallback: '../assets/liveries/gridup-main.png',
+            imageAlt: 'GRiD UP Main Team Ferrari 296 GT3 #64 livery in matte carbon and acid lime'
+        },
+        {
+            id: 'red',
+            sequence: '02',
+            eyebrow: '02 // New Generation',
             teamName: 'GRiD UP RED',
             chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
             accent: '#E23B36',
@@ -42,8 +56,8 @@ window.GRIDUP_LIVERY_CONFIG = {
         },
         {
             id: 'blue',
-            sequence: '02',
-            eyebrow: '02 // New Generation',
+            sequence: '03',
+            eyebrow: '03 // New Generation',
             teamName: 'GRiD UP BLUE',
             chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
             accent: '#3B82F6',
@@ -56,8 +70,8 @@ window.GRIDUP_LIVERY_CONFIG = {
         },
         {
             id: 'black',
-            sequence: '03',
-            eyebrow: '03 // New Generation',
+            sequence: '04',
+            eyebrow: '04 // New Generation',
             teamName: 'GRiD UP BLACK',
             chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
             accent: '#94A3B8',
@@ -70,8 +84,8 @@ window.GRIDUP_LIVERY_CONFIG = {
         },
         {
             id: 'purple',
-            sequence: '04',
-            eyebrow: '04 // New Generation',
+            sequence: '05',
+            eyebrow: '05 // New Generation',
             teamName: 'GRiD UP PURPLE',
             chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
             accent: '#A66BDB',
@@ -84,8 +98,8 @@ window.GRIDUP_LIVERY_CONFIG = {
         },
         {
             id: 'white',
-            sequence: '05',
-            eyebrow: '05 // New Generation',
+            sequence: '06',
+            eyebrow: '06 // New Generation',
             teamName: 'GRiD UP WHITE',
             chassis: 'Ferrari 296 GT3 · #64 GTD PRO',
             accent: '#E2E8F0',
