@@ -540,6 +540,7 @@ async function updateAuthUI(user, isTentative = false) {
                 <div class="profile-dropdown nav-auth-mobile-menu">
                     <button type="button" class="profile-trigger nav-auth-mobile-trigger" aria-label="Account menu" aria-expanded="false" onclick="const p=this.closest('.profile-dropdown'); const open=p.classList.toggle('active'); this.setAttribute('aria-expanded', open ? 'true' : 'false');">
                         <img src="${escapeHtml(avatar)}" alt="User Avatar" class="nav-avatar">
+                        <span id="portal-badge-mobile" class="nav-portal-badge" style="display: ${PORTAL_HAS_UNREAD ? 'block' : 'none'};"></span>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
                     </button>
                     <div class="dropdown-menu">

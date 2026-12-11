@@ -698,8 +698,8 @@ nav#navbar .container {
     }
 
     .nav-links {
-        position: fixed;
-        top: var(--nav-height);
+        position: absolute;
+        top: 100%;
         left: 0;
         right: 0;
         flex-direction: column;
@@ -707,8 +707,11 @@ nav#navbar .container {
         justify-content: flex-start;
         gap: 0;
         background-color: var(--surface-base);
+        border-top: 1px solid var(--border-subtle);
         border-bottom: 1px solid var(--border-strong);
-        padding: 0.75rem var(--space-4) 1.25rem;
+        padding: 0.5rem var(--space-5) 1rem;
+        max-height: calc(100vh - var(--nav-height));
+        overflow-y: auto;
         box-shadow: var(--shadow-modal);
         display: none;
         z-index: 999;
@@ -744,11 +747,14 @@ nav#navbar .container {
 }
 
 @media (max-width: 768px) {
-    .nav-auth-btn--desktop {
+    .nav-auth-btn {
         display: none;
     }
     .nav-auth-mobile-menu {
         display: block;
+    }
+    .nav-links {
+        padding: 0.5rem var(--space-4) 1rem;
     }
 }
 
