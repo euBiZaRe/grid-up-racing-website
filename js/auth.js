@@ -1403,7 +1403,7 @@ async function loadDriverCustomInfo(driverName) {
             clearInterval(dbInterval);
             let publicLoaded = false;
 
-            // 1. Primary path: read zero-PII public_profiles/{driverName} (works for everyone, logged out or in)
+            // 1. Primary path: read zero-PII public_profiles/{driverName} (works once public_profiles rule is deployed)
             try {
                 const pubDoc = await window.db.collection("public_profiles").doc(driverName).get();
                 if (pubDoc.exists) {
@@ -1413,7 +1413,35 @@ async function loadDriverCustomInfo(driverName) {
                 console.warn("public_profiles lookup skipped:", pubErr.message || pubErr);
             }
 
-            // 2. Auth-aware fallback & automatic self-healing backfill for already-completed profiles
+            // 2. Live public fallback: read non-PII bio & live ratings from drivers collection (already public in live Firestore rules)
+            try {
+                const dSnap = await window.db.collection("drivers").where("name", "==", driverName).limit(1).get();
+                if (!dSnap.empty) {
+                    const driverData = dSnap.docs[0].data();
+                    if (!publicLoaded) {
+                        publicLoaded = applyProfileData(driverData);
+                    }
+                    const iracingObj = driverData.iracing || {};
+
+                    if (iracingObj.lastChecked) {
+                        const lcEl = document.querySelector(".ratings-last-checked");
+                        if (lcEl) {
+                            try {
+                                const fsDate = new Date(iracingObj.lastChecked);
+                                const existingText = (lcEl.textContent || "").replace(/^Checked:\s*/i, "").trim();
+                                const existingDate = existingText ? new Date(existingText) : null;
+                                if (!existingDate || isNaN(existingDate.getTime()) || fsDate > existingDate) {
+                                    lcEl.textContent = `Checked: ${fsDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+                                }
+                            } catch(err){}
+                        }
+                    }
+                }
+            } catch (e) {
+                console.error("Error loading driver live data:", e);
+            }
+
+            // 3. Auth-aware fallback & automatic self-healing backfill for already-completed profiles
             const runAuthFallback = async (user) => {
                 if (!user) return;
                 try {
@@ -1433,8 +1461,7 @@ async function loadDriverCustomInfo(driverName) {
                             if (userDoc.exists) {
                                 const userData = userDoc.data();
                                 applyProfileData({ ...userData, verified: true });
-                                // Backfill public_profiles so all future public visitors see this profile immediately
-                                syncPublicDriverProfile(driverName, {
+                                const bioPayload = {
                                     age: userData.age || '',
                                     country: userData.country || '',
                                     favCar: userData.favCar || '',
@@ -1442,7 +1469,16 @@ async function loadDriverCustomInfo(driverName) {
                                     advice: userData.advice || '',
                                     customAvatarUrl: userData.customAvatarUrl || '',
                                     verified: true
-                                });
+                                };
+                                syncPublicDriverProfile(driverName, bioPayload);
+                                // If signed in as admin, also sync onto drivers/{docId} so it works immediately under live rules
+                                if (KNOWN_ADMIN_UIDS.includes(user.uid) || window.IS_ADMIN === true) {
+                                    window.db.collection("drivers").where("name", "==", driverName).limit(1).get().then(snap => {
+                                        if (!snap.empty) {
+                                            snap.docs[0].ref.set(bioPayload, { merge: true }).catch(() => {});
+                                        }
+                                    }).catch(() => {});
+                                }
                             }
                         }
                     }
@@ -1463,31 +1499,6 @@ async function loadDriverCustomInfo(driverName) {
                     }
                 }
             } catch (_) {}
-
-            // 3. Also check and sync live ratings timestamp from drivers collection if newer than static render
-            try {
-                const dSnap = await window.db.collection("drivers").where("name", "==", driverName).limit(1).get();
-                if (!dSnap.empty) {
-                    const driverData = dSnap.docs[0].data();
-                    const iracingObj = driverData.iracing || {};
-
-                    if (iracingObj.lastChecked) {
-                        const lcEl = document.querySelector(".ratings-last-checked");
-                        if (lcEl) {
-                            try {
-                                const fsDate = new Date(iracingObj.lastChecked);
-                                const existingText = (lcEl.textContent || "").replace(/^Checked:\s*/i, "").trim();
-                                const existingDate = existingText ? new Date(existingText) : null;
-                                if (!existingDate || isNaN(existingDate.getTime()) || fsDate > existingDate) {
-                                    lcEl.textContent = `Checked: ${fsDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-                                }
-                            } catch(err){}
-                        }
-                    }
-                }
-            } catch (e) {
-                console.error("Error loading driver live ratings timestamp:", e);
-            }
         }
     }, 100);
 }

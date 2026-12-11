@@ -4587,34 +4587,48 @@ body.meeting-mode-active .btn-summary-confirm {
                     } else if (st === 'pending') countPending++;
                 });
 
-                // Background one-time backfill of verified driver public bios -> public_profiles/{driverName}
-                if (verifiedClaimsList.length > 0 && !window._publicProfilesBackfilledThisSession && typeof window.syncPublicDriverProfile === 'function') {
+                // Background one-time backfill of verified driver public bios -> drivers/{docId} (works immediately under live rules) & public_profiles/{driverName}
+                if (verifiedClaimsList.length > 0 && !window._publicProfilesBackfilledThisSession) {
                     window._publicProfilesBackfilledThisSession = true;
                     (async () => {
                         try {
-                            const existingSnap = await db.collection("public_profiles").get();
-                            const existingMap = new Map();
-                            existingSnap.forEach(d => existingMap.set(d.id, d.data()));
+                            const driversSnap = await db.collection("drivers").get();
+                            const driversByName = new Map();
+                            const driversByUid = new Map();
+                            driversSnap.forEach(d => {
+                                const dd = d.data();
+                                if (dd.name) driversByName.set(String(dd.name).trim().toLowerCase(), { ref: d.ref, data: dd });
+                                if (dd.linkedUid) driversByUid.set(dd.linkedUid, { ref: d.ref, data: dd });
+                            });
+
                             for (const item of verifiedClaimsList) {
-                                const ex = existingMap.get(item.driverName);
-                                const hasExBio = ex && (ex.age || ex.country || ex.favCar || ex.favTrack || ex.advice || ex.customAvatarUrl);
-                                if (hasExBio && ex.verified === true) continue;
                                 try {
+                                    const match = driversByName.get(item.driverName.trim().toLowerCase()) || driversByUid.get(item.discordId);
+                                    const ex = match ? match.data : null;
+                                    const hasExBio = ex && (ex.age || ex.country || ex.favCar || ex.favTrack || ex.advice || ex.customAvatarUrl) && ex.verified === true;
+                                    if (hasExBio) continue;
+
                                     const uDoc = await db.collection("users").doc(item.discordId).get();
                                     const u = uDoc.exists ? uDoc.data() : {};
-                                    await window.syncPublicDriverProfile(item.driverName, {
+                                    const bioPayload = {
                                         age: u.age || '',
                                         country: u.country || '',
                                         favCar: u.favCar || '',
                                         favTrack: u.favTrack || '',
                                         advice: u.advice || '',
-                                        customAvatarUrl: u.customAvatarUrl || '',
+                                        customAvatarUrl: (typeof window.sanitizeAvatarUrl === 'function' ? window.sanitizeAvatarUrl(u.customAvatarUrl || '') : (u.customAvatarUrl || '')),
                                         verified: true
-                                    });
+                                    };
+                                    if (match) {
+                                        await match.ref.set(bioPayload, { merge: true });
+                                    }
+                                    if (typeof window.syncPublicDriverProfile === 'function') {
+                                        window.syncPublicDriverProfile(item.driverName, bioPayload);
+                                    }
                                 } catch (_) {}
                             }
                         } catch (syncErr) {
-                            console.warn("Admin public_profiles backfill skipped:", syncErr.message || syncErr);
+                            console.warn("Admin driver public bio backfill skipped:", syncErr.message || syncErr);
                         }
                     })();
                 }
