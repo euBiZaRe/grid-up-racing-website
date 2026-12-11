@@ -25,8 +25,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function initTrophyRoom() {
     setupEventListeners();
-    await loadPodiumResultsFromDatabase();
-    
+    // Instant initial render from verified archive (zero loading flash) before live Firestore sync
+    if (Array.isArray(VERIFIED_PAST_PAGE_PODIUMS) && VERIFIED_PAST_PAGE_PODIUMS.length > 0 && ALL_PODIUMS.length === 0) {
+        ALL_PODIUMS = [...VERIFIED_PAST_PAGE_PODIUMS].sort((a, b) => {
+            if (a.position !== b.position) return a.position - b.position;
+            const ta = getTimestampMs(a.timestamp);
+            const tb = getTimestampMs(b.timestamp);
+            if (ta && tb && ta !== tb) return tb - ta;
+            return (b.season || 0) - (a.season || 0);
+        });
+        window.ALL_PODIUMS = ALL_PODIUMS;
+        renderTrophyStats();
+        renderSeriesButtons();
+        renderFeaturedPodiums();
+        populateFilterDropdowns();
+        renderPastPodiums();
+    }
+    await loadPodiumResultsFromDatabase({ silent: ALL_PODIUMS.length > 0 });
+
     // Auto-sync fallback every 30 seconds for background refresh
     setInterval(() => {
         loadPodiumResultsFromDatabase({ silent: true });
@@ -618,10 +634,16 @@ async function loadPodiumResultsFromDatabase(options = {}) {
         const dbInstance = await waitForFirestore(3000);
         if (dbInstance) {
             setupRealtimeListeners(dbInstance);
-            // Fetch events metadata for title and date lookup
+            // Fetch events metadata and event_results in parallel
             const eventsMeta = {};
-            try {
-                const evSnap = await dbInstance.collection("events").get();
+            const [evSnap, resSnap] = await Promise.all([
+                dbInstance.collection("events").get().catch(evErr => {
+                    console.warn("Could not query events collection metadata:", evErr);
+                    return null;
+                }),
+                dbInstance.collection("event_results").get()
+            ]);
+            if (evSnap) {
                 evSnap.forEach(d => {
                     const data = d.data();
                     eventsMeta[d.id.toLowerCase()] = {
@@ -630,12 +652,9 @@ async function loadPodiumResultsFromDatabase(options = {}) {
                         startDate: data.startDate || ''
                     };
                 });
-            } catch (evErr) {
-                console.warn("Could not query events collection metadata:", evErr);
             }
 
-            // Fetch event_results
-            const resSnap = await dbInstance.collection("event_results").get();
+            // Process event_results
             resSnap.forEach(doc => {
                 const r = doc.data();
                 const eid = (r.eventId || '').trim();
@@ -950,8 +969,21 @@ function getManufacturerLogo(key) {
     `;
 }
 
+function getHeroTrackSvg(trackKey) {
+    const track = (window.TRACK_OUTLINES && window.TRACK_OUTLINES[trackKey]) || {
+        name: 'Circuit',
+        viewBox: '0 0 100 60',
+        svgPath: 'M 15 35 Q 12 18 30 16 L 75 16 Q 92 18 90 35 Q 88 50 72 48 L 52 44 L 32 48 Q 15 50 15 35 Z'
+    };
+    return `
+        <svg viewBox="${track.viewBox || '0 0 100 60'}" class="featured-track-hero-svg" preserveAspectRatio="xMidYMid meet" aria-label="${escapeHtml(track.fullName || track.name || 'Circuit map')}">
+            <path d="${track.svgPath || ''}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
+        </svg>
+    `;
+}
+
 /**
- * 4. Render Featured Podiums (Spotlights top/highest achievements)
+ * 4. Render Featured Podiums (Spotlights top/highest achievements with verified circuit maps)
  */
 function renderFeaturedPodiums() {
     const container = document.getElementById('featured-podiums-grid');
@@ -962,7 +994,6 @@ function renderFeaturedPodiums() {
         items = items.filter(item => item.category === CURRENT_SERIES_FILTER);
     }
 
-    // Sort featured by best result first (P1 wins first, then P2, then P3), then newest
     const sortedForFeatured = items.slice().sort((a, b) => {
         if (a.position !== b.position) return a.position - b.position;
         const ta = getTimestampMs(a.timestamp);
@@ -976,7 +1007,7 @@ function renderFeaturedPodiums() {
     if (featuredItems.length === 0) {
         container.innerHTML = `
             <div class="trophy-empty-state" style="grid-column: 1 / -1;">
-                <p>No featured podium finishes found for ${CURRENT_SERIES_FILTER}.</p>
+                <p>No featured podium finishes found for ${escapeHtml(CURRENT_SERIES_FILTER)}.</p>
             </div>
         `;
         updateCarouselDots(0);
@@ -985,53 +1016,46 @@ function renderFeaturedPodiums() {
 
     container.innerHTML = featuredItems.map((item, idx) => {
         const posClass = item.position === 1 ? 'pos-1 gold' : (item.position === 2 ? 'pos-2 silver' : 'pos-3 bronze');
-        const posSup = item.position === 1 ? 'ST' : (item.position === 2 ? 'ND' : 'RD');
+        const posText = item.position === 1 ? '1ST PLACE' : (item.position === 2 ? '2ND PLACE' : '3RD PLACE');
         const rawDrivers = Array.isArray(item.drivers) ? item.drivers.join(' / ') : item.drivers;
         const driversStr = escapeHtml(rawDrivers);
         const targetUrl = sanitizeUrl(item.source || getEventTargetUrl(item.eventId, item.event));
 
         return `
-            <div class="featured-card ${posClass}" data-index="${idx}" style="cursor: pointer;" onclick="window.location.href='${targetUrl}'" title="View official event details">
-                <div class="card-glow"></div>
-                <div class="featured-img-container">
-                    <img src="${sanitizeUrl(item.image)}" alt="${escapeHtml(item.positionLabel)} Trophy" class="featured-img" loading="lazy">
-                    <div class="featured-img-gradient"></div>
-                    <div class="featured-pos-watermark">
-                        <span class="pos-num">${item.position}</span>
-                        <span class="pos-meta">
-                            <span class="pos-sup">${posSup}</span>
-                            <span class="pos-lbl">PLACE</span>
-                        </span>
-                    </div>
+            <article class="featured-card ${posClass}" data-index="${idx}" style="cursor: pointer;" onclick="window.location.href='${targetUrl}'" title="View official event details">
+                <div class="featured-stage">
+                    <span class="featured-stage-pos">${posText}</span>
+                    <span class="featured-stage-cat">${escapeHtml(item.category || 'Endurance')}</span>
+                    ${getHeroTrackSvg(item.trackKey)}
                 </div>
 
                 <div class="featured-body">
-                    <div class="featured-meta-header">
+                    <div>
                         <div class="featured-series">${escapeHtml(item.teamName)}</div>
-                        <div class="featured-round">${escapeHtml(item.event)}</div>
+                        <h3 class="featured-round">${escapeHtml(item.event)}</h3>
                     </div>
 
                     <div class="featured-specs">
                         <div class="spec-row">
-                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                            <span class="spec-text">${escapeHtml(item.date || 'Official Event')}</span>
+                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            <span>${escapeHtml(item.date || 'Official Event')}</span>
                         </div>
                         <div class="spec-row">
-                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 17h14M5 12h14M5 7h14"/></svg>
-                            <span class="spec-text">${escapeHtml(item.car)}</span>
+                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14M5 12h14M5 7h14"/></svg>
+                            <span>${escapeHtml(item.car)}${item.qualy && item.qualy !== '-' ? ` · Qualy ${escapeHtml(item.qualy)}` : ''}</span>
                         </div>
                         <div class="spec-row">
-                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span class="spec-text">${driversStr}</span>
+                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                            <span>${driversStr}</span>
                         </div>
                     </div>
 
                     <div class="featured-card-footer">
-                        ${getTrackSvg(item.trackKey)}
-                        ${getManufacturerLogo(item.manufacturer)}
+                        <span>${escapeHtml(item.trackName)} &middot; ${escapeHtml(item.trackLength)}</span>
+                        <span style="color: var(--brand-accent);">Details &rarr;</span>
                     </div>
                 </div>
-            </div>
+            </article>
         `;
     }).join('');
 
@@ -1168,48 +1192,35 @@ function renderPastPodiums() {
         return;
     }
 
-    // Grid View
+    // Grid View (clean circuit-driven archive cards)
     container.innerHTML = items.map(item => {
         const posClass = item.position === 1 ? 'pos-1 gold' : (item.position === 2 ? 'pos-2 silver' : 'pos-3 bronze');
-        const rawDrivers = Array.isArray(item.drivers) ? item.drivers.join(' / ') : item.drivers;
+        const rawDrivers = Array.isArray(item.drivers) ? item.drivers.join(', ') : item.drivers;
         const driversStr = escapeHtml(rawDrivers);
         const targetUrl = sanitizeUrl(item.source || getEventTargetUrl(item.eventId, item.event));
 
         return `
-            <div class="past-card ${posClass}" style="cursor: pointer;" onclick="window.location.href='${targetUrl}'" title="View official event details">
+            <article class="past-card ${posClass}" style="cursor: pointer;" onclick="window.location.href='${targetUrl}'" title="View official event details">
                 <div class="past-card-header">
-                    <div class="past-pos-badge ${posClass}">${escapeHtml(item.finish)}</div>
-                    <div class="past-card-img-wrap">
-                        <img src="${sanitizeUrl(item.image)}" alt="${escapeHtml(item.positionLabel)} Trophy" class="past-img" loading="lazy">
-                        <div class="past-img-overlay"></div>
-                    </div>
+                    <span class="past-pos-badge ${posClass}">${escapeHtml(item.finish)} &middot; ${escapeHtml(item.category || 'Endurance')}</span>
+                    <span class="mono" style="font-size: 0.7rem; color: var(--ink-muted);">${escapeHtml(item.date)}</span>
                 </div>
 
-                <div class="past-card-body">
-                    <div class="past-series-title">${escapeHtml(item.teamName)}</div>
-                    <div class="past-event-title">${escapeHtml(item.event)}</div>
-
-                    <div class="past-specs">
-                        <div class="past-spec-line">
-                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                            <span>${escapeHtml(item.date)}</span>
-                        </div>
-                        <div class="past-spec-line">
-                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 17h14M5 12h14M5 7h14"/></svg>
-                            <span>${escapeHtml(item.car)} (Qualy: ${escapeHtml(item.qualy)})</span>
-                        </div>
-                        <div class="past-spec-line">
-                            <svg class="spec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
-                            <span>${driversStr}</span>
-                        </div>
-                    </div>
-
-                    <div class="past-card-footer">
-                        ${getTrackSvg(item.trackKey)}
-                        ${getManufacturerLogo(item.manufacturer)}
-                    </div>
+                <div>
+                    <div class="featured-series">${escapeHtml(item.teamName)}</div>
+                    <h3 class="past-event-name">${escapeHtml(item.event)}</h3>
                 </div>
-            </div>
+
+                <div style="font-size: 0.84rem; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
+                    <div style="color: var(--ink-primary); font-weight: 600;">${escapeHtml(item.car)}${item.qualy && item.qualy !== '-' ? ` <span style="color:var(--ink-muted); font-weight:500;">(Qualy ${escapeHtml(item.qualy)})</span>` : ''}</div>
+                    <div>${driversStr}</div>
+                </div>
+
+                <div class="featured-card-footer" style="margin-top: auto;">
+                    <span>${escapeHtml(item.trackName)} &middot; ${escapeHtml(item.trackLength)}</span>
+                    <span style="color: var(--brand-accent);">View &rarr;</span>
+                </div>
+            </article>
         `;
     }).join('');
 }

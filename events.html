@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
-        <!-- Google tag (gtag.js) - Deferred initialization for Lighthouse performance -->
+    <!-- Google tag (gtag.js) - Deferred initialization -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
@@ -26,937 +25,323 @@
       });
     </script>
 
-    <meta name="keywords" content="iRacing, sim racing, endurance racing, GT3, GT4, sim racing league, competitive sim racing">
-    <meta property="og:type" content="website">
-    <meta property="og:image" content="https://raw.githubusercontent.com/gridup/gridup.github.io/main/assets/bg-banner.png">
     <meta charset="UTF-8">
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-    <meta http-equiv="Pragma" content="no-cache">
-    <meta http-equiv="Expires" content="0">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Events | GRiD UP Sim Racing</title>
-    <!-- Preconnect & Asynchronous Google Fonts for PageSpeed optimization -->
+    <title>Race Calendar | GRiD UP Sim Racing</title>
+    <meta name="description" content="Full 2026 event schedule for GRiD UP Sim Racing — iRacing Special Events, endurance majors, team events, and weekly season calendars.">
+    <meta name="keywords" content="GRiD UP events, iRacing special events, sim racing calendar, endurance schedule 2026">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Race Calendar | GRiD UP Sim Racing">
+    <meta property="og:description" content="Full 2026 event schedule for GRiD UP Sim Racing — iRacing Special Events and team race calendar.">
+    <meta property="og:url" content="https://gridup.online/events.html">
+    <meta property="og:image" content="https://gridup.online/assets/hero-sunset-gt3.jpg">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="style.css?v=20261206v1">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
+    <link rel="stylesheet" href="css/core.css?v=20261211v1">
+    <link rel="stylesheet" href="css/public-pages.css?v=20261211v1">
     <link rel="icon" type="image/png" href="assets/G_2.png">
-    <meta name="description" content="Full event schedule for GRiD UP Sim Racing. See all iRacing special events and team race schedule.">
-    <meta name="keywords" content="GRiD UP events, grid up schedule, iRacing special events, sim racing calendar, grid up races 2026">
-    <meta property="og:title" content="GRiD UP Sim Racing | Events">
-    <meta property="og:description" content="Full event schedule for GRiD UP Sim Racing. See all iRacing special events and team race schedule.">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://gridup.online/events.html">
-    <meta property="og:image" content="https://gridup.online/assets/G_2.png">
-    <style>
-        /* Tab Tiles */
-        .event-tabs {
-            display: flex;
-            gap: 1.5rem;
-            justify-content: center;
-            margin-bottom: 3rem;
-        }
-
-        .event-tab {
-            flex: 1;
-            max-width: 300px;
-            background: rgba(20, 20, 22, 0.6);
-            border: 2px solid var(--glass-border);
-            border-radius: 16px;
-            padding: 1.5rem 1.25rem;
-            text-align: center;
-            cursor: pointer;
-            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-            backdrop-filter: blur(10px);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .event-tab::before {
-            content: '';
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(135deg, rgba(0, 207, 255, 0.05) 0%, transparent 60%);
-            opacity: 0;
-            transition: opacity 0.4s ease;
-        }
-
-        .event-tab:hover {
-            border-color: rgba(0, 207, 255, 0.3);
-            transform: translateY(-4px);
-            box-shadow: 0 10px 40px rgba(0, 207, 255, 0.08);
-        }
-
-        .event-tab:hover::before {
-            opacity: 1;
-        }
-
-        .event-tab.active {
-            border-color: var(--primary);
-            background: rgba(0, 207, 255, 0.06);
-            box-shadow: 0 0 30px rgba(0, 207, 255, 0.12), inset 0 0 30px rgba(0, 207, 255, 0.03);
-        }
-
-        .event-tab.active::before {
-            opacity: 1;
-        }
-
-        .event-tab-icon {
-            font-size: 2rem;
-            margin-bottom: 0.75rem;
-            display: block;
-        }
-
-        .event-tab-title {
-            font-family: var(--font-heading);
-            font-size: 1.1rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            color: var(--text-muted);
-            transition: color 0.3s ease;
-            position: relative;
-            z-index: 1;
-        }
-
-        .event-tab.active .event-tab-title {
-            color: var(--primary);
-        }
-
-        .event-tab-desc {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            margin-top: 0.5rem;
-            opacity: 0.7;
-            position: relative;
-            z-index: 1;
-        }
-
-        .tab-indicator {
-            width: 40px;
-            height: 3px;
-            background: var(--primary);
-            border-radius: 2px;
-            margin: 0.75rem auto 0;
-            opacity: 0;
-            transform: scaleX(0);
-            transition: all 0.3s ease;
-        }
-
-        .event-tab.active .tab-indicator {
-            opacity: 1;
-            transform: scaleX(1);
-        }
-
-        .tab-content {
-            display: none;
-            animation: fadeIn 0.4s ease;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        @media (max-width: 600px) {
-            .event-tabs {
-                flex-direction: column;
-                align-items: center;
-            }
-            .event-tab {
-                max-width: 100%;
-                width: 100%;
-            }
-        }
-
-        /* ── Team Events (Schedule) Styles ── */
-        .schedule-controls {
-            display: flex;
-            flex-direction: column;
-            gap: 1.5rem;
-            margin-bottom: 3rem;
-            background: rgba(20, 20, 22, 0.4);
-            border: 1px solid var(--glass-border);
-            border-radius: 16px;
-            padding: 2rem;
-            backdrop-filter: blur(10px);
-        }
-
-        .filter-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1.5rem;
-            align-items: center;
-        }
-
-        .filter-group {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-
-        .filter-group label {
-            font-family: var(--font-heading);
-            font-size: 0.65rem;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            color: var(--text-muted);
-        }
-
-        .filter-buttons {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-        }
-
-        .filter-btn {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--glass-border);
-            color: var(--text-muted);
-            padding: 0.5rem 1rem;
-            border-radius: 6px;
-            font-family: var(--font-heading);
-            font-size: 0.7rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            cursor: pointer;
-            transition: var(--transition-fast);
-            outline: none;
-        }
-
-        .filter-btn:hover {
-            background: rgba(255, 255, 255, 0.07);
-            color: #fff;
-        }
-
-        .filter-btn.active {
-            background: var(--primary-gradient);
-            color: #000;
-            border-color: var(--primary);
-            box-shadow: 0 0 15px var(--primary-glow);
-        }
-
-        .filter-btn.active[data-license="Rookie"] {
-            background: rgba(188, 188, 188, 0.15);
-            color: #fff;
-            border-color: #9ca3af;
-            box-shadow: 0 0 10px rgba(188, 188, 188, 0.15);
-        }
-        .filter-btn.active[data-license="Class D"] {
-            background: rgba(252, 106, 3, 0.2);
-            color: #fff;
-            border-color: #fb923c;
-            box-shadow: 0 0 10px rgba(252, 106, 3, 0.2);
-        }
-        .filter-btn.active[data-license="Class C"] {
-            background: rgba(247, 209, 23, 0.2);
-            color: #fff;
-            border-color: #facc15;
-            box-shadow: 0 0 10px rgba(247, 209, 23, 0.2);
-        }
-        .filter-btn.active[data-license="Class B"] {
-            background: rgba(0, 143, 31, 0.2);
-            color: #fff;
-            border-color: #4ade80;
-            box-shadow: 0 0 10px rgba(0, 143, 31, 0.2);
-        }
-        .filter-btn.active[data-license="Class A"] {
-            background: rgba(0, 66, 209, 0.2);
-            color: #fff;
-            border-color: #4DA3FF;
-            box-shadow: 0 0 10px rgba(0, 66, 209, 0.2);
-        }
-
-        .schedule-search {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid var(--glass-border);
-            border-radius: 6px;
-            padding: 0.5rem 1rem;
-            color: var(--text-main);
-            font-family: inherit;
-            font-size: 0.85rem;
-            width: 280px;
-            transition: var(--transition-fast);
-        }
-
-        .schedule-search:focus {
-            outline: none;
-            border-color: var(--primary);
-            background: rgba(255, 255, 255, 0.05);
-        }
-
-        .schedule-list {
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-        }
-
-        .sched-event-card {
-            display: grid;
-            grid-template-columns: 90px 1fr;
-            gap: 1.5rem;
-            align-items: center;
-            border: 1px solid var(--glass-border);
-            background: rgba(20, 20, 22, 0.4);
-            border-radius: 12px;
-            padding: 1.25rem 1.5rem;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
-        }
-
-        .sched-event-card:hover {
-            border-color: var(--primary);
-            transform: translateX(4px);
-            box-shadow: 0 5px 25px rgba(0, 207, 255, 0.05);
-        }
-
-        .date-badge {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255,255,255,0.05);
-            border-radius: 8px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 0.75rem 0.5rem;
-            text-align: center;
-            min-height: 80px;
-        }
-
-        .date-badge.rookie { border-left: 4px solid #9ca3af; }
-        .date-badge.class-d { border-left: 4px solid #fb923c; }
-        .date-badge.class-c { border-left: 4px solid #facc15; }
-        .date-badge.class-b { border-left: 4px solid #4ade80; }
-        .date-badge.class-a { border-left: 4px solid #4DA3FF; }
-
-        .date-badge .month {
-            font-size: 0.65rem;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            color: var(--text-muted);
-            font-weight: 700;
-        }
-
-        .date-badge .day {
-            font-size: 1.5rem;
-            font-weight: 900;
-            color: #fff;
-            line-height: 1;
-            margin-top: 0.25rem;
-        }
-
-        .sched-event-info {
-            display: flex;
-            flex-direction: column;
-            gap: 0.5rem;
-        }
-
-        .sched-event-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 1rem;
-            flex-wrap: wrap;
-        }
-
-        .series-name {
-            font-size: 1.15rem;
-            font-weight: 800;
-            color: #fff;
-            margin: 0;
-        }
-
-        .sched-event-meta-row {
-            display: flex;
-            gap: 1rem;
-            align-items: center;
-            flex-wrap: wrap;
-            font-size: 0.8rem;
-            color: var(--text-muted);
-        }
-
-        .sched-event-meta-item {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .sched-event-meta-item svg {
-            opacity: 0.6;
-        }
-
-        .cars-label {
-            font-size: 0.75rem;
-            line-height: 1.4;
-            color: var(--text-muted);
-        }
-
-        .badge-container {
-            display: flex;
-            gap: 0.5rem;
-            flex-wrap: wrap;
-        }
-
-        .meta-badge {
-            font-size: 0.65rem;
-            font-weight: 800;
-            padding: 0.25rem 0.5rem;
-            border-radius: 4px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            white-space: nowrap;
-        }
-
-        .meta-badge.license {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .meta-badge.license.rookie { color: #9ca3af; border-color: rgba(156, 163, 175, 0.3); }
-        .meta-badge.license.class-d { color: #fb923c; border-color: rgba(251, 146, 60, 0.3); }
-        .meta-badge.license.class-c { color: #facc15; border-color: rgba(250, 204, 21, 0.3); }
-        .meta-badge.license.class-b { color: #4ade80; border-color: rgba(74, 222, 128, 0.3); }
-        .meta-badge.license.class-a { color: #4DA3FF; border-color: rgba(77, 163, 255, 0.3); }
-
-        .meta-badge.length {
-            background: rgba(0, 207, 255, 0.1);
-            color: var(--primary);
-            border: 1px solid rgba(0, 207, 255, 0.2);
-        }
-
-        .meta-badge.team {
-            background: rgba(255, 0, 85, 0.1);
-            color: #ff0055;
-            border: 1px solid rgba(255, 0, 85, 0.2);
-        }
-
-        .meta-badge.multiclass {
-            background: rgba(168, 85, 247, 0.1);
-            color: #a855f7;
-            border: 1px solid rgba(168, 85, 247, 0.2);
-        }
-        
-        .no-events {
-            text-align: center;
-            color: var(--text-muted);
-            padding: 4rem 2rem;
-            background: rgba(20, 20, 22, 0.2);
-            border: 1px dashed rgba(255, 255, 255, 0.05);
-            border-radius: 12px;
-        }
-
-        @media (max-width: 768px) {
-            .sched-event-card {
-                grid-template-columns: 1fr;
-                gap: 1rem;
-            }
-            .date-badge {
-                flex-direction: row;
-                justify-content: flex-start;
-                gap: 10px;
-                min-height: auto;
-                padding: 0.5rem 1rem;
-            }
-            .date-badge .day {
-                margin: 0;
-                font-size: 1.25rem;
-            }
-        }
-
-        /* ── Season Schedule Styles ── */
-        .season-card {
-            background: rgba(20, 20, 22, 0.7);
-            border: 1px solid var(--glass-border);
-            border-radius: 14px;
-            margin-bottom: 1.25rem;
-            overflow: hidden;
-            transition: border-color 0.3s ease, box-shadow 0.3s ease;
-            backdrop-filter: blur(10px);
-        }
-        .season-card:hover {
-            border-color: rgba(0, 207, 255, 0.3);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
-        }
-        .season-card-header {
-            padding: 1.25rem 1.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            cursor: pointer;
-            user-select: none;
-            gap: 1rem;
-            flex-wrap: wrap;
-        }
-        .season-card-header:hover {
-            background: rgba(0, 207, 255, 0.03);
-        }
-        .season-header-left {
-            display: flex;
-            flex-direction: column;
-            gap: 0.35rem;
-            flex: 1;
-            min-width: 260px;
-        }
-        .season-title-row {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-            flex-wrap: wrap;
-        }
-        .season-name {
-            font-family: var(--font-heading);
-            font-size: 1.15rem;
-            font-weight: 800;
-            color: #fff;
-            letter-spacing: 0.5px;
-        }
-        .season-header-meta {
-            display: flex;
-            gap: 0.5rem;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-        .season-cars-preview {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            margin-top: 2px;
-        }
-        .season-header-right {
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-        }
-        .season-toggle-btn {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: var(--text-muted);
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s ease;
-        }
-        .season-card.open .season-toggle-btn {
-            transform: rotate(180deg);
-            background: rgba(0, 207, 255, 0.15);
-            color: var(--primary);
-            border-color: rgba(0, 207, 255, 0.3);
-        }
-        .season-card-body {
-            display: none;
-            padding: 0 1.5rem 1.5rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            background: rgba(10, 10, 12, 0.4);
-        }
-        .season-card.open .season-card-body {
-            display: block;
-        }
-        .season-info-bar {
-            display: flex;
-            gap: 1.5rem;
-            padding: 0.85rem 0;
-            margin-bottom: 1rem;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            flex-wrap: wrap;
-        }
-        .season-info-item strong {
-            color: #fff;
-        }
-        .season-weeks-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-            gap: 0.75rem;
-        }
-        .season-week-tile {
-            background: rgba(25, 25, 30, 0.6);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 8px;
-            padding: 0.75rem 1rem;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            position: relative;
-            transition: border-color 0.2s ease, background 0.2s ease;
-        }
-        .season-week-tile:hover {
-            border-color: rgba(0, 207, 255, 0.25);
-            background: rgba(25, 25, 30, 0.9);
-        }
-        .season-week-tile.current-week {
-            border-color: var(--primary);
-            background: rgba(0, 207, 255, 0.06);
-        }
-        .season-week-badge-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 0.7rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-        .season-week-num {
-            font-weight: 800;
-            color: var(--primary);
-        }
-        .season-week-date {
-            color: var(--text-muted);
-        }
-        .season-week-track {
-            font-size: 0.85rem;
-            font-weight: 600;
-            color: #e5e7eb;
-            line-height: 1.3;
-        }
-        .season-week-duration {
-            font-size: 0.7rem;
-            color: #9ca3af;
-            margin-top: 2px;
-        }
-        .badge-cat {
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            color: #d1d5db;
-        }
-        .badge-cat.sports-car { color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); background: rgba(56, 189, 248, 0.08); }
-        .badge-cat.formula-car { color: #f43f5e; border-color: rgba(244, 63, 94, 0.3); background: rgba(244, 63, 94, 0.08); }
-        .badge-cat.oval { color: #fbbf24; border-color: rgba(251, 191, 36, 0.3); background: rgba(251, 191, 36, 0.08); }
-        .badge-cat.dirt-oval { color: #a3e635; border-color: rgba(163, 230, 53, 0.3); background: rgba(163, 230, 53, 0.08); }
-        .badge-cat.dirt-road { color: #fb923c; border-color: rgba(251, 146, 60, 0.3); background: rgba(251, 146, 60, 0.08); }
-
-        body.is-admin .admin-event-delete-btn,
-        .is-admin .admin-event-delete-btn {
-            display: inline-flex !important;
-            align-items: center;
-            gap: 4px;
-        }
-    </style>
 </head>
 <body class="events-page">
-            <!-- Factory Works Broadcast Navigation Bar -->
     <nav id="navbar" class="scrolled">
         <div class="container nav-content">
             <div class="nav-identity">
-                <a href="index.html" class="logo-brand">
-                    <img src="assets/G_2.png" decoding="async" width="36" height="36" alt="GRiD UP" class="brand-crest-img" style="height: 36px; width: auto; vertical-align: middle;">
+                <a href="index.html" class="logo-brand" aria-label="GRiD UP Sim Racing Home">
+                    <img src="assets/G_2.png" decoding="async" width="32" height="32" alt="GRiD UP" class="brand-crest-img">
                     <div class="brand-text-wrap">
-                        <div class="brand-title"><span class="brand-white">GRID</span> <span class="brand-purple">UP</span></div>
+                        <div class="brand-title"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                         <div class="brand-sub">SIM RACING</div>
                     </div>
                 </a>
-                
-                <div class="nav-squad-status">
-                    <span class="status-beacon-dot"></span>
-                    <span class="status-beacon-text">iRACING SPECIAL EVENTS // ACTIVE</span>
-                </div>
             </div>
 
-            <div class="menu-toggle" aria-label="Toggle navigation">
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-
-            <!-- Precision Broadcast Navbar Links -->
             <ul class="nav-links">
-                <li><a href="index.html">HOME</a></li>
-                <li><a href="events.html" class="active">CALENDAR</a></li>
-                <li><a href="roster.html">DRIVERS</a></li>
-                <li><a href="trophy-room.html">TROPHY ROOM</a></li>
-                <li><a href="reports.html">REPORTS</a></li>
-                <li><a href="team-app.html">APPLY</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="events.html" class="active">Calendar</a></li>
+                <li><a href="roster.html">Drivers</a></li>
+                <li><a href="trophy-room.html">Trophy Room</a></li>
+                <li><a href="reports.html">Reports</a></li>
+                <li><a href="team-app.html">Apply</a></li>
             </ul>
 
             <div class="nav-actions">
                 <a href="login.html" id="login-link" class="btn-nav-login" title="Driver Portal">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    <span>DRIVER LOGIN</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Driver Login</span>
                 </a>
-                <a href="results.html" class="btn-nav-join" title="Official Results">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.45 1-1 1H7v2h10v-2h-2c-.55 0-1-.45-1-1v-2.34c3.27-.64 5-3.08 5-6.66V4H5v4c0 3.58 1.73 6.02 5 6.66z"></path></svg>
-                    <span>RECENT RESULTS</span>
+                <a href="results.html" class="btn-nav-join" title="Official Race Results">
+                    <span>Results</span>
                 </a>
             </div>
+
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
         </div>
     </nav>
 
-    <header class="hero hero-small">
-        <div class="hero-overlay"></div>
-        <div class="container hero-content">
-            <div class="ms-hero-eyebrow">
-                <span class="ms-beacon-dot"></span>
-                <span>OFFICIAL CALENDAR • 2026 SEASON</span>
+    <header class="page-header">
+        <div class="container page-header-inner">
+            <div class="page-header-copy">
+                <span class="eyebrow">2026 Season Fixtures</span>
+                <h1 class="page-header-title">Race Calendar</h1>
+                <p class="page-header-desc">Official iRacing Special Events, endurance majors, team races, and weekly season schedules.</p>
             </div>
-            <h1 class="glow-text">RACE SCHEDULE</h1>
-            <p class="hero-subtitle">Special Events, Endurance Majors & Weekly Championship Series</p>
         </div>
     </header>
 
-    <main class="container section" style="position: relative; overflow: hidden; padding-bottom: 2rem;">
-        <div class="tread-overlay" style="opacity: 0.05;"></div>
-
-        <!-- Tab Tiles -->
-        <div class="event-tabs">
-            <div class="event-tab active" onclick="switchTab('special')" id="tab-special">
-                <span class="event-tab-icon">🏁</span>
-                <div class="event-tab-title">Special Events</div>
-                <div class="event-tab-desc">iRacing Official Special Events</div>
-                <div class="tab-indicator"></div>
-            </div>
-            <div class="event-tab" onclick="switchTab('team')" id="tab-team">
-                <span class="event-tab-icon">📅</span>
-                <div class="event-tab-title">Team Events</div>
-                <div class="event-tab-desc">Weekly Team Race Schedule</div>
-                <div class="tab-indicator"></div>
-            </div>
-            <div class="event-tab" onclick="switchTab('season')" id="tab-season">
-                <span class="event-tab-icon">🏎️</span>
-                <div class="event-tab-title">Season Schedule</div>
-                <div class="event-tab-desc">iRacing 2026 Season 4 Calendar</div>
-                <div class="tab-indicator"></div>
-            </div>
+    <main class="container page-main">
+        <!-- Segmented Tab Navigation (preserves .event-tab + #tab-* JS hooks) -->
+        <div class="seg-tabs" role="tablist" aria-label="Calendar sections">
+            <button type="button" class="seg-tab event-tab active" onclick="switchTab('special')" id="tab-special" role="tab">
+                <span>Special Events</span>
+                <span class="seg-tab-sub">Majors</span>
+            </button>
+            <button type="button" class="seg-tab event-tab" onclick="switchTab('team')" id="tab-team" role="tab">
+                <span>Team Events</span>
+                <span class="seg-tab-sub">Weekly</span>
+            </button>
+            <button type="button" class="seg-tab event-tab" onclick="switchTab('season')" id="tab-season" role="tab">
+                <span>Season Schedule</span>
+                <span class="seg-tab-sub">2026 S4</span>
+            </button>
         </div>
 
-        <!-- ═══ SPECIAL EVENTS TAB ═══ -->
+        <!-- SPECIAL EVENTS TAB -->
         <div class="tab-content active" id="content-special">
-            <div id="pastEventsSection" class="event-list custom-scrollbar" style="display: none; margin-bottom: 3rem; padding-right: 0.5rem;">
-                <h2 style="text-align: center; color: var(--text-muted); margin-bottom: 2rem; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px;">2026 Completed Events</h2>
-                <div id="dynamic-past-list"></div>
-                <hr style="border: 0; border-top: 1px solid var(--glass-border); margin: 3rem 0;">
+            <div id="pastEventsSection" class="event-list" style="display: none; margin-bottom: var(--space-8);">
+                <h2 style="font-size: 1.5rem; margin-bottom: var(--space-4); color: var(--ink-secondary);">2026 Completed Events</h2>
+                <div id="dynamic-past-list" class="event-list"></div>
+                <hr style="border: 0; border-top: 1px solid var(--border-subtle); margin: var(--space-6) 0;">
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
-                <h2 style="color: var(--text-muted); margin: 0; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 2px;">Upcoming Special Events</h2>
-                <button id="togglePastEvents" class="filter-btn" style="min-width: 170px;">Show Past Events</button>
+            <div class="filter-bar-inline">
+                <h2 style="font-size: 1.5rem; margin: 0;">Upcoming Special Events</h2>
+                <button type="button" id="togglePastEvents" class="filter-btn">Show Past Events</button>
             </div>
-            
-            <div id="driver-portal-banner" class="glass" style="display: none; margin-bottom: 2rem; padding: 1.25rem 2rem; border-left: 4px solid var(--primary); justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+
+            <div id="driver-portal-banner" class="portal-cta-strip">
                 <div>
-                    <h3 style="margin: 0; font-size: 1.1rem; color: #fff;">GRiD UP Driver Sign-ups Open</h3>
-                    <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: var(--text-muted);">Set your availability, preferred class & chassis, and view team stint schedules.</p>
+                    <h3 style="margin: 0; font-size: 1.15rem;">Driver Sign-Ups Open</h3>
+                    <p style="margin: 0.2rem 0 0; font-size: 0.84rem; color: var(--ink-secondary);">Submit event availability, preferred class and chassis, and view team stint schedules.</p>
                 </div>
-                <a href="portal.html" class="btn btn-primary" style="font-size: 0.75rem; padding: 0.5rem 1.25rem; border-radius: 8px;">
-                    <i class="fas fa-sign-in-alt" style="margin-right: 6px;"></i> Open Driver Portal
-                </a>
+                <a href="portal.html" class="gu-btn gu-btn--primary gu-btn--sm">Open Driver Portal &rarr;</a>
             </div>
 
-            <div id="full-event-list" class="event-list" style="margin-bottom: 3rem;">
-                <p style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading season schedule...</p>
+            <div id="full-event-list" class="event-list" style="margin-bottom: var(--space-8);">
+                <p style="text-align: center; color: var(--ink-muted); padding: 2rem;">Loading season schedule...</p>
             </div>
         </div>
 
-        <!-- ═══ TEAM EVENTS TAB ═══ -->
+        <!-- TEAM EVENTS TAB -->
         <div class="tab-content" id="content-team">
-            <div class="schedule-controls">
-                <!-- Search -->
-                <div class="filter-row" style="justify-content: flex-start;">
-                    <div class="filter-group" style="width: 100%; max-width: 400px;">
-                        <label>Search Events</label>
-                        <input type="text" id="schedule-search-input" class="schedule-search" placeholder="Search series, tracks or cars..." oninput="filterSchedule()" style="width: 100%;">
+            <div class="filter-panel">
+                <div class="filter-row">
+                    <div class="filter-group" style="flex: 1; min-width: 240px; max-width: 420px;">
+                        <label for="schedule-search-input">Search Events</label>
+                        <input type="text" id="schedule-search-input" class="schedule-search" placeholder="Search series, tracks or cars..." oninput="filterSchedule()">
+                    </div>
+                    <div class="filter-group">
+                        <label>Class Format</label>
+                        <div class="filter-buttons" id="multiclass-filters">
+                            <button type="button" class="filter-btn active" data-multiclass="all" onclick="toggleMulticlass('all')">All</button>
+                            <button type="button" class="filter-btn" data-multiclass="yes" onclick="toggleMulticlass('yes')">Multiclass</button>
+                            <button type="button" class="filter-btn" data-multiclass="no" onclick="toggleMulticlass('no')">Single Class</button>
+                        </div>
+                    </div>
+                    <div class="filter-group">
+                        <label>Archive</label>
+                        <button type="button" class="filter-btn" id="toggle-past-btn" onclick="togglePastScheduleEvents()">Show Past Events</button>
                     </div>
                 </div>
 
-                <!-- License Filters -->
                 <div class="filter-row">
                     <div class="filter-group">
                         <label>License Class</label>
                         <div class="filter-buttons" id="license-filters">
-                            <button class="filter-btn active" data-license="all" onclick="toggleLicense('all')">All Classes</button>
-                            <button class="filter-btn" data-license="Rookie" onclick="toggleLicense('Rookie')">Rookie</button>
-                            <button class="filter-btn" data-license="Class D" onclick="toggleLicense('Class D')">Class D</button>
-                            <button class="filter-btn" data-license="Class C" onclick="toggleLicense('Class C')">Class C</button>
-                            <button class="filter-btn" data-license="Class B" onclick="toggleLicense('Class B')">Class B</button>
-                            <button class="filter-btn" data-license="Class A" onclick="toggleLicense('Class A')">Class A</button>
+                            <button type="button" class="filter-btn active" data-license="all" onclick="toggleLicense('all')">All Classes</button>
+                            <button type="button" class="filter-btn" data-license="Rookie" onclick="toggleLicense('Rookie')">Rookie</button>
+                            <button type="button" class="filter-btn" data-license="Class D" onclick="toggleLicense('Class D')">Class D</button>
+                            <button type="button" class="filter-btn" data-license="Class C" onclick="toggleLicense('Class C')">Class C</button>
+                            <button type="button" class="filter-btn" data-license="Class B" onclick="toggleLicense('Class B')">Class B</button>
+                            <button type="button" class="filter-btn" data-license="Class A" onclick="toggleLicense('Class A')">Class A</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Format Filters -->
-                <div class="filter-row">
-                    <div class="filter-group">
-                        <label>Class Format</label>
-                        <div class="filter-buttons" id="multiclass-filters">
-                            <button class="filter-btn active" data-multiclass="all" onclick="toggleMulticlass('all')">All Classes</button>
-                            <button class="filter-btn" data-multiclass="yes" onclick="toggleMulticlass('yes')">Multiclass</button>
-                            <button class="filter-btn" data-multiclass="no" onclick="toggleMulticlass('no')">Single Class</button>
-                        </div>
-                    </div>
-                    <div class="filter-group">
-                        <label>Past Races</label>
-                        <button class="filter-btn" id="toggle-past-btn" onclick="togglePastScheduleEvents()">Show Past Events</button>
-                    </div>
-                </div>
-                
-                <!-- Month Filters -->
-                <div class="filter-row" style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1.25rem;">
+                <div class="filter-row" style="border-top: 1px solid var(--border-subtle); padding-top: var(--space-4);">
                     <div class="filter-group" style="width: 100%;">
-                        <label>Month Filter</label>
+                        <label>Month</label>
                         <div class="filter-buttons" id="month-filters">
-                            <button class="filter-btn active" data-month="all" onclick="toggleMonth('all')">All Months</button>
-                            <button class="filter-btn" data-month="Jan" onclick="toggleMonth('Jan')">Jan</button>
-                            <button class="filter-btn" data-month="Feb" onclick="toggleMonth('Feb')">Feb</button>
-                            <button class="filter-btn" data-month="Mar" onclick="toggleMonth('Mar')">Mar</button>
-                            <button class="filter-btn" data-month="Apr" onclick="toggleMonth('Apr')">Apr</button>
-                            <button class="filter-btn" data-month="May" onclick="toggleMonth('May')">May</button>
-                            <button class="filter-btn" data-month="Jun" onclick="toggleMonth('Jun')">Jun</button>
-                            <button class="filter-btn" data-month="Jul" onclick="toggleMonth('Jul')">Jul</button>
-                            <button class="filter-btn" data-month="Aug" onclick="toggleMonth('Aug')">Aug</button>
-                            <button class="filter-btn" data-month="Sep" onclick="toggleMonth('Sep')">Sep</button>
-                            <button class="filter-btn" data-month="Oct" onclick="toggleMonth('Oct')">Oct</button>
-                            <button class="filter-btn" data-month="Nov" onclick="toggleMonth('Nov')">Nov</button>
+                            <button type="button" class="filter-btn active" data-month="all" onclick="toggleMonth('all')">All</button>
+                            <button type="button" class="filter-btn" data-month="Jan" onclick="toggleMonth('Jan')">Jan</button>
+                            <button type="button" class="filter-btn" data-month="Feb" onclick="toggleMonth('Feb')">Feb</button>
+                            <button type="button" class="filter-btn" data-month="Mar" onclick="toggleMonth('Mar')">Mar</button>
+                            <button type="button" class="filter-btn" data-month="Apr" onclick="toggleMonth('Apr')">Apr</button>
+                            <button type="button" class="filter-btn" data-month="May" onclick="toggleMonth('May')">May</button>
+                            <button type="button" class="filter-btn" data-month="Jun" onclick="toggleMonth('Jun')">Jun</button>
+                            <button type="button" class="filter-btn" data-month="Jul" onclick="toggleMonth('Jul')">Jul</button>
+                            <button type="button" class="filter-btn" data-month="Aug" onclick="toggleMonth('Aug')">Aug</button>
+                            <button type="button" class="filter-btn" data-month="Sep" onclick="toggleMonth('Sep')">Sep</button>
+                            <button type="button" class="filter-btn" data-month="Oct" onclick="toggleMonth('Oct')">Oct</button>
+                            <button type="button" class="filter-btn" data-month="Nov" onclick="toggleMonth('Nov')">Nov</button>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div id="schedule-grid" class="schedule-list">
-                <p style="text-align: center; color: var(--text-muted); width: 100%;">Loading official race schedule calendar...</p>
+                <p style="text-align: center; color: var(--ink-muted); padding: 2rem;">Loading official race schedule...</p>
             </div>
         </div>
 
-        <!-- ═══ SEASON SCHEDULE TAB ═══ -->
+        <!-- SEASON SCHEDULE TAB -->
         <div class="tab-content" id="content-season">
-            <div class="schedule-controls">
-                <!-- Search & Actions -->
-                <div class="filter-row" style="justify-content: space-between; align-items: flex-end;">
-                    <div class="filter-group" style="width: 100%; max-width: 440px;">
-                        <label>Search Series, Cars or Tracks</label>
-                        <input type="text" id="season-search-input" class="schedule-search" placeholder="e.g. GT3, IMSA, Spa, Porsche, Super Formula..." oninput="filterSeasonSchedule()" style="width: 100%;">
+            <div class="filter-panel">
+                <div class="filter-row" style="justify-content: space-between;">
+                    <div class="filter-group" style="flex: 1; min-width: 240px; max-width: 440px;">
+                        <label for="season-search-input">Search Series, Cars or Tracks</label>
+                        <input type="text" id="season-search-input" class="schedule-search" placeholder="e.g. GT3, IMSA, Spa, Porsche, Super Formula..." oninput="filterSeasonSchedule()">
                     </div>
-                    <div class="filter-group" style="margin-top: 0.5rem;">
+                    <div class="filter-group">
+                        <label>View</label>
                         <div class="filter-buttons">
-                            <button class="filter-btn" id="btn-season-expand-all" onclick="toggleAllSeasonCards(true)">Expand All</button>
-                            <button class="filter-btn" id="btn-season-collapse-all" onclick="toggleAllSeasonCards(false)">Collapse All</button>
+                            <button type="button" class="filter-btn" id="btn-season-expand-all" onclick="toggleAllSeasonCards(true)">Expand All</button>
+                            <button type="button" class="filter-btn" id="btn-season-collapse-all" onclick="toggleAllSeasonCards(false)">Collapse All</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Category Filters -->
                 <div class="filter-row">
                     <div class="filter-group" style="width: 100%;">
-                        <label>Category / Discipline</label>
+                        <label>Discipline</label>
                         <div class="filter-buttons" id="season-category-filters">
-                            <button class="filter-btn active" data-category="all" onclick="toggleSeasonCategory('all')">All Disciplines</button>
-                            <button class="filter-btn" data-category="Sports Car" onclick="toggleSeasonCategory('Sports Car')">Sports Car</button>
-                            <button class="filter-btn" data-category="Formula Car" onclick="toggleSeasonCategory('Formula Car')">Formula Car</button>
-                            <button class="filter-btn" data-category="Oval" onclick="toggleSeasonCategory('Oval')">Oval</button>
-                            <button class="filter-btn" data-category="Dirt Oval" onclick="toggleSeasonCategory('Dirt Oval')">Dirt Oval</button>
-                            <button class="filter-btn" data-category="Dirt Road" onclick="toggleSeasonCategory('Dirt Road')">Dirt Road</button>
-                            <button class="filter-btn" data-category="Unranked" onclick="toggleSeasonCategory('Unranked')">Unranked</button>
+                            <button type="button" class="filter-btn active" data-category="all" onclick="toggleSeasonCategory('all')">All Disciplines</button>
+                            <button type="button" class="filter-btn" data-category="Sports Car" onclick="toggleSeasonCategory('Sports Car')">Sports Car</button>
+                            <button type="button" class="filter-btn" data-category="Formula Car" onclick="toggleSeasonCategory('Formula Car')">Formula Car</button>
+                            <button type="button" class="filter-btn" data-category="Oval" onclick="toggleSeasonCategory('Oval')">Oval</button>
+                            <button type="button" class="filter-btn" data-category="Dirt Oval" onclick="toggleSeasonCategory('Dirt Oval')">Dirt Oval</button>
+                            <button type="button" class="filter-btn" data-category="Dirt Road" onclick="toggleSeasonCategory('Dirt Road')">Dirt Road</button>
+                            <button type="button" class="filter-btn" data-category="Unranked" onclick="toggleSeasonCategory('Unranked')">Unranked</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- License Class Filters -->
                 <div class="filter-row">
                     <div class="filter-group">
                         <label>License Class</label>
                         <div class="filter-buttons" id="season-license-filters">
-                            <button class="filter-btn active" data-license="all" onclick="toggleSeasonLicense('all')">All Classes</button>
-                            <button class="filter-btn" data-license="Rookie" onclick="toggleSeasonLicense('Rookie')">Rookie</button>
-                            <button class="filter-btn" data-license="Class D" onclick="toggleSeasonLicense('Class D')">Class D</button>
-                            <button class="filter-btn" data-license="Class C" onclick="toggleSeasonLicense('Class C')">Class C</button>
-                            <button class="filter-btn" data-license="Class B" onclick="toggleSeasonLicense('Class B')">Class B</button>
-                            <button class="filter-btn" data-license="Class A" onclick="toggleSeasonLicense('Class A')">Class A</button>
+                            <button type="button" class="filter-btn active" data-license="all" onclick="toggleSeasonLicense('all')">All Classes</button>
+                            <button type="button" class="filter-btn" data-license="Rookie" onclick="toggleSeasonLicense('Rookie')">Rookie</button>
+                            <button type="button" class="filter-btn" data-license="Class D" onclick="toggleSeasonLicense('Class D')">Class D</button>
+                            <button type="button" class="filter-btn" data-license="Class C" onclick="toggleSeasonLicense('Class C')">Class C</button>
+                            <button type="button" class="filter-btn" data-license="Class B" onclick="toggleSeasonLicense('Class B')">Class B</button>
+                            <button type="button" class="filter-btn" data-license="Class A" onclick="toggleSeasonLicense('Class A')">Class A</button>
                         </div>
                     </div>
                     <div class="filter-group">
-                        <label>Setup Type</label>
+                        <label>Setup</label>
                         <div class="filter-buttons" id="season-setup-filters">
-                            <button class="filter-btn active" data-setup="all" onclick="toggleSeasonSetup('all')">All Setups</button>
-                            <button class="filter-btn" data-setup="fixed" onclick="toggleSeasonSetup('fixed')">Fixed Setup</button>
-                            <button class="filter-btn" data-setup="open" onclick="toggleSeasonSetup('open')">Open Setup</button>
+                            <button type="button" class="filter-btn active" data-setup="all" onclick="toggleSeasonSetup('all')">All</button>
+                            <button type="button" class="filter-btn" data-setup="fixed" onclick="toggleSeasonSetup('fixed')">Fixed</button>
+                            <button type="button" class="filter-btn" data-setup="open" onclick="toggleSeasonSetup('open')">Open</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Schedule Week Selector -->
-                <div class="filter-row" style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1.25rem;">
+                <div class="filter-row" style="border-top: 1px solid var(--border-subtle); padding-top: var(--space-4);">
                     <div class="filter-group" style="width: 100%;">
-                        <label>Filter By Specific Week (1 - 12)</label>
+                        <label>Week (1 – 12)</label>
                         <div class="filter-buttons" id="season-week-filters">
-                            <button class="filter-btn active" data-week="all" onclick="toggleSeasonWeek('all')">All Weeks</button>
-                            <button class="filter-btn" data-week="1" onclick="toggleSeasonWeek('1')">W1</button>
-                            <button class="filter-btn" data-week="2" onclick="toggleSeasonWeek('2')">W2</button>
-                            <button class="filter-btn" data-week="3" onclick="toggleSeasonWeek('3')">W3</button>
-                            <button class="filter-btn" data-week="4" onclick="toggleSeasonWeek('4')">W4</button>
-                            <button class="filter-btn" data-week="5" onclick="toggleSeasonWeek('5')">W5</button>
-                            <button class="filter-btn" data-week="6" onclick="toggleSeasonWeek('6')">W6</button>
-                            <button class="filter-btn" data-week="7" onclick="toggleSeasonWeek('7')">W7</button>
-                            <button class="filter-btn" data-week="8" onclick="toggleSeasonWeek('8')">W8</button>
-                            <button class="filter-btn" data-week="9" onclick="toggleSeasonWeek('9')">W9</button>
-                            <button class="filter-btn" data-week="10" onclick="toggleSeasonWeek('10')">W10</button>
-                            <button class="filter-btn" data-week="11" onclick="toggleSeasonWeek('11')">W11</button>
-                            <button class="filter-btn" data-week="12" onclick="toggleSeasonWeek('12')">W12</button>
+                            <button type="button" class="filter-btn active" data-week="all" onclick="toggleSeasonWeek('all')">All</button>
+                            <button type="button" class="filter-btn" data-week="1" onclick="toggleSeasonWeek('1')">W1</button>
+                            <button type="button" class="filter-btn" data-week="2" onclick="toggleSeasonWeek('2')">W2</button>
+                            <button type="button" class="filter-btn" data-week="3" onclick="toggleSeasonWeek('3')">W3</button>
+                            <button type="button" class="filter-btn" data-week="4" onclick="toggleSeasonWeek('4')">W4</button>
+                            <button type="button" class="filter-btn" data-week="5" onclick="toggleSeasonWeek('5')">W5</button>
+                            <button type="button" class="filter-btn" data-week="6" onclick="toggleSeasonWeek('6')">W6</button>
+                            <button type="button" class="filter-btn" data-week="7" onclick="toggleSeasonWeek('7')">W7</button>
+                            <button type="button" class="filter-btn" data-week="8" onclick="toggleSeasonWeek('8')">W8</button>
+                            <button type="button" class="filter-btn" data-week="9" onclick="toggleSeasonWeek('9')">W9</button>
+                            <button type="button" class="filter-btn" data-week="10" onclick="toggleSeasonWeek('10')">W10</button>
+                            <button type="button" class="filter-btn" data-week="11" onclick="toggleSeasonWeek('11')">W11</button>
+                            <button type="button" class="filter-btn" data-week="12" onclick="toggleSeasonWeek('12')">W12</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Series Counter & Results container -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; padding: 0 0.5rem;">
-                <span id="season-series-count" style="font-size: 0.85rem; color: var(--text-muted); font-weight: 600;">Showing 0 series</span>
-                <span style="font-size: 0.75rem; color: var(--primary); opacity: 0.8;">Official iRacing 2026 Season 4</span>
+            <div class="filter-bar-inline">
+                <span id="season-series-count" class="mono" style="font-size: 0.78rem; color: var(--ink-secondary);">Showing 0 series</span>
+                <span class="mono" style="font-size: 0.72rem; color: var(--brand-accent);">iRacing 2026 Season 4</span>
             </div>
 
             <div id="season-schedule-container" class="season-schedule-list">
-                <p style="text-align: center; color: var(--text-muted); width: 100%; padding: 3rem;">Loading 2026 Season 4 official schedule...</p>
+                <p style="text-align: center; color: var(--ink-muted); padding: 3rem;">Loading 2026 Season 4 official schedule...</p>
             </div>
-        </div>
-
-        <div style="text-align: center; margin-top: 4rem;">
-            <a href="index.html" class="btn btn-outline">Back to Home</a>
         </div>
     </main>
 
     <!-- Event Results Modal -->
-    <div id="event-results-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 10000; padding: 2rem 1rem; align-items: center; justify-content: center; backdrop-filter: blur(15px); transition: all 0.3s ease;">
-        <div style="position: relative; max-width: 800px; width: 100%; background: #0c1017; border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 25px 60px rgba(0,0,0,0.9); padding: 2rem; transform: scale(0.95); transition: transform 0.3s ease; max-height: 90vh; overflow-y: auto;" id="event-results-modal-container">
-            <button onclick="closeEventResultsModal()" class="btn btn-outline" style="position: absolute; top: 1.25rem; right: 1.25rem; border-radius: 50%; width: 40px; height: 40px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.15);" aria-label="Close modal">&times;</button>
-            <div id="event-results-modal-content">
-                <!-- Injected by script.js -->
-            </div>
+    <div id="event-results-modal" class="gu-modal-backdrop">
+        <div class="gu-modal-panel" style="max-width: 820px; max-height: 90vh; overflow-y: auto;" id="event-results-modal-container">
+            <button type="button" onclick="closeEventResultsModal()" class="gu-modal-close" aria-label="Close modal">&times;</button>
+            <div id="event-results-modal-content"></div>
         </div>
     </div>
 
-    <!-- Factory Works Broadcast Footer -->
-    <footer class="mockup-footer">
-        <div class="container mockup-footer-container">
-            <div class="footer-left">
-                <div class="footer-brand">
-                    <span class="brand-white">GRID</span> <span class="brand-purple">UP</span>
+    <footer class="gu-footer">
+        <div class="container">
+            <div class="gu-footer-grid">
+                <div>
+                    <div class="gu-footer-brand-row">
+                        <img src="assets/G_2.png" width="26" height="26" alt="GRiD UP" style="height: 26px; width: auto;">
+                        <div class="brand-title" style="font-size: 1.2rem;"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
+                    </div>
+                    <p class="gu-footer-desc">
+                        Competitive iRacing endurance organisation fielding multi-car entries across GT3, GTP, and LMP2 Special Events.
+                    </p>
                 </div>
-                <div style="margin-top: 0.5rem; font-size: 0.72rem;">
-                    <a href="report-detail.html" style="color: #64748b; text-decoration: none; transition: color 0.2s;" onmouseover="this.style.color='#cbd5e1'" onmouseout="this.style.color='#64748b'">Report a Bug / Suggestion</a>
+
+                <div>
+                    <div class="gu-footer-col-title">Navigation</div>
+                    <ul class="gu-footer-links">
+                        <li><a href="events.html">Race Calendar</a></li>
+                        <li><a href="results.html">Official Results</a></li>
+                        <li><a href="roster.html">Driver Roster</a></li>
+                        <li><a href="trophy-room.html">Trophy Room</a></li>
+                        <li><a href="reports.html">Race Reports</a></li>
+                        <li><a href="team-app.html">Apply to Team</a></li>
+                        <li><a href="login.html">Driver Portal</a></li>
+                        <li><a href="shop.html">Team Store</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <div class="gu-footer-col-title">Community &amp; Broadcast</div>
+                    <div class="gu-footer-socials">
+                        <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-social-btn" aria-label="Discord">
+                            <svg width="15" height="15" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+                            <span>Discord</span>
+                        </a>
+                        <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" class="gu-social-btn" aria-label="YouTube">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
+                            <span>GRiD UP TV</span>
+                        </a>
+                    </div>
+                    <p style="font-size: 0.8rem; color: var(--ink-muted);">All race times convert automatically to your local time zone.</p>
                 </div>
             </div>
 
-            <div class="footer-center">
-                <div class="footer-motto">DRIVE / STRATEGISE / ACHIEVE</div>
-                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="bizare-credits">Powered by BiZaRe</a>
-            </div>
-
-            <div class="footer-right">
-                <div class="footer-socials">
-                    <a href="https://discord.gg/gridup" target="_blank" rel="noopener" aria-label="Discord" title="Official Team Discord">
-                        <svg width="22" height="22" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-                    </a>
-                    <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" aria-label="YouTube" title="GRiD UP TV">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                    </a>
-                </div>
-                <div style="font-size: 0.68rem; color: #64748b; font-family: 'JetBrains Mono', monospace;">
-                    © 2026 GRiD UP SIM RACING. ALL RIGHTS RESERVED.
-                </div>
+            <div class="gu-footer-bottom">
+                <span>&copy; 2026 GRiD UP Sim Racing. All rights reserved.</span>
+                <span class="gu-footer-motto">DRIVE / STRATEGISE / ACHIEVE</span>
+                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="gu-footer-credit">Powered by BiZaRe</a>
             </div>
         </div>
     </footer>

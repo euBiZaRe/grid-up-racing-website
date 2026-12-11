@@ -3133,7 +3133,7 @@ function startRealTimeEventCheck() {
 }
 
 function injectCredits() {
-    if (document.querySelector('.bizare-credits')) return;
+    if (document.querySelector('.bizare-credits, .gu-footer-credit')) return;
     const footer = document.querySelector('footer');
     if (!footer) return;
     

@@ -1259,12 +1259,20 @@ initAuth();
         
         linkContainer.appendChild(link);
         
-        // Find copyright para or append to footer container
-        const copyrightPara = footerContainer.querySelector('p');
-        if (copyrightPara) {
-            copyrightPara.parentNode.insertBefore(linkContainer, copyrightPara.nextSibling);
+        // Find .gu-footer-bottom (new design system) or legacy copyright para
+        const guFooterBottom = footerContainer.querySelector('.gu-footer-bottom');
+        if (guFooterBottom) {
+            linkContainer.style.marginTop = '0';
+            linkContainer.style.textAlign = 'left';
+            link.style.marginTop = '0';
+            guFooterBottom.appendChild(linkContainer);
         } else {
-            footerContainer.appendChild(linkContainer);
+            const copyrightPara = footerContainer.querySelector('p');
+            if (copyrightPara) {
+                copyrightPara.parentNode.insertBefore(linkContainer, copyrightPara.nextSibling);
+            } else {
+                footerContainer.appendChild(linkContainer);
+            }
         }
 
         // Create and Inject Modal HTML

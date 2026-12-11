@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-
-        <!-- Google tag (gtag.js) - Deferred initialization for Lighthouse performance -->
+    <!-- Google tag (gtag.js) - Deferred initialization -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
@@ -26,310 +25,225 @@
       });
     </script>
 
-    <meta name="keywords" content="iRacing, sim racing, endurance racing, GT3, GT4, sim racing league, competitive sim racing">
-    <meta property="og:type" content="website">
-    <meta property="og:image" content="https://raw.githubusercontent.com/gridup/gridup.github.io/main/assets/bg-banner.png">
     <meta charset="UTF-8">
-        <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Driver Roster | GRiD UP Sim Racing</title>
-        <!-- Preconnect & Asynchronous Google Fonts for PageSpeed optimization -->
+    <meta name="description" content="Meet the drivers of GRiD UP Sim Racing — endurance team specialists, team leadership, and verified iRacing competitors.">
+    <meta name="keywords" content="GRiD UP roster, grid up drivers, iRacing endurance team roster, sim racing drivers">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Driver Roster | GRiD UP Sim Racing">
+    <meta property="og:description" content="Meet the drivers of GRiD UP Sim Racing — endurance specialists and leadership.">
+    <meta property="og:url" content="https://gridup.online/roster.html">
+    <meta property="og:image" content="https://gridup.online/assets/hero-sunset-gt3.jpg">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="style.css?v=20261206v1">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
+    <link rel="stylesheet" href="css/core.css?v=20261211v1">
+    <link rel="stylesheet" href="css/public-pages.css?v=20261211v1">
     <link rel="icon" type="image/png" href="assets/G_2.png">
-    <meta name="description" content="Meet the drivers of GRiD UP Sim Racing. Our team competes in elite iRacing endurance and sprint events including the Indy 500, Spa 24HR, and more.">
-    <meta name="keywords" content="GRiD UP roster, grid up sim racing team, grid up drivers, iRacing team roster, sim racing drivers">
-    <meta property="og:title" content="GRiD UP Sim Racing | Team Roster">
-    <meta property="og:description" content="Meet the drivers of GRiD UP Sim Racing. Our team competes in elite iRacing endurance and sprint events including the Indy 500, Spa 24HR, and more.">
-    <meta property="og:type" content="website">
-    <meta property="og:url" content="https://gridup.online/roster.html">
-    <meta property="og:image" content="https://gridup.online/assets/G_2.png">
     <style>
-        /* Switch slider styles */
-        .switch .slider:before {
+        .admin-toggle-bar {
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.5rem 0.9rem;
+            background-color: var(--surface-base);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-sm);
+            font-size: 0.78rem;
+            color: var(--ink-secondary);
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 22px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .switch .slider {
             position: absolute;
+            inset: 0;
+            cursor: pointer;
+            background-color: var(--surface-subtle);
+            border: 1px solid var(--border-strong);
+            border-radius: 22px;
+            transition: background-color 150ms ease;
+        }
+        .switch .slider:before {
             content: "";
-            height: 18px;
-            width: 18px;
+            position: absolute;
+            height: 14px;
+            width: 14px;
             left: 3px;
             bottom: 3px;
-            background-color: white;
-            transition: .4s;
+            background-color: #FFF;
             border-radius: 50%;
+            transition: transform 150ms ease;
         }
         .switch input:checked + .slider {
-            background-color: var(--primary) !important;
-            border-color: var(--primary) !important;
+            background-color: var(--brand-primary);
+            border-color: var(--brand-primary);
         }
-        /* Driver Grid & Card Sizing */
-        .driver-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-            gap: 1.25rem;
-            margin-top: 2rem;
+        .switch input:checked + .slider:before {
+            transform: translateX(18px);
         }
-        .driver-card {
-            padding: 1.35rem;
-        }
-
-        /* Driver Card Ratings - Modern Stat Tiles */
-        .driver-ratings-compact {
-            margin-top: 1.15rem;
-            padding-top: 0.9rem;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 0.45rem;
-        }
-        .d-stat-tile {
-            background: rgba(255, 255, 255, 0.02);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 6px;
-            padding: 0.4rem 0.55rem;
-            display: flex;
-            flex-direction: column;
-            gap: 0.2rem;
-            min-width: 0;
-            transition: all 0.2s ease;
-        }
-        .d-stat-tile:hover {
-            background: rgba(255, 255, 255, 0.045);
-            border-color: rgba(255, 255, 255, 0.1);
-        }
-        .d-stat-tile.is-sports {
-            background: rgba(0, 207, 255, 0.035);
-            border-color: rgba(0, 207, 255, 0.2);
-        }
-        .d-stat-tile-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 4px;
-        }
-        .d-stat-label {
-            font-size: 0.63rem;
-            color: var(--text-muted);
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .d-stat-tile.is-sports .d-stat-label {
-            color: #cbd5e1;
-            font-weight: 700;
-        }
-        .d-stat-tile-bottom {
-            display: flex;
-            align-items: baseline;
-            gap: 3px;
-        }
-        .d-stat-ir {
-            font-family: monospace, sans-serif;
-            font-size: 0.9rem;
-            font-weight: 800;
-            color: rgba(255, 255, 255, 0.4);
-            line-height: 1;
-        }
-        .d-stat-ir.highlight {
-            color: #ffffff;
-        }
-        .d-stat-tile.is-sports .d-stat-ir.highlight {
-            color: var(--primary);
-        }
-        .d-stat-unit {
-            font-size: 0.58rem;
-            font-weight: 700;
-            color: var(--text-muted);
-            letter-spacing: 0.4px;
-        }
-        .d-stat-sr {
-            font-size: 0.58rem;
-            font-weight: 800;
-            font-family: monospace, sans-serif;
-            padding: 1px 4px;
-            border-radius: 3px;
-            line-height: 1.1;
-            letter-spacing: 0.3px;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-        .d-stat-sr.lic-p { background: rgba(0, 207, 255, 0.2); color: #38bdf8; border: 1px solid rgba(0, 207, 255, 0.4); }
-        .d-stat-sr.lic-a { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.4); }
-        .d-stat-sr.lic-b { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
-        .d-stat-sr.lic-c { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
-        .d-stat-sr.lic-d { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.4); }
-        .d-stat-sr.lic-r { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
     </style>
 </head>
 <body class="roster-page">
-            <!-- Factory Works Broadcast Navigation Bar -->
     <nav id="navbar" class="scrolled">
         <div class="container nav-content">
             <div class="nav-identity">
-                <a href="index.html" class="logo-brand">
-                    <img src="assets/G_2.png" decoding="async" width="36" height="36" alt="GRiD UP" class="brand-crest-img" style="height: 36px; width: auto; vertical-align: middle;">
+                <a href="index.html" class="logo-brand" aria-label="GRiD UP Sim Racing Home">
+                    <img src="assets/G_2.png" decoding="async" width="32" height="32" alt="GRiD UP" class="brand-crest-img">
                     <div class="brand-text-wrap">
-                        <div class="brand-title"><span class="brand-white">GRID</span> <span class="brand-purple">UP</span></div>
+                        <div class="brand-title"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                         <div class="brand-sub">SIM RACING</div>
                     </div>
                 </a>
-                
-                <div class="nav-squad-status">
-                    <span class="status-beacon-dot"></span>
-                    <span class="status-beacon-text">iRACING SPECIAL EVENTS // ACTIVE</span>
-                </div>
             </div>
 
-            <div class="menu-toggle" aria-label="Toggle navigation">
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-
-            <!-- Precision Broadcast Navbar Links -->
             <ul class="nav-links">
-                <li><a href="index.html">HOME</a></li>
-                <li><a href="events.html">CALENDAR</a></li>
-                <li><a href="roster.html" class="active">DRIVERS</a></li>
-                <li><a href="trophy-room.html">TROPHY ROOM</a></li>
-                <li><a href="reports.html">REPORTS</a></li>
-                <li><a href="team-app.html">APPLY</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="events.html">Calendar</a></li>
+                <li><a href="roster.html" class="active">Drivers</a></li>
+                <li><a href="trophy-room.html">Trophy Room</a></li>
+                <li><a href="reports.html">Reports</a></li>
+                <li><a href="team-app.html">Apply</a></li>
             </ul>
 
             <div class="nav-actions">
                 <a href="login.html" id="login-link" class="btn-nav-login" title="Driver Portal">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    <span>DRIVER LOGIN</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Driver Login</span>
                 </a>
-                <a href="results.html" class="btn-nav-join" title="Official Results">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.45 1-1 1H7v2h10v-2h-2c-.55 0-1-.45-1-1v-2.34c3.27-.64 5-3.08 5-6.66V4H5v4c0 3.58 1.73 6.02 5 6.66z"></path></svg>
-                    <span>RECENT RESULTS</span>
+                <a href="results.html" class="btn-nav-join" title="Official Race Results">
+                    <span>Results</span>
                 </a>
             </div>
+
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
         </div>
     </nav>
- 
-    <header class="hero hero-small">
-        <div class="hero-overlay"></div>
-        <div class="container hero-content">
-            <div class="ms-hero-eyebrow">
-                <span class="ms-beacon-dot"></span>
-                <span>TEAM DOSSIER • OFFICIAL DRIVER LINEUP</span>
+
+    <header class="page-header">
+        <div class="container page-header-inner">
+            <div class="page-header-copy">
+                <span class="eyebrow">Team Dossier</span>
+                <h1 class="page-header-title">Driver Roster</h1>
+                <p class="page-header-desc">Endurance team drivers, leadership, and active community competitors — with live Sports Car iRating and license data.</p>
             </div>
-            <h1 class="glow-text">TEAM ROSTER</h1>
-            <p class="hero-subtitle">Elite Endurance Drivers, Team Captains & Sim Racing Specialists</p>
+
+            <!-- Admin Toggle for Verified Drivers -->
+            <div id="admin-verified-toggle-container" class="admin-toggle-bar">
+                <span class="mono" style="font-size: 0.7rem; text-transform: uppercase;">Verified Overlay</span>
+                <span id="roster-verified-count" class="mono" style="font-size: 0.72rem; color: var(--brand-accent);"></span>
+                <label class="switch">
+                    <input type="checkbox" id="admin-verified-toggle">
+                    <span class="slider"></span>
+                </label>
+            </div>
         </div>
     </header>
- 
-    <main class="container section" style="padding-top: 2rem;">
-        <!-- Admin Toggle for Verified Drivers -->
-        <div id="admin-verified-toggle-container" style="display: none; justify-content: flex-end; margin-bottom: 2rem; align-items: center; gap: 0.75rem;">
-            <span style="font-size: 0.9rem; color: var(--text-muted); font-weight: 500; text-transform: uppercase; letter-spacing: 1px;">Show Verified Drivers (Admin)</span>
-            <span id="roster-verified-count" style="font-size: 0.75rem; font-weight: 700; color: var(--primary); background: rgba(0,207,255,0.1); border: 1px solid rgba(0,207,255,0.25); border-radius: 20px; padding: 0.2rem 0.75rem; letter-spacing: 0.5px;"></span>
-            <label class="switch" style="position: relative; display: inline-block; width: 50px; height: 26px; margin: 0;">
-                <input type="checkbox" id="admin-verified-toggle" style="opacity: 0; width: 0; height: 0;">
-                <span class="slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(255,255,255,0.1); transition: .4s; border-radius: 34px; border: 1px solid rgba(255,255,255,0.2);"></span>
-            </label>
+
+    <main class="container page-main">
+        <!-- Segmented Category Tabs + Search & Sort -->
+        <div class="seg-tabs" role="tablist" aria-label="Roster categories">
+            <button type="button" class="seg-tab active" id="tile-endurance" onclick="switchCategory('endurance')" role="tab">
+                <span>Endurance Team</span>
+                <span class="seg-tab-sub" id="count-endurance">0</span>
+            </button>
+            <button type="button" class="seg-tab" id="tile-leadership" onclick="switchCategory('leadership')" role="tab">
+                <span>Leadership</span>
+                <span class="seg-tab-sub" id="count-leadership">0</span>
+            </button>
+            <button type="button" class="seg-tab" id="tile-drivers" onclick="switchCategory('drivers')" role="tab">
+                <span>Community Drivers</span>
+                <span class="seg-tab-sub" id="count-drivers">0</span>
+            </button>
         </div>
 
-        <!-- Category Navigation Tiles -->
-        <div class="category-tiles" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.5rem; margin-bottom: 4rem; max-width: 900px; margin-left: auto; margin-right: auto; padding: 0 1rem;">
-            <div class="category-tile active" id="tile-leadership" onclick="switchCategory('leadership')" style="background: rgba(17, 22, 32, 0.95); border: 2px solid var(--primary); border-radius: 12px; padding: 2rem 1.5rem; text-align: center; cursor: pointer; transition: var(--transition); box-shadow: 0 0 25px rgba(14, 165, 233, 0.2);">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tile-icon" style="margin-bottom: 0.75rem; color: var(--primary); transition: color 0.3s ease;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-                <h3 style="font-family: var(--font-heading); font-size: 1.1rem; color: #fff; letter-spacing: 1px; margin: 0; text-transform: uppercase; transition: color 0.3s ease;">Leadership</h3>
-            </div>
-            <div class="category-tile" id="tile-endurance" onclick="switchCategory('endurance')" style="background: rgba(17, 22, 32, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 2rem 1.5rem; text-align: center; cursor: pointer; transition: var(--transition);">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tile-icon" style="margin-bottom: 0.75rem; color: var(--text-muted); transition: color 0.3s ease;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                <h3 style="font-family: var(--font-heading); font-size: 1.1rem; color: var(--text-muted); letter-spacing: 1px; margin: 0; text-transform: uppercase; transition: color 0.3s ease;">Endurance Team</h3>
-            </div>
-            <div class="category-tile" id="tile-drivers" onclick="switchCategory('drivers')" style="background: rgba(17, 22, 32, 0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 2rem 1.5rem; text-align: center; cursor: pointer; transition: var(--transition);">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="tile-icon" style="margin-bottom: 0.75rem; color: var(--text-muted); transition: color 0.3s ease;"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                <h3 style="font-family: var(--font-heading); font-size: 1.1rem; color: var(--text-muted); letter-spacing: 1px; margin: 0; text-transform: uppercase; transition: color 0.3s ease;">Drivers</h3>
+        <div class="roster-toolbar">
+            <input type="text" id="roster-search-input" class="gu-input" placeholder="Search drivers by name or role..." oninput="applyRosterFilters()" style="flex: 1; max-width: 360px;">
+            <div style="display: flex; align-items: center; gap: 0.6rem;">
+                <label for="roster-sort-select" class="filter-label" style="margin: 0;">Sort</label>
+                <select id="roster-sort-select" class="gu-select" onchange="applyRosterFilters()">
+                    <option value="irating">Sports Car iRating (High &rarr; Low)</option>
+                    <option value="name">Name (A &rarr; Z)</option>
+                </select>
             </div>
         </div>
+
+        <section class="roster-section" id="endurance-section">
+            <div class="driver-grid" id="endurance-grid">
+                <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--ink-muted); background: var(--surface-base);">Loading endurance roster...</div>
+            </div>
+        </section>
 
         <section class="roster-section" id="leadership-section" style="display: none;">
-            <h2 class="section-title">Leadership</h2>
-            <div class="driver-grid" id="leadership-grid">
-                <!-- Dynamically populated -->
-            </div>
+            <div class="driver-grid" id="leadership-grid"></div>
         </section>
 
-        <section class="roster-section" id="endurance-section" style="display: none; margin-top: 2rem;">
-            <h2 class="section-title">GRiD UP Endurance Team</h2>
-            <div class="driver-grid" id="endurance-grid">
-                <!-- Dynamically populated -->
-            </div>
-        </section>
-
-        <section class="roster-section" id="drivers-section" style="display: none; margin-top: 2rem;">
-            <h2 class="section-title">GRiD UP Drivers</h2>
+        <section class="roster-section" id="drivers-section" style="display: none;">
             <div class="driver-grid" id="roster-grid">
-                <p style="text-align: center; color: var(--text-muted); grid-column: 1/-1;">Loading team roster...</p>
+                <div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--ink-muted); background: var(--surface-base);">Loading team roster...</div>
             </div>
         </section>
-
-        <div style="text-align: center; margin-top: 8rem;">
-            <a href="index.html" class="btn btn-outline" style="padding: 1rem 3rem;">← Back to Home</a>
-        </div>
     </main>
 
-    <section id="upcoming" class="section reveal" style="position: relative; overflow: hidden;">
-        <div class="tread-overlay" style="opacity: 0.05;"></div>
+    <footer class="gu-footer">
         <div class="container">
-            <h2 style="color: var(--primary); margin-bottom: 2rem; text-align: center;">Upcoming Races</h2>
-            
-            <div class="carousel-wrapper">
-                <div class="carousel-nav">
-                    <button class="carousel-btn prev-btn">←</button>
-                    <button class="carousel-btn next-btn">→</button>
-                </div>
-                <div class="upcoming-races-container">
-                    <div class="carousel-track" id="dynamic-upcoming-track">
-                        <p style="text-align: center; color: var(--text-muted); width: 100%;">Loading upcoming events...</p>
+            <div class="gu-footer-grid">
+                <div>
+                    <div class="gu-footer-brand-row">
+                        <img src="assets/G_2.png" width="26" height="26" alt="GRiD UP" style="height: 26px; width: auto;">
+                        <div class="brand-title" style="font-size: 1.2rem;"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                     </div>
+                    <p class="gu-footer-desc">
+                        Competitive iRacing endurance organisation fielding multi-car entries across GT3, GTP, and LMP2 Special Events.
+                    </p>
+                </div>
+
+                <div>
+                    <div class="gu-footer-col-title">Navigation</div>
+                    <ul class="gu-footer-links">
+                        <li><a href="events.html">Race Calendar</a></li>
+                        <li><a href="results.html">Official Results</a></li>
+                        <li><a href="roster.html">Driver Roster</a></li>
+                        <li><a href="trophy-room.html">Trophy Room</a></li>
+                        <li><a href="reports.html">Race Reports</a></li>
+                        <li><a href="team-app.html">Apply to Team</a></li>
+                        <li><a href="login.html">Driver Portal</a></li>
+                        <li><a href="shop.html">Team Store</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <div class="gu-footer-col-title">Community &amp; Broadcast</div>
+                    <div class="gu-footer-socials">
+                        <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-social-btn" aria-label="Discord">
+                            <svg width="15" height="15" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+                            <span>Discord</span>
+                        </a>
+                        <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" class="gu-social-btn" aria-label="YouTube">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
+                            <span>GRiD UP TV</span>
+                        </a>
+                    </div>
+                    <p style="font-size: 0.8rem; color: var(--ink-muted);">All race times convert automatically to your local time zone.</p>
                 </div>
             </div>
 
-            <div style="text-align: center; margin-top: 2rem;">
-                <a href="events.html" class="btn btn-outline" style="padding: 0.6rem 1.2rem; font-size: 0.9rem;">View All Events</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Factory Works Broadcast Footer -->
-    <footer class="mockup-footer">
-        <div class="container mockup-footer-container">
-            <div class="footer-left">
-                <div class="footer-brand">
-                    <span class="brand-white">GRID</span> <span class="brand-purple">UP</span>
-                </div>
-                <div style="margin-top: 0.5rem; font-size: 0.72rem;">
-                    <a href="report-detail.html" style="color: #64748b; text-decoration: none; transition: color 0.2s;" onmouseover="this.style.color='#cbd5e1'" onmouseout="this.style.color='#64748b'">Report a Bug / Suggestion</a>
-                </div>
-            </div>
-
-            <div class="footer-center">
-                <div class="footer-motto">DRIVE / STRATEGISE / ACHIEVE</div>
-                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="bizare-credits">Powered by BiZaRe</a>
-            </div>
-
-            <div class="footer-right">
-                <div class="footer-socials">
-                    <a href="https://discord.gg/gridup" target="_blank" rel="noopener" aria-label="Discord" title="Official Team Discord">
-                        <svg width="22" height="22" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-                    </a>
-                    <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" aria-label="YouTube" title="GRiD UP TV">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                    </a>
-                </div>
-                <div style="font-size: 0.68rem; color: #64748b; font-family: 'JetBrains Mono', monospace;">
-                    © 2026 GRiD UP SIM RACING. ALL RIGHTS RESERVED.
-                </div>
+            <div class="gu-footer-bottom">
+                <span>&copy; 2026 GRiD UP Sim Racing. All rights reserved.</span>
+                <span class="gu-footer-motto">DRIVE / STRATEGISE / ACHIEVE</span>
+                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="gu-footer-credit">Powered by BiZaRe</a>
             </div>
         </div>
     </footer>
@@ -337,73 +251,138 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
-    <script defer src="script.js?v=20261124v2"></script>
+    <script defer src="script.js?v=20261205v1"></script>
     <script defer src="js/auth.js?v=20261206v1"></script>
     <script>
-        // Store verified drivers
         const verifiedDrivers = new Set();
+        let ALL_ROSTER_CARDS = { leadership: [], endurance: [], drivers: [] };
+        let activeCategory = 'endurance';
 
-        // Wait for DB to be initialized by auth.js
         const dbCheckInterval = setInterval(() => {
-            if (window.db) {
+            if (typeof db !== 'undefined' && db) {
                 clearInterval(dbCheckInterval);
                 loadRoster();
             }
         }, 100);
 
-        // Define onAuthEnriched hook for admin checks
         window.onAuthEnriched = function(user, authInfo) {
             if (authInfo && authInfo.isAdmin) {
                 window.IS_ADMIN = true;
                 const toggleContainer = document.getElementById('admin-verified-toggle-container');
-                if (toggleContainer) {
-                    toggleContainer.style.display = 'flex';
-                }
-                
-                // Set up toggle change listener
+                if (toggleContainer) toggleContainer.style.display = 'flex';
+
                 const toggle = document.getElementById('admin-verified-toggle');
-                if (toggle) {
+                if (toggle && !toggle.dataset.bound) {
+                    toggle.dataset.bound = 'true';
                     toggle.addEventListener('change', (e) => {
-                        const checks = document.querySelectorAll('.verified-check');
-                        checks.forEach(check => {
+                        document.querySelectorAll('.verified-check').forEach(check => {
                             check.style.display = e.target.checked ? 'inline-block' : 'none';
                         });
                     });
                 }
 
-                // If roster data has already loaded, trigger background sync
                 if (typeof window._triggerAdminRosterSync === 'function') {
                     window._triggerAdminRosterSync();
                 }
             }
         };
 
-        async function loadRoster() {
-            const leadershipGrid = document.getElementById('leadership-grid');
-            const leadershipSection = document.getElementById('leadership-section');
-            const enduranceGrid = document.getElementById('endurance-grid');
-            const enduranceSection = document.getElementById('endurance-section');
-            const rosterGrid = document.getElementById('roster-grid');
+        function escText(str) {
+            if (typeof window.escapeHtml === 'function') return window.escapeHtml(str);
+            return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+        }
 
+        function getInitials(name) {
+            const parts = String(name || '').trim().split(/\s+/);
+            if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+            return (parts[0] || 'GU').slice(0, 2).toUpperCase();
+        }
+
+        function renderFilteredCategory(catKey, gridEl) {
+            if (!gridEl) return;
+            const q = (document.getElementById('roster-search-input')?.value || '').trim().toLowerCase();
+            const sortMode = document.getElementById('roster-sort-select')?.value || 'irating';
+            const showVerified = Boolean(document.getElementById('admin-verified-toggle')?.checked);
+
+            let items = (ALL_ROSTER_CARDS[catKey] || []).slice();
+            if (q) {
+                items = items.filter(it => it.name.toLowerCase().includes(q) || it.role.toLowerCase().includes(q));
+            }
+            if (sortMode === 'irating') {
+                items.sort((a, b) => (b.sportsIr || 0) - (a.sportsIr || 0) || a.name.localeCompare(b.name));
+            } else {
+                items.sort((a, b) => a.name.localeCompare(b.name));
+            }
+
+            if (items.length === 0) {
+                gridEl.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--ink-muted); background: var(--surface-base);">No drivers matching "${escText(q)}".</div>`;
+                return;
+            }
+
+            gridEl.innerHTML = items.map(it => {
+                const verStyle = (showVerified && it.isVerified) ? 'inline-block' : 'none';
+                const checkHtml = it.isVerified ? `<span class="verified-check" style="display:${verStyle}; color: var(--status-live); margin-left: 6px; font-size: 0.9rem;" title="Verified Driver">&check;</span>` : '';
+                const secondaryHtml = it.secondaryText
+                    ? `<span>${escText(it.secondaryText)}</span>`
+                    : `<span style="color: var(--ink-muted);">View profile dossier</span>`;
+                return `
+                    <a href="${escText(it.href)}" class="driver-card">
+                        <div class="driver-card-head">
+                            <div class="driver-card-ident">
+                                <span class="driver-crest">${escText(getInitials(it.name))}</span>
+                                <div style="min-width:0;">
+                                    <h3>${escText(it.name)}${checkHtml}</h3>
+                                    <p class="role">${escText(it.role)}</p>
+                                </div>
+                            </div>
+                            ${it.sportsSr ? `<span class="d-stat-sr ${it.sportsSrClass}">${escText(it.sportsSr)}</span>` : ''}
+                        </div>
+                        <div class="driver-primary-metric">
+                            <span class="driver-primary-label">Sports Car iRating</span>
+                            <span class="driver-primary-val">${it.sportsIr > 0 ? it.sportsIr.toLocaleString() : 'Unranked'}</span>
+                        </div>
+                        <div class="driver-secondary-strip">
+                            ${secondaryHtml}
+                            <span style="color: var(--brand-accent);">&rarr;</span>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+        }
+
+        window.applyRosterFilters = function() {
+            renderFilteredCategory('endurance', document.getElementById('endurance-grid'));
+            renderFilteredCategory('leadership', document.getElementById('leadership-grid'));
+            renderFilteredCategory('drivers', document.getElementById('roster-grid'));
+        };
+
+        window.switchCategory = function(cat) {
+            activeCategory = cat;
+            ['endurance', 'leadership', 'drivers'].forEach(t => {
+                const tab = document.getElementById(`tile-${t}`);
+                const sec = document.getElementById(`${t}-section`);
+                if (tab) tab.classList.toggle('active', t === cat);
+                if (sec) sec.style.display = (t === cat) ? 'block' : 'none';
+            });
+        };
+
+        async function loadRoster() {
+            const rosterGrid = document.getElementById('roster-grid');
             try {
-                // Fetch fresh local stats cache
                 let localStatsCache = {};
-                try {
-                    const r = await fetch('driver_stats_2.json?v=' + Date.now());
-                    if (r.ok) localStatsCache = await r.json();
-                } catch (e) {
-                    console.warn("Could not load local stats cache:", e);
+                const [cacheRes, claimsSnap, initialDriversSnap] = await Promise.all([
+                    fetch('driver_stats_2.json?v=' + Date.now()).then(r => r.ok ? r.json() : {}).catch(() => ({})),
+                    db.collection("claims").where("status", "==", "verified").get().catch(() => null),
+                    db.collection("drivers").orderBy("name").get().catch(() => null)
+                ]);
+                localStatsCache = cacheRes || {};
+                if (claimsSnap) {
+                    claimsSnap.forEach(doc => verifiedDrivers.add(doc.id.trim().toLowerCase()));
                 }
 
                 function normalizeName(str) {
                     if (!str) return '';
-                    return String(str)
-                        .toLowerCase()
-                        .replace(/[^a-z0-9\s]/g, '')
-                        .replace(/\b[a-z]\b/g, '')
-                        .replace(/\d+$/g, '')
-                        .replace(/\s+/g, ' ')
-                        .trim();
+                    return String(str).toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\b[a-z]\b/g, '').replace(/\d+$/g, '').replace(/\s+/g, ' ').trim();
                 }
 
                 function findStatsInCache(name) {
@@ -414,7 +393,6 @@
                     if (localStatsCache[norm]) return localStatsCache[norm];
                     const cleaned = normalizeName(raw);
                     if (cleaned && localStatsCache[cleaned]) return localStatsCache[cleaned];
-
                     const keys = Object.keys(localStatsCache);
                     for (const k of keys) {
                         if (k.toLowerCase() === norm) return localStatsCache[k];
@@ -427,193 +405,98 @@
                         const lName = parts[parts.length - 1].replace(/\d+$/, '');
                         for (const k of keys) {
                             const kParts = k.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean);
-                            if (kParts.length >= 2) {
-                                const kFirst = kParts[0];
-                                const kLast = kParts[kParts.length - 1].replace(/\d+$/, '');
-                                if (kFirst === fName && kLast === lName) return localStatsCache[k];
+                            if (kParts.length >= 2 && kParts[0] === fName && kParts[kParts.length - 1].replace(/\d+$/, '') === lName) {
+                                return localStatsCache[k];
                             }
                         }
                     }
                     return null;
                 }
 
-                // Fetch claims to identify verified profiles
-                try {
-                    const claimsSnap = await db.collection("claims").where("status", "==", "verified").get();
-                    claimsSnap.forEach(doc => {
-                        verifiedDrivers.add(doc.id.trim().toLowerCase());
-                    });
-                } catch (err) {
-                    console.warn("Failed to load claims:", err);
-                }
+                // Claims already loaded in parallel above
 
                 const renderDrivers = (snap) => {
-                    leadershipGrid.innerHTML = '';
-                    enduranceGrid.innerHTML = '';
-                    rosterGrid.innerHTML = '';
-
-                    let activeDrivers = [];
+                    ALL_ROSTER_CARDS = { leadership: [], endurance: [], drivers: [] };
+                    const activeDrivers = [];
                     snap.forEach(doc => {
                         const d = doc.data();
                         if (d.active !== false) activeDrivers.push(d);
                     });
 
-                // Update the verified count pill for admins
-                const countPill = document.getElementById('roster-verified-count');
-                if (countPill) {
-                    const verifiedCount = activeDrivers.filter(d => d.name && verifiedDrivers.has(d.name.trim().toLowerCase())).length;
-                    countPill.textContent = `${verifiedCount} / ${activeDrivers.length} verified`;
-                }
-
-                if (activeDrivers.length === 0) {
-                    rosterGrid.innerHTML = '<p style="text-align: center; color: var(--text-muted); grid-column: 1/-1;">No active drivers found.</p>';
-                    return;
-                }
-
-                let hasLeadership = false;
-                let hasEndurance = false;
-
-                // Helper to render checkmark if verified
-                const getCheckmarkHTML = (name) => {
-                    const isVerified = name && verifiedDrivers.has(name.trim().toLowerCase());
-                    const toggle = document.getElementById('admin-verified-toggle');
-                    const displayStyle = (toggle && toggle.checked && isVerified) ? 'inline-block' : 'none';
-                    return isVerified ? `<span class="verified-check" style="display: ${displayStyle}; color: #10B981; margin-left: 0.5rem; font-size: 1.1rem; font-weight: 700;" title="Verified Driver">✓</span>` : '';
-                };
-
-                const getRatingsHTML = (d) => {
-                    const matchedCache = findStatsInCache(d.name);
-                    const cEntry = matchedCache || {};
-                    const stats = d.stats || {};
-                    const iratings = stats.iRatings || {};
-                    const licenses = stats.licenseLevels || {};
-                    const iracingObj = d.iracing || {};
-                    const detailedRatings = iracingObj.ratings || {};
-
-                    const getDiscInfo = (cName, irKey, intKey) => {
-                        let ir = null;
-                        let sr = null;
-
-                        // 1. Check local stats cache (driver_stats_2.json)
-                        if (cEntry[cName]) {
-                            if (cEntry[cName].irating && cEntry[cName].irating > 0) ir = cEntry[cName].irating;
-                            if (cEntry[cName].sr) sr = cEntry[cName].sr.trim();
-                        }
-
-                        // 2. Fallback to Firestore ratings if not found or empty in cache
-                        if (!ir) {
-                            if (detailedRatings[irKey] && detailedRatings[irKey].value > 0) ir = detailedRatings[irKey].value;
-                            else if (iratings[intKey] && iratings[intKey] > 0) ir = iratings[intKey];
-                        }
-                        if (!sr) {
-                            if (licenses[intKey]) sr = licenses[intKey].trim();
-                        }
-
-                        const hasIr = Boolean(ir && ir > 0);
-                        const irText = hasIr ? Number(ir).toLocaleString() : (sr ? 'Rookie' : 'N/A');
-                        let srClass = 'lic-r';
-                        if (sr) {
-                            const first = sr.charAt(0).toUpperCase();
-                            if (first === 'P') srClass = 'lic-p';
-                            else if (first === 'A') srClass = 'lic-a';
-                            else if (first === 'B') srClass = 'lic-b';
-                            else if (first === 'C') srClass = 'lic-c';
-                            else if (first === 'D') srClass = 'lic-d';
-                        }
-
-                        return { ir, irText, sr, srClass, hasIr };
-                    };
-
-                    // Display all 6 disciplines for a balanced, uniform 2x3 grid across all cards
-                    const disciplines = [
-                        { label: 'Sports Car', isSports: true, info: getDiscInfo('Sports Car', 'sportsCar', 'SPORTS') },
-                        { label: 'Formula', isSports: false, info: getDiscInfo('Formula Car', 'formulaCar', 'FORMULA') },
-                        { label: 'Oval', isSports: false, info: getDiscInfo('Oval', 'oval', 'OVAL') },
-                        { label: 'Dirt Road', isSports: false, info: getDiscInfo('Dirt Road', 'dirtRoad', 'DIRT_ROAD') },
-                        { label: 'Dirt Oval', isSports: false, info: getDiscInfo('Dirt Oval', 'dirtOval', 'DIRT_OVAL') },
-                        { label: 'Road', isSports: false, info: getDiscInfo('Road', 'road', 'ROAD') }
-                    ];
-
-                    return `
-                        <div class="driver-ratings-compact">
-                            ${disciplines.map(disc => `
-                                <div class="d-stat-tile ${disc.isSports ? 'is-sports' : ''}">
-                                    <div class="d-stat-tile-top">
-                                        <span class="d-stat-label">${disc.label}</span>
-                                        ${disc.info.sr ? `<span class="d-stat-sr ${disc.info.srClass}" title="Safety Rating: ${disc.info.sr}">${disc.info.sr}</span>` : ''}
-                                    </div>
-                                    <div class="d-stat-tile-bottom">
-                                        <span class="d-stat-ir ${disc.info.hasIr ? 'highlight' : ''}">${disc.info.irText}</span>
-                                        ${disc.info.hasIr ? `<span class="d-stat-unit">iR</span>` : ''}
-                                    </div>
-                                </div>
-                            `).join('')}
-                        </div>
-                    `;
-                };
-
-                activeDrivers.forEach(d => {
-                    let cat = d.category;
-                    
-                    if (!cat) {
-                        const isDriver = d.role && d.role.toLowerCase().includes('driver');
-                        cat = isDriver ? 'Driver' : 'Leadership';
+                    const countPill = document.getElementById('roster-verified-count');
+                    if (countPill) {
+                        const verifiedCount = activeDrivers.filter(d => d.name && verifiedDrivers.has(d.name.trim().toLowerCase())).length;
+                        countPill.textContent = `${verifiedCount}/${activeDrivers.length}`;
                     }
 
-                    const isLeadership = (cat.toLowerCase() === 'owner' || cat.toLowerCase() === 'custom' || cat.toLowerCase() === 'leadership');
-                    const isEndurance = cat.toLowerCase().includes('endurance');
-                    
-                    const autoSlug = d.name ? d.name.toLowerCase().replace(/['']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : null;
-                    const profileSlug = d.slug || autoSlug;
+                    activeDrivers.forEach(d => {
+                        const matchedCache = findStatsInCache(d.name) || {};
+                        const stats = d.stats || {};
+                        const iratings = stats.iRatings || {};
+                        const licenses = stats.licenseLevels || {};
+                        const detailed = (d.iracing && d.iracing.ratings) || {};
 
-                    const card = document.createElement('a');
-                    card.href = profileSlug ? `drivers/${profileSlug.toLowerCase()}.html` : '#';
-                    card.className = isLeadership ? 'glass-premium driver-card' : 'glass driver-card';
-                    
-                    const checkmark = getCheckmarkHTML(d.name);
-                    const ratingsHTML = getRatingsHTML(d);
+                        const getDisc = (cName, irKey, intKey) => {
+                            let ir = (matchedCache[cName] && matchedCache[cName].irating > 0) ? Number(matchedCache[cName].irating) : 0;
+                            let sr = (matchedCache[cName] && matchedCache[cName].sr) ? String(matchedCache[cName].sr).trim() : '';
+                            if (!ir) ir = (detailed[irKey] && detailed[irKey].value > 0) ? Number(detailed[irKey].value) : Number(iratings[intKey] || 0);
+                            if (!sr && licenses[intKey]) sr = String(licenses[intKey]).trim();
+                            let srClass = 'lic-r';
+                            if (sr) {
+                                const c = sr.charAt(0).toUpperCase();
+                                if (c === 'P') srClass = 'lic-p';
+                                else if (c === 'A') srClass = 'lic-a';
+                                else if (c === 'B') srClass = 'lic-b';
+                                else if (c === 'C') srClass = 'lic-c';
+                                else if (c === 'D') srClass = 'lic-d';
+                            }
+                            return { ir, sr, srClass };
+                        };
 
-                    if (isLeadership) {
-                        hasLeadership = true;
-                        card.innerHTML = `
-                            <div class="driver-info">
-                                <h3>${d.name}${checkmark}</h3>
-                                <p class="role">${d.role || 'Team Leadership'}</p>
-                                ${ratingsHTML}
-                            </div>
-                        `;
-                        leadershipGrid.appendChild(card);
-                    } else if (isEndurance) {
-                        hasEndurance = true;
-                        card.innerHTML = `
-                            <div class="driver-info">
-                                <h3>${d.name}${checkmark}</h3>
-                                <p class="role">${d.role || 'Endurance Driver'}</p>
-                                ${ratingsHTML}
-                            </div>
-                        `;
-                        enduranceGrid.appendChild(card);
-                    } else {
-                        card.innerHTML = `
-                            <div class="driver-info">
-                                <h3>${d.name}${checkmark}</h3>
-                                <p class="role">Driver</p>
-                                ${ratingsHTML}
-                            </div>
-                        `;
-                        rosterGrid.appendChild(card);
-                    }
-                });
+                        const sc = getDisc('Sports Car', 'sportsCar', 'SPORTS');
+                        const fm = getDisc('Formula Car', 'formulaCar', 'FORMULA');
+                        const ov = getDisc('Oval', 'oval', 'OVAL');
+                        const secondaryParts = [];
+                        if (fm.ir > 0) secondaryParts.push(`Formula ${fm.ir.toLocaleString()}`);
+                        if (ov.ir > 0) secondaryParts.push(`Oval ${ov.ir.toLocaleString()}`);
 
-                    // Default active category
+                        let cat = d.category;
+                        if (!cat) cat = (d.role && d.role.toLowerCase().includes('driver')) ? 'Driver' : 'Leadership';
+                        const isLeadership = ['owner', 'custom', 'leadership'].includes(cat.toLowerCase());
+                        const isEndurance = cat.toLowerCase().includes('endurance');
+                        const autoSlug = d.name ? d.name.toLowerCase().replace(/['']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '';
+                        const profileSlug = d.slug || autoSlug;
+
+                        const cardObj = {
+                            name: d.name || 'Driver',
+                            role: isLeadership ? (d.role || 'Team Leadership') : (isEndurance ? (d.role || 'Endurance Driver') : (d.role || 'Driver')),
+                            href: profileSlug ? `drivers/${profileSlug.toLowerCase()}.html` : '#',
+                            isVerified: Boolean(d.name && verifiedDrivers.has(d.name.trim().toLowerCase())),
+                            sportsIr: sc.ir,
+                            sportsSr: sc.sr,
+                            sportsSrClass: sc.srClass,
+                            secondaryText: secondaryParts.join(' · ')
+                        };
+
+                        if (isLeadership) ALL_ROSTER_CARDS.leadership.push(cardObj);
+                        else if (isEndurance) ALL_ROSTER_CARDS.endurance.push(cardObj);
+                        else ALL_ROSTER_CARDS.drivers.push(cardObj);
+                    });
+
+                    const cEnd = document.getElementById('count-endurance');
+                    const cLead = document.getElementById('count-leadership');
+                    const cDrv = document.getElementById('count-drivers');
+                    if (cEnd) cEnd.textContent = String(ALL_ROSTER_CARDS.endurance.length);
+                    if (cLead) cLead.textContent = String(ALL_ROSTER_CARDS.leadership.length);
+                    if (cDrv) cDrv.textContent = String(ALL_ROSTER_CARDS.drivers.length);
+
+                    applyRosterFilters();
                     switchCategory(activeCategory);
 
                     let lastRosterSnap = snap;
                     window._triggerAdminRosterSync = function() {
-                        if (!window.IS_ADMIN || !lastRosterSnap) return;
-                        if (window._adminRosterStatsSynced) return;
+                        if (!window.IS_ADMIN || !lastRosterSnap || window._adminRosterStatsSynced) return;
                         window._adminRosterStatsSynced = true;
-
                         const discMap = [
                             { cName: 'Sports Car', irKey: 'sportsCar', intKey: 'SPORTS' },
                             { cName: 'Formula Car', irKey: 'formulaCar', intKey: 'FORMULA' },
@@ -624,7 +507,6 @@
                         ];
                         const nowIso = new Date().toISOString();
                         const nowFmt = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-                        
                         lastRosterSnap.forEach(doc => {
                             const d = doc.data();
                             if (!d || !d.name) return;
@@ -635,18 +517,13 @@
                             const curLicenses = curStats.licenseLevels || {};
                             const curDetailed = (d.iracing && d.iracing.ratings) || {};
                             let needsSync = false;
-                            const newIratings = {};
-                            const newLicenses = {};
-                            const newPcs = {};
-                            const newDetailed = {};
+                            const newIratings = {}, newLicenses = {}, newPcs = {}, newDetailed = {};
                             discMap.forEach(({ cName, irKey, intKey }) => {
                                 const cObj = cEntry[cName] || {};
-                                const existingIr = (curIratings[intKey] && curIratings[intKey] > 0) ? curIratings[intKey] : ((curDetailed[irKey] && curDetailed[irKey].value > 0) ? curDetailed[irKey].value : 0);
-                                const irVal = (cObj.irating && cObj.irating > 0) ? Number(cObj.irating) : existingIr;
+                                const existingIr = (curIratings[intKey] > 0) ? curIratings[intKey] : ((curDetailed[irKey]?.value > 0) ? curDetailed[irKey].value : 0);
+                                const irVal = (cObj.irating > 0) ? Number(cObj.irating) : existingIr;
                                 const srVal = cObj.sr ? String(cObj.sr).trim() : (curLicenses[intKey] || 'R 2.50');
-                                if ((curIratings[intKey] || 0) !== irVal || (curLicenses[intKey] || 'R 2.50') !== srVal) {
-                                    needsSync = true;
-                                }
+                                if ((curIratings[intKey] || 0) !== irVal || (curLicenses[intKey] || 'R 2.50') !== srVal) needsSync = true;
                                 newIratings[intKey] = irVal;
                                 newLicenses[intKey] = srVal;
                                 newPcs[intKey] = irVal > 0 ? Math.min(100, Number(((irVal / 6000) * 100).toFixed(2))) : 0;
@@ -654,82 +531,27 @@
                             });
                             if (needsSync) {
                                 doc.ref.set({
-                                    stats: {
-                                        iRatings: newIratings,
-                                        licenseLevels: newLicenses,
-                                        iRatingPercentages: newPcs
-                                    },
-                                    iracing: {
-                                        ...(d.iracing || {}),
-                                        ratings: newDetailed,
-                                        lastChecked: nowIso
-                                    }
+                                    stats: { iRatings: newIratings, licenseLevels: newLicenses, iRatingPercentages: newPcs },
+                                    iracing: { ...(d.iracing || {}), ratings: newDetailed, lastChecked: nowIso }
                                 }, { merge: true }).catch(() => {});
                             }
                         });
                     };
-
-                    if (window.IS_ADMIN) {
-                        window._triggerAdminRosterSync();
-                    }
+                    if (window.IS_ADMIN) window._triggerAdminRosterSync();
                 };
 
-                // Real-time listener so roster updates live when changes occur in Firestore
+                if (initialDriversSnap) {
+                    renderDrivers(initialDriversSnap);
+                }
+
                 db.collection("drivers").orderBy("name").onSnapshot(snap => {
                     renderDrivers(snap);
-                }, err => {
-                    console.warn("Realtime listener fallback to one-time get:", err);
-                    db.collection("drivers").orderBy("name").get().then(renderDrivers);
-                });
-
+                }, () => {});
             } catch (e) {
                 console.error("Error loading roster:", e);
-                rosterGrid.innerHTML = `<p style="text-align: center; color: var(--secondary); grid-column: 1/-1;">Failed to load roster data.</p>`;
+                if (rosterGrid) rosterGrid.innerHTML = `<div style="grid-column: 1 / -1; text-align: center; padding: 3rem; color: var(--status-danger); background: var(--surface-base);">Failed to load roster data.</div>`;
             }
-        }
-
-        let activeCategory = 'leadership';
-        function switchCategory(cat) {
-            activeCategory = cat;
-            const tiles = ['leadership', 'endurance', 'drivers'];
-            tiles.forEach(t => {
-                const el = document.getElementById(`tile-${t}`);
-                if (!el) return;
-                
-                const title = el.querySelector('h3');
-                const icon = el.querySelector('.tile-icon');
-                
-                if (t === cat) {
-                    el.classList.add('active');
-                    el.style.background = 'rgba(17, 22, 32, 0.95)';
-                    el.style.borderColor = 'var(--primary)';
-                    el.style.boxShadow = '0 0 25px rgba(14, 165, 233, 0.2)';
-                    if (title) title.style.color = '#fff';
-                    if (icon) icon.style.color = 'var(--primary)';
-                } else {
-                    el.classList.remove('active');
-                    el.style.background = 'rgba(17, 22, 32, 0.4)';
-                    el.style.borderColor = 'var(--glass-border)';
-                    el.style.boxShadow = 'none';
-                    if (title) title.style.color = 'var(--text-muted)';
-                    if (icon) icon.style.color = 'var(--text-muted)';
-                }
-            });
-
-            const leadershipSection = document.getElementById('leadership-section');
-            const enduranceSection = document.getElementById('endurance-section');
-            const driversSection = document.getElementById('drivers-section');
-
-            if (leadershipSection) leadershipSection.style.display = (cat === 'leadership') ? 'block' : 'none';
-            if (enduranceSection) enduranceSection.style.display = (cat === 'endurance') ? 'block' : 'none';
-            if (driversSection) driversSection.style.display = (cat === 'drivers') ? 'block' : 'none';
         }
     </script>
 </body>
 </html>
-
-
-
-
-
-
