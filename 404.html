@@ -2,191 +2,133 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-        <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Page Not Found | GRiD UP Sim Racing</title>
-        <!-- Preconnect & Asynchronous Google Fonts for PageSpeed optimization -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="/style.css?v=20261206v1">
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/css/tokens.css?v=20261211v1">
+    <link rel="stylesheet" href="/css/core.css?v=20261211v1">
+    <link rel="stylesheet" href="/css/public-pages.css?v=20261211v1">
     <link rel="icon" type="image/png" href="/assets/G_2.png">
     <style>
-        /* Loading & Error Styles */
         .fallback-container {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            min-height: 70vh;
+            min-height: calc(100vh - var(--nav-height) - 220px);
+            margin-top: var(--nav-height);
             text-align: center;
-            padding: 2rem;
+            padding: var(--space-10) var(--space-5);
         }
         .spinner {
-            width: 50px;
-            height: 50px;
-            border: 3px solid rgba(0, 207, 255, 0.1);
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--border-default);
             border-radius: 50%;
-            border-top-color: var(--primary);
-            animation: spin 1s ease-in-out infinite;
-            margin-bottom: 1.5rem;
+            border-top-color: var(--brand-primary);
+            animation: spin 0.9s linear infinite;
+            margin-bottom: var(--space-4);
         }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        /* Profile Specific Styles duplicated from driver-template.html */
-        .profile-header {
-            text-align: center;
-            padding: 5rem 0 3rem;
-            background: radial-gradient(circle at 50% 100%, rgba(0,207,255,0.05) 0%, transparent 70%);
-        }
-        .profile-nickname {
-            color: var(--text-muted);
-            font-weight: 500;
-            text-transform: uppercase;
-            letter-spacing: 5px;
-            font-size: 0.8rem;
-            margin-bottom: 0.75rem;
-            display: block;
-        }
-        .stats-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 2.5rem;
-            margin-top: 3rem;
-        }
-        .stat-card {
-            padding: 2.5rem;
-            display: flex;
-            flex-direction: column;
-            gap: 1.25rem;
-            border: 1px solid var(--glass-border);
-            background: rgba(255, 255, 255, 0.015);
-        }
-        .rating-group {
-            margin-bottom: 1.75rem;
-        }
-        .rating-label {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 0.75rem;
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-        }
-        .rating-bar-bg {
-            height: 4px;
-            background: rgba(255,255,255,0.05);
-            border-radius: 2px;
-            overflow: hidden;
-        }
-        .rating-bar-fill {
-            height: 100%;
-            background: linear-gradient(90deg, var(--secondary), var(--primary));
-            box-shadow: 0 0 12px rgba(0, 207, 255, 0.2);
-        }
-        .license-badge {
-            display: inline-block;
-            padding: 0.25rem 0.75rem;
-            border-radius: 4px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            margin-left: 0.75rem;
-            letter-spacing: 0.5px;
-        }
-        .license-a { background: rgba(0, 66, 209, 0.2); color: #4DA3FF; border: 1px solid rgba(0, 66, 209, 0.4); }
-        .license-b { background: rgba(0, 143, 31, 0.2); color: #4ade80; border: 1px solid rgba(0, 143, 31, 0.4); }
-        .license-c { background: rgba(247, 209, 23, 0.2); color: #facc15; border: 1px solid rgba(247, 209, 23, 0.4); }
-        .license-d { background: rgba(252, 106, 3, 0.2); color: #fb923c; border: 1px solid rgba(252, 106, 3, 0.4); }
-        .license-r { background: rgba(188, 188, 188, 0.1); color: #9ca3af; border: 1px solid rgba(188, 188, 188, 0.2); }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
-            <nav id="navbar" class="scrolled">
+    <nav id="navbar" class="scrolled">
         <div class="container nav-content">
             <div class="nav-identity">
-                <a href="/index.html" class="logo-brand">
-                    <img src="/assets/G_2.png" decoding="async" width="36" height="36" alt="GRiD UP" class="brand-crest-img" style="height: 36px; width: auto; vertical-align: middle;">
+                <a href="/index.html" class="logo-brand" aria-label="GRiD UP Sim Racing Home">
+                    <img src="/assets/G_2.png" decoding="async" width="32" height="32" alt="GRiD UP" class="brand-crest-img">
                     <div class="brand-text-wrap">
-                        <div class="brand-title"><span class="brand-white">GRID</span> <span class="brand-purple">UP</span></div>
+                        <div class="brand-title"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                         <div class="brand-sub">SIM RACING</div>
                     </div>
                 </a>
-                
-                <div class="nav-squad-status">
-                    <span class="status-beacon-dot"></span>
-                    <span class="status-beacon-text">iRACING SPECIAL EVENTS // ACTIVE</span>
-                </div>
             </div>
 
-            <div class="menu-toggle" aria-label="Toggle navigation">
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-
-            <!-- Precision Broadcast Navbar Links -->
             <ul class="nav-links">
-                <li><a href="/index.html">HOME</a></li>
-                <li><a href="/events.html">CALENDAR</a></li>
-                <li><a href="/roster.html">DRIVERS</a></li>
-                <li><a href="/trophy-room.html">TROPHY ROOM</a></li>
-                <li><a href="/reports.html">REPORTS</a></li>
-                <li><a href="/team-app.html">APPLY</a></li>
+                <li><a href="/index.html">Home</a></li>
+                <li><a href="/events.html">Calendar</a></li>
+                <li><a href="/roster.html">Drivers</a></li>
+                <li><a href="/trophy-room.html">Trophy Room</a></li>
+                <li><a href="/reports.html">Reports</a></li>
+                <li><a href="/team-app.html">Apply</a></li>
             </ul>
 
             <div class="nav-actions">
                 <a href="/login.html" id="login-link" class="btn-nav-login" title="Driver Portal">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    <span>DRIVER LOGIN</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Driver Login</span>
                 </a>
-                <a href="/results.html" class="btn-nav-join" title="Official Results">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.45 1-1 1H7v2h10v-2h-2c-.55 0-1-.45-1-1v-2.34c3.27-.64 5-3.08 5-6.66V4H5v4c0 3.58 1.73 6.02 5 6.66z"></path></svg>
-                    <span>RECENT RESULTS</span>
+                <a href="/results.html" class="btn-nav-join" title="Official Race Results">
+                    <span>Results</span>
                 </a>
             </div>
+
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
         </div>
     </nav>
 
-    <!-- Content Area -->
     <div id="dynamic-content">
-        <!-- Loading fallback by default -->
         <div class="fallback-container">
             <div class="spinner"></div>
-            <p style="color: var(--text-muted);">Verifying requested page...</p>
+            <p style="color: var(--ink-muted); font-size: 0.9rem;">Verifying requested page...</p>
         </div>
     </div>
 
-        <!-- Mockup Footer -->
-        <!-- Mockup Footer -->
-    <footer class="mockup-footer">
-        <div class="container mockup-footer-container">
-            <div class="footer-left">
-                <div class="footer-brand">
-                    <span class="brand-white">GRID</span> <span class="brand-purple">UP</span>
-                    <span class="footer-sub">SIM RACING</span>
+    <footer class="gu-footer">
+        <div class="container">
+            <div class="gu-footer-grid">
+                <div>
+                    <div class="gu-footer-brand-row">
+                        <img src="/assets/G_2.png" width="26" height="26" alt="GRiD UP" style="height: 26px; width: auto;">
+                        <div class="brand-title" style="font-size: 1.2rem;"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
+                    </div>
+                    <p class="gu-footer-desc">
+                        Competitive iRacing endurance organisation fielding multi-car entries across GT3, GTP, and LMP2 Special Events.
+                    </p>
                 </div>
-                <p class="footer-desc">Competitive iRacing Endurance Squad</p>
+
+                <div>
+                    <div class="gu-footer-col-title">Navigation</div>
+                    <ul class="gu-footer-links">
+                        <li><a href="/events.html">Race Calendar</a></li>
+                        <li><a href="/results.html">Official Results</a></li>
+                        <li><a href="/roster.html">Driver Roster</a></li>
+                        <li><a href="/trophy-room.html">Trophy Room</a></li>
+                        <li><a href="/reports.html">Race Reports</a></li>
+                        <li><a href="/team-app.html">Apply to Team</a></li>
+                        <li><a href="/login.html">Driver Portal</a></li>
+                        <li><a href="/shop.html">Team Store</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <div class="gu-footer-col-title">Community &amp; Broadcast</div>
+                    <div class="gu-footer-socials">
+                        <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-social-btn" aria-label="Discord">
+                            <svg width="15" height="15" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+                            <span>Discord</span>
+                        </a>
+                        <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" class="gu-social-btn" aria-label="YouTube">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
+                            <span>GRiD UP TV</span>
+                        </a>
+                    </div>
+                    <p style="font-size: 0.8rem; color: var(--ink-muted);">All race times convert automatically to your local time zone.</p>
+                </div>
             </div>
 
-            <div class="footer-center">
-                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="bizare-credits">Created by BiZaRe</a>
-                <div class="footer-motto">DRIVE / STRATEGISE / ACHIEVE</div>
-            </div>
-
-            <div class="footer-right">
-                <div class="footer-socials">
-                    <a href="https://discord.gg/gridup" target="_blank" rel="noopener" aria-label="Discord">
-                        <svg width="22" height="22" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-                    </a>
-                    <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" aria-label="YouTube">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                    </a>
-                </div>
-                <p class="copyright-text">&copy; 2026 GRiD UP SIM RACING. ALL RIGHTS RESERVED.</p>
+            <div class="gu-footer-bottom">
+                <span>&copy; 2026 GRiD UP Sim Racing. All rights reserved.</span>
+                <span class="gu-footer-motto">DRIVE / STRATEGISE / ACHIEVE</span>
+                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="gu-footer-credit">Powered by BiZaRe</a>
             </div>
         </div>
     </footer>
@@ -194,13 +136,11 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
-    <script src="/script.js?v=20261121v3"></script>
-    <script src="/js/auth.js?v=20261206v1"></script>
+    <script defer src="/script.js?v=20261121v3"></script>
+    <script defer src="/js/auth.js?v=20261206v1"></script>
     <script>
-        // Check if the current URL points to a driver profile
         const path = window.location.pathname;
 
-        // Route fallback for /trophy-room
         if (path.replace(/\/+$/, '').endsWith('/trophy-room') || path.endsWith('/trophy-room.html')) {
             window.location.replace('/trophy-room/index.html');
         }
@@ -209,20 +149,16 @@
 
         if (match) {
             const rawSlug = match[1].toLowerCase();
-            
-            // Wait for DB to load
             let attempts = 0;
             const dbInterval = setInterval(async () => {
                 attempts++;
-                if (window.db) {
+                const dbRef = (typeof db !== 'undefined' && db) ? db : window.db;
+                if (dbRef) {
                     clearInterval(dbInterval);
                     try {
-                        // 1. Try querying by slug
-                        let snap = await window.db.collection("drivers").where("slug", "==", rawSlug).get();
-                        
-                        // 2. If not found by slug, try matching doc ID or name normalized
+                        let snap = await dbRef.collection("drivers").where("slug", "==", rawSlug).get();
                         if (snap.empty) {
-                            const allSnap = await window.db.collection("drivers").get();
+                            const allSnap = await dbRef.collection("drivers").get();
                             for (const doc of allSnap.docs) {
                                 const data = doc.data();
                                 const docSlug = (data.slug || (data.name ? data.name.toLowerCase().replace(/['']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') : '')).toLowerCase();
@@ -236,7 +172,6 @@
                             render404();
                             return;
                         }
-
                         const driverData = snap.docs[0].data();
                         if (driverData.active !== false) {
                             renderDriverProfile(driverData);
@@ -258,17 +193,19 @@
 
         function getLicenseClass(licenseStr) {
             if (!licenseStr || licenseStr === "N/A" || licenseStr === "---") return "license-r";
-            const firstChar = licenseStr.charAt(0).toLowerCase();
-            return "license-" + firstChar;
+            return "license-" + licenseStr.charAt(0).toLowerCase();
+        }
+
+        function escSafe(s) {
+            return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
         }
 
         function renderDriverProfile(driver) {
             const name = driver.name || "Unknown Driver";
-            const nickname = driver.nickname || "GRiD UP DRIVER";
+            const nickname = driver.nickname || "GRiD UP Driver";
             const role = driver.role || driver.category || "Team Driver";
             const memberSince = driver.memberSince || "2026";
-            
-            // Format rating disciplines
+
             const stats = driver.stats || {};
             const iratings = stats.iRatings || {};
             const licenses = stats.licenseLevels || {};
@@ -288,24 +225,18 @@
 
             const statsHtml = disciplines.map(disc => {
                 const detailed = detailedRatings[disc.irKey] || {};
-                let irVal = detailed.value || iratings[disc.key] || 0;
-                let displayIr = irVal > 0 ? String(irVal) : '---';
-                let ratingDate = detailed.updated || '';
-                let lic = licenses[disc.key] || 'R 2.50';
-                let licClass = getLicenseClass(lic);
-                let pc = percentages[disc.key] || (irVal > 0 ? Math.min(100, Math.round((irVal / 4000) * 100)) : 0);
+                const irVal = detailed.value || iratings[disc.key] || 0;
+                const displayIr = irVal > 0 ? String(irVal) : '---';
+                const ratingDate = detailed.updated || '';
+                const lic = licenses[disc.key] || 'R 2.50';
+                const licClass = getLicenseClass(lic);
+                const pc = percentages[disc.key] || (irVal > 0 ? Math.min(100, Math.round((irVal / 4000) * 100)) : 0);
 
                 return `
                     <div class="rating-group">
                         <div class="rating-label">
-                            <div class="rating-label-left">
-                                <span>${disc.name}</span>
-                                <span class="license-badge ${licClass}">${lic}</span>
-                            </div>
-                            <div class="rating-score-box">
-                                <span class="rating-score">${displayIr}</span>
-                                ${ratingDate ? `<span class="rating-when">${ratingDate}</span>` : ''}
-                            </div>
+                            <span>${disc.name} <span class="license-badge ${licClass}">${escSafe(lic)}</span></span>
+                            <span class="rating-score">${escSafe(displayIr)}${ratingDate ? ` (${escSafe(ratingDate)})` : ''}</span>
                         </div>
                         <div class="rating-bar-bg"><div class="rating-bar-fill" style="width: ${pc}%;"></div></div>
                     </div>
@@ -313,145 +244,79 @@
             }).join('');
 
             const info = driver.info || {};
-            const age = info.age || "N/A";
-            const country = info.country || "N/A";
-            const favCar = info.favCar || "N/A";
-            const favTrack = info.favTrack || "N/A";
-            const advice = info.advice || "N/A";
-
             document.title = `${name} | Driver Profile | GRiD UP Sim Racing`;
 
             document.getElementById("dynamic-content").innerHTML = `
-                <main class="container section">
+                <main class="container" style="padding-top: calc(var(--nav-height) + 2rem); padding-bottom: 4.5rem;">
                     <div class="profile-container">
-                        
-                        <!-- Left Panel: Driver Card -->
                         <div class="driver-hero-card">
                             <div class="driver-avatar-container" id="driver-avatar-container">
-                                <svg class="driver-avatar-placeholder" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/>
-                                </svg>
+                                <svg width="44" height="44" fill="currentColor" viewBox="0 0 24 24" style="color: var(--ink-secondary);"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
                             </div>
-                            
-                            <div class="driver-name-wrap">
-                                <span class="profile-nickname" style="color: var(--primary); font-weight: 700; text-transform: uppercase; letter-spacing: 3px; font-size: 0.75rem; margin-bottom: 0.25rem; display: block;">${nickname}</span>
-                                <h1 class="driver-main-name">${name}</h1>
-                                <div id="verified-badge-container" style="display: none; justify-content: center;">
-                                    <span class="verified-badge">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                        Verified
-                                    </span>
-                                </div>
-                            </div>
-
+                            <span class="eyebrow" style="justify-content: center; margin-bottom: 0.35rem;">${escSafe(nickname)}</span>
+                            <h1 class="driver-main-name">${escSafe(name)}</h1>
                             <div class="driver-meta-list">
-                                <div class="driver-meta-item">
-                                    <span class="driver-meta-label">Team Role</span>
-                                    <span class="driver-meta-val">${role}</span>
-                                </div>
-                                <div class="driver-meta-item">
-                                    <span class="driver-meta-label">Member Since</span>
-                                    <span class="driver-meta-val">${memberSince}</span>
-                                </div>
+                                <div class="driver-meta-item"><span class="driver-meta-label">Team Role</span><span class="driver-meta-val">${escSafe(role)}</span></div>
+                                <div class="driver-meta-item"><span class="driver-meta-label">Member Since</span><span class="driver-meta-val">${escSafe(memberSince)}</span></div>
                             </div>
-
-                            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                                <div id="claim-section" style="display: none; width: 100%;">
-                                    <button class="btn btn-outline claim-btn" onclick="openClaimModal()" style="font-size: 0.75rem; padding: 0.6rem; width: 100%; text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Claim Profile</button>
-                                </div>
+                            <div id="claim-section" style="display: none; width: 100%;">
+                                <button type="button" class="btn btn-secondary claim-btn" onclick="openClaimModal()" style="width: 100%;">Claim Profile</button>
                             </div>
                         </div>
 
-                        <!-- Right Panel: Dashboard -->
                         <div class="dashboard-container">
-                            
-                            <!-- iRacing Ratings Card -->
                             <div class="dashboard-card">
                                 <div class="card-header-row">
-                                    <h3 class="card-title-text">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
-                                        iRacing Ratings
-                                    </h3>
-                                    <span class="ratings-last-checked">Checked: ${lastChecked}</span>
+                                    <h3 class="card-title-text">iRacing Ratings</h3>
+                                    <span class="mono" style="font-size: 0.72rem; color: var(--ink-muted);">Checked: ${escSafe(lastChecked)}</span>
                                 </div>
                                 ${statsHtml}
                             </div>
-
-                            <!-- Driver Bio Info Card -->
                             <div class="dashboard-card">
                                 <div class="card-header-row">
-                                    <h3 class="card-title-text">
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                                        Driver Profile Details
-                                    </h3>
+                                    <h3 class="card-title-text">Driver Profile Details</h3>
                                 </div>
-
                                 <div class="bio-info-grid">
-                                    <div class="bio-item">
-                                        <span class="bio-lbl">Age</span>
-                                        <span class="bio-val" id="profile-age">${age}</span>
-                                    </div>
-                                    <div class="bio-item">
-                                        <span class="bio-lbl">Country</span>
-                                        <span class="bio-val" id="profile-country">${country}</span>
-                                    </div>
-                                    <div class="bio-item span-2">
-                                        <span class="bio-lbl">Favourite Car</span>
-                                        <span class="bio-val" id="profile-fav-car">${favCar}</span>
-                                    </div>
-                                    <div class="bio-item span-2">
-                                        <span class="bio-lbl">Favourite Track</span>
-                                        <span class="bio-val" id="profile-fav-track">${favTrack}</span>
-                                    </div>
-                                    <div class="bio-item span-2">
-                                        <span class="bio-lbl">Advice for New Sim Racers</span>
-                                        <span class="bio-val advice-text" id="profile-advice">"${advice}"</span>
-                                    </div>
+                                    <div class="bio-item"><span class="driver-meta-label">Age</span><span class="driver-meta-val" id="profile-age">${escSafe(info.age || 'N/A')}</span></div>
+                                    <div class="bio-item"><span class="driver-meta-label">Country</span><span class="driver-meta-val" id="profile-country">${escSafe(info.country || 'N/A')}</span></div>
+                                    <div class="bio-item"><span class="driver-meta-label">Favourite Car</span><span class="driver-meta-val" id="profile-fav-car">${escSafe(info.favCar || 'N/A')}</span></div>
+                                    <div class="bio-item"><span class="driver-meta-label">Favourite Track</span><span class="driver-meta-val" id="profile-fav-track">${escSafe(info.favTrack || 'N/A')}</span></div>
                                 </div>
                             </div>
-
                         </div>
                     </div>
-
-                    <div style="text-align: center; margin-top: 5rem;">
-                        <a href="/roster.html" class="btn btn-outline" style="padding: 0.8rem 2.5rem; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; font-size: 0.8rem;">← Back to Roster</a>
+                    <div style="text-align: center; margin-top: var(--space-8);">
+                        <a href="/roster.html" class="btn btn-secondary">&larr; Back to Roster</a>
                     </div>
                 </main>
             `;
 
-            // Initialize claim modal handler
             window.openClaimModal = function() {
                 if (confirm("Are you sure you want to claim this driver profile?")) {
-                    if (typeof claimProfile === 'function') {
-                        claimProfile(name);
-                    }
+                    if (typeof claimProfile === 'function') claimProfile(name);
                 }
             };
-
-            // Hook into auth.js helpers
-            if (window.checkClaimVisibility) {
-                window.checkClaimVisibility(name);
-            }
-            if (window.loadDriverCustomInfo) {
-                window.loadDriverCustomInfo(name);
-            }
+            if (window.checkClaimVisibility) window.checkClaimVisibility(name);
+            if (window.loadDriverCustomInfo) window.loadDriverCustomInfo(name);
         }
 
         function render404() {
             document.title = "404 - Page Not Found | GRiD UP Sim Racing";
             document.getElementById("dynamic-content").innerHTML = `
                 <div class="fallback-container">
-                    <h1 class="glow-text" style="font-size: 8rem; line-height: 1.1; margin-bottom: 1rem;">404</h1>
-                    <h2 style="margin-bottom: 1.5rem; font-weight: 600;">PAGE NOT FOUND</h2>
-                    <p style="color: var(--text-muted); max-width: 500px; margin-bottom: 3rem; line-height: 1.6;">
-                        The page you are looking for does not exist or has been moved. Use the navigation links above or return to the home page.
+                    <span class="eyebrow">Track Limits Exceeded</span>
+                    <h1 style="font-family: var(--font-display); font-size: clamp(4.5rem, 12vw, 7.5rem); font-weight: 800; line-height: 0.95; color: var(--ink-primary); margin-bottom: var(--space-2);">404</h1>
+                    <h2 style="font-size: 1.5rem; margin-bottom: var(--space-3); color: var(--ink-primary);">Page Not Found</h2>
+                    <p style="color: var(--ink-secondary); max-width: 480px; margin-bottom: var(--space-6); line-height: 1.6;">
+                        The page you requested does not exist or has moved. Return to the main site or check the race calendar.
                     </p>
-                    <a href="/index.html" class="btn" style="padding: 1rem 3rem; background: var(--primary); color: #000; font-weight: 700;">Go To Home</a>
+                    <div style="display: flex; gap: var(--space-3); flex-wrap: wrap; justify-content: center;">
+                        <a href="/index.html" class="btn btn-primary">Return Home</a>
+                        <a href="/events.html" class="btn btn-secondary">Race Calendar</a>
+                    </div>
                 </div>
             `;
         }
     </script>
 </body>
 </html>
-
-

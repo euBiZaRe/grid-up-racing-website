@@ -2,636 +2,316 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-        <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GRiD UP Gran Turismo Division</title>
-    <!-- Fonts -->
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gran Turismo Division | GRiD UP Sim Racing</title>
+    <meta name="description" content="GRiD UP Gran Turismo Division — competing in Manufacturers Cup, Nations Cup, and endurance championships.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="style.css?v=20261206v1">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
+    <link rel="stylesheet" href="css/core.css?v=20261211v1">
+    <link rel="stylesheet" href="css/public-pages.css?v=20261211v1">
+    <link rel="icon" type="image/png" href="assets/G_2.png">
+
     <style>
-        :root {
-            --bg-dark: #06070a;
-            --bg-card: rgba(10, 14, 23, 0.85);
-            --primary: #8b5cf6; /* Gran Turismo Electric Violet */
-            --primary-glow: rgba(139, 92, 246, 0.4);
-            --primary-gradient: linear-gradient(135deg, #8b5cf6 0%, #d946ef 100%);
-            --secondary: #e11d48;
-            --text-main: #f8fafc;
-            --text-muted: #64748b;
-            --glass-border: rgba(255, 255, 255, 0.05);
-            --font-heading: 'Orbitron', sans-serif;
-            --font-body: 'Outfit', sans-serif;
-            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: var(--font-body);
-            background-color: var(--bg-dark);
-            background-image: radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.08) 0%, transparent 60%);
-            background-attachment: fixed;
-            color: var(--text-main);
-            line-height: 1.6;
-            overflow-x: hidden;
-            scroll-behavior: smooth;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 0 2rem;
-        }
-
-        /* Navigation Styles inherited from style.css */
-
-        .btn {
-            display: inline-block;
-            padding: 0.75rem 2rem;
-            font-family: var(--font-heading);
-            font-weight: 900;
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            text-decoration: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: var(--transition);
-            border: 1px solid transparent;
-        }
-
-        .btn-primary {
-            background: var(--primary-gradient);
-            color: #fff;
-            box-shadow: 0 0 20px var(--primary-glow);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 0 30px rgba(139, 92, 246, 0.6);
-        }
-
-        .btn-outline {
-            border-color: var(--glass-border);
-            color: #fff;
-            background: rgba(255,255,255,0.02);
-        }
-
-        .btn-outline:hover {
-            border-color: var(--primary);
-            background: rgba(139, 92, 246, 0.05);
-            box-shadow: 0 0 15px var(--primary-glow);
-        }
-
-        /* Hero Section */
-        .hero {
+        .gt-hero {
+            margin-top: var(--nav-height);
             position: relative;
-            min-height: 85vh;
-            display: flex;
-            align-items: center;
-            padding-top: 6rem;
+            background-color: var(--surface-base);
+            border-bottom: 1px solid var(--border-subtle);
             overflow: hidden;
         }
-
-        .hero-bg {
+        .gt-hero-bg {
             position: absolute;
             inset: 0;
-            z-index: -1;
+            opacity: 0.25;
         }
-
-        .hero-bg img {
+        .gt-hero-bg img {
             width: 100%;
             height: 100%;
             object-fit: cover;
-            opacity: 0.35;
         }
-
-        .hero-overlay {
+        .gt-hero-scrim {
             position: absolute;
             inset: 0;
-            background: linear-gradient(180deg, transparent 50%, var(--bg-dark) 100%);
-            z-index: -1;
+            background: linear-gradient(90deg, rgba(9,10,15,0.95) 0%, rgba(9,10,15,0.75) 55%, rgba(9,10,15,0.5) 100%);
         }
-
-        .hero-content {
+        .gt-hero-inner {
             position: relative;
-            z-index: 10;
-            max-width: 650px;
+            z-index: 1;
+            padding: var(--space-10) 0 var(--space-8);
+            max-width: 680px;
         }
-
-        .badge {
-            background: rgba(139, 92, 246, 0.15);
-            color: #d946ef;
-            padding: 0.4rem 1rem;
-            border-radius: 50px;
-            font-family: var(--font-heading);
-            font-size: 0.7rem;
-            font-weight: 900;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            border: 1px solid rgba(139, 92, 246, 0.3);
-            display: inline-block;
-            margin-bottom: 1.5rem;
-            box-shadow: 0 0 15px rgba(139, 92, 246, 0.1);
-        }
-
-        .hero h1 {
-            font-family: var(--font-heading);
-            font-size: clamp(2.5rem, 6vw, 4.5rem);
-            font-weight: 900;
-            line-height: 1.1;
-            margin-bottom: 1.5rem;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        .hero h1 span {
-            background: var(--primary-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .hero p {
-            font-size: 1.1rem;
-            color: #94a3b8;
-            margin-bottom: 2.5rem;
-            line-height: 1.7;
-        }
-
-        /* Stats Grid */
-        .stats-strip {
-            background: rgba(10, 14, 23, 0.6);
-            border: 1px solid var(--glass-border);
-            border-radius: 20px;
-            backdrop-filter: blur(5px);
-            padding: 2.5rem;
+        .gt-stats-strip {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 2rem;
-            margin-top: -5rem;
-            position: relative;
-            z-index: 20;
-            margin-bottom: 6rem;
-        }
-
-        .stat-item {
-            text-align: center;
-        }
-
-        .stat-item h3 {
-            font-family: var(--font-heading);
-            font-size: 2.5rem;
-            font-weight: 900;
-            background: var(--primary-gradient);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 0.25rem;
-        }
-
-        .stat-item p {
-            font-size: 0.75rem;
-            font-family: var(--font-heading);
-            font-weight: 700;
-            letter-spacing: 2px;
-            color: var(--text-muted);
-            text-transform: uppercase;
-        }
-
-        /* Section Styles */
-        .section {
-            padding: 6rem 0;
-        }
-
-        .section-header {
-            text-align: center;
-            margin-bottom: 4rem;
-        }
-
-        .section-header h2 {
-            font-family: var(--font-heading);
-            font-size: 2.5rem;
-            font-weight: 900;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 0.5rem;
-        }
-
-        .section-header p {
-            color: var(--primary);
-            font-family: var(--font-heading);
-            font-weight: 700;
-            font-size: 0.8rem;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-        }
-
-        /* Roster Card */
-        .roster-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 2rem;
-        }
-
-        .driver-card {
-            background: var(--bg-card);
-            border: 1px solid var(--glass-border);
-            border-radius: 16px;
-            padding: 2rem;
-            text-align: center;
-            transition: var(--transition);
-            position: relative;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 1px;
+            background-color: var(--border-subtle);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
             overflow: hidden;
+            margin-bottom: var(--space-10);
+        }
+        .gt-stat-cell {
+            background-color: var(--surface-base);
+            padding: var(--space-5);
             display: flex;
             flex-direction: column;
-            justify-content: space-between;
-            min-height: 250px;
+            gap: 0.25rem;
         }
-
-        .driver-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 4px;
-            background: var(--primary-gradient);
-            opacity: 0.3;
-            transition: var(--transition);
-        }
-
-        .driver-card:hover {
-            transform: translateY(-5px);
-            border-color: var(--primary);
-            box-shadow: 0 10px 30px rgba(139, 92, 246, 0.15);
-        }
-
-        .driver-card:hover::before {
-            opacity: 1;
-        }
-
-        .driver-avatar {
-            width: 70px;
-            height: 70px;
-            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1) 0%, rgba(217, 70, 239, 0.1) 100%);
-            border: 1px solid rgba(139, 92, 246, 0.3);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 1.5rem;
-            color: var(--primary);
-            font-weight: 900;
-            font-size: 1.5rem;
-            font-family: var(--font-heading);
-        }
-
-        .driver-name {
-            font-family: var(--font-heading);
-            font-size: 1.2rem;
-            font-weight: 900;
-            color: #fff;
-            margin-bottom: 0.25rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .driver-role {
-            font-family: var(--font-heading);
-            font-size: 0.65rem;
-            font-weight: 900;
-            color: var(--primary);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-bottom: 1.5rem;
-        }
-
-        .driver-stats-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            border-top: 1px solid rgba(255,255,255,0.05);
-            padding-top: 1rem;
-            gap: 1rem;
-        }
-
-        .driver-stat-box {
-            text-align: center;
-        }
-
-        .driver-stat-box span {
-            display: block;
-        }
-
-        .driver-stat-box .lbl {
-            font-size: 0.65rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            font-family: var(--font-heading);
-            letter-spacing: 1px;
-        }
-
-        .driver-stat-box .val {
-            font-size: 1rem;
+        .gt-stat-val {
+            font-family: var(--font-display);
+            font-size: 2rem;
             font-weight: 800;
-            color: #fff;
-            font-family: var(--font-heading);
+            color: var(--ink-primary);
+            line-height: 1;
         }
-
-        /* Footer */
-        footer {
-            background: #040507;
-            border-top: 1px solid var(--glass-border);
-            padding: 4rem 0 2rem;
-            text-align: center;
-        }
-
-        .footer-logo {
-            font-family: var(--font-heading);
-            font-weight: 900;
-            font-size: 1.5rem;
-            text-transform: uppercase;
-            letter-spacing: 3px;
-            color: #fff;
-            margin-bottom: 1.5rem;
-        }
-
-        .footer-links {
-            display: flex;
-            justify-content: center;
-            gap: 3rem;
-            margin-bottom: 2.5rem;
-            list-style: none;
-        }
-
-        .footer-links a {
-            text-decoration: none;
-            color: var(--text-muted);
-            font-family: var(--font-heading);
-            font-size: 0.75rem;
+        .gt-stat-lbl {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
             font-weight: 700;
-            letter-spacing: 1.5px;
+            letter-spacing: 0.08em;
             text-transform: uppercase;
-            transition: var(--transition);
+            color: var(--ink-muted);
         }
-
-        .footer-links a:hover {
-            color: var(--primary);
+        .gt-campaigns-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: var(--space-5);
         }
-
-        .socials {
+        .gt-campaign-card {
+            background-color: var(--surface-base);
+            border: 1px solid var(--border-subtle);
+            border-top: 3px solid var(--brand-primary);
+            border-radius: var(--radius-md);
+            padding: var(--space-5);
             display: flex;
-            justify-content: center;
-            gap: 1.5rem;
-            margin-bottom: 2.5rem;
+            flex-direction: column;
+            gap: var(--space-3);
         }
-
-        .socials a {
-            opacity: 0.5;
-            transition: var(--transition);
-        }
-
-        .socials a:hover {
-            opacity: 1;
-            color: var(--primary);
-        }
-
-        .copyright {
-            font-size: 0.8rem;
-            color: var(--text-muted);
-            letter-spacing: 1px;
+        @media (max-width: 900px) {
+            .gt-stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .gt-campaigns-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
 <body>
-
-    <!-- Header Navigation -->
-        <nav id="navbar" class="scrolled">
+    <nav id="navbar" class="scrolled">
         <div class="container nav-content">
             <div class="nav-identity">
-                <a href="index.html" class="logo-brand">
-                    <img src="assets/G_2.png" decoding="async" width="36" height="36" alt="GRiD UP" class="brand-crest-img" style="height: 36px; width: auto; vertical-align: middle;">
+                <a href="index.html" class="logo-brand" aria-label="GRiD UP Sim Racing Home">
+                    <img src="assets/G_2.png" decoding="async" width="32" height="32" alt="GRiD UP" class="brand-crest-img">
                     <div class="brand-text-wrap">
-                        <div class="brand-title"><span class="brand-white">GRID</span> <span class="brand-purple">UP</span></div>
+                        <div class="brand-title"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                         <div class="brand-sub">SIM RACING</div>
                     </div>
                 </a>
-                
-                <div class="nav-squad-status">
-                    <span class="status-beacon-dot"></span>
-                    <span class="status-beacon-text">iRACING SPECIAL EVENTS // ACTIVE</span>
-                </div>
             </div>
 
-            <div class="menu-toggle" aria-label="Toggle navigation">
-                <span></span>
-                <span></span>
-                <span></span>
-            </div>
-
-            <!-- Precision Broadcast Navbar Links -->
             <ul class="nav-links">
-                <li><a href="index.html">HOME</a></li>
-                <li><a href="events.html">CALENDAR</a></li>
-                <li><a href="roster.html">DRIVERS</a></li>
-                <li><a href="trophy-room.html">TROPHY ROOM</a></li>
-                <li><a href="reports.html">REPORTS</a></li>
-                <li><a href="team-app.html">APPLY</a></li>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="events.html">Calendar</a></li>
+                <li><a href="roster.html">Drivers</a></li>
+                <li><a href="trophy-room.html">Trophy Room</a></li>
+                <li><a href="reports.html">Reports</a></li>
+                <li><a href="team-app.html">Apply</a></li>
             </ul>
 
             <div class="nav-actions">
                 <a href="login.html" id="login-link" class="btn-nav-login" title="Driver Portal">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                    <span>DRIVER LOGIN</span>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Driver Login</span>
                 </a>
-                <a href="results.html" class="btn-nav-join" title="Official Results">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.45 1-1 1H7v2h10v-2h-2c-.55 0-1-.45-1-1v-2.34c3.27-.64 5-3.08 5-6.66V4H5v4c0 3.58 1.73 6.02 5 6.66z"></path></svg>
-                    <span>RECENT RESULTS</span>
+                <a href="results.html" class="btn-nav-join" title="Official Race Results">
+                    <span>Results</span>
                 </a>
             </div>
+
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
         </div>
     </nav>
 
-    <!-- Hero Area -->
-    <section id="home" class="hero">
-        <div class="hero-bg">
-            <img src="assets/gt-banner.png" alt="Gran Turismo Racing">
+    <header id="home" class="gt-hero">
+        <div class="gt-hero-bg">
+            <img src="assets/gt-banner.png" alt="Gran Turismo Racing" onerror="this.src='assets/hero-sunset-gt3.jpg'">
         </div>
-        <div class="hero-overlay"></div>
-        <div class="hero-content container">
-            <span class="badge">Gran Turismo Division</span>
-            <h1>The Pursuit of <span>Lap Perfection</span></h1>
-            <p>GRiD UP Gran Turismo is our premier competitive branch. Racing in major global championships, top leagues, and time attack challenges, we push virtual machinery to the limit.</p>
-            <div style="display: flex; gap: 1rem;">
-                <a href="#roster" class="btn btn-primary">Meet The Drivers</a>
-                <a rel="noopener noreferrer" href="https://discord.gg/gridup" target="_blank" class="btn btn-outline">Join Discord</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Stats Strip -->
-    <section class="container">
-        <div class="stats-strip">
-            <div class="stat-item">
-                <h3 id="stat-count">0</h3>
-                <p>Elite Drivers</p>
-            </div>
-            <div class="stat-item">
-                <h3>S / A+</h3>
-                <p>Driver Rating</p>
-            </div>
-            <div class="stat-item">
-                <h3>99.9%</h3>
-                <p>Safety Focus</p>
-            </div>
-            <div class="stat-item">
-                <h3>24/7</h3>
-                <p>Testing Dev</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Roster Section -->
-    <section id="roster" class="section">
+        <div class="gt-hero-scrim"></div>
         <div class="container">
-            <div class="section-header">
-                <h2>Roster Lineup</h2>
-                <p>The virtual pilots of GRiD UP GT</p>
-            </div>
-            
-            <div class="roster-grid" id="gt-roster-grid">
-                <!-- Loaded dynamically -->
-                <div style="grid-column: 1/-1; text-align: center; color: var(--text-muted); padding: 3rem;">
-                    <p>Loading Gran Turismo Roster...</p>
+            <div class="gt-hero-inner">
+                <span class="eyebrow">Gran Turismo Division</span>
+                <h1 class="page-header-title" style="font-size: clamp(2.4rem, 5vw, 3.8rem); margin-bottom: var(--space-3);">Gran Turismo Programme</h1>
+                <p class="page-header-desc" style="margin-bottom: var(--space-6);">
+                    GRiD UP Gran Turismo competes in official Manufacturers Cup, Nations Cup, and community endurance championships — focusing on clean racecraft, tyre strategy, and consistent race pace.
+                </p>
+                <div style="display: flex; gap: var(--space-3); flex-wrap: wrap;">
+                    <a href="#roster" class="btn btn-primary">View Roster</a>
+                    <a rel="noopener noreferrer" href="https://discord.gg/gridup" target="_blank" class="btn btn-secondary">Join Our Community</a>
                 </div>
             </div>
         </div>
-    </section>
+    </header>
 
-    <!-- Leagues Section -->
-    <section id="leagues" class="section" style="background: rgba(10, 14, 23, 0.4); border-top: 1px solid var(--glass-border); border-bottom: 1px solid var(--glass-border);">
+    <main class="container page-main">
+        <!-- Stats Strip -->
+        <div class="gt-stats-strip">
+            <div class="gt-stat-cell">
+                <span class="gt-stat-val" id="stat-count">0</span>
+                <span class="gt-stat-lbl">Division Drivers</span>
+            </div>
+            <div class="gt-stat-cell">
+                <span class="gt-stat-val">S / A+</span>
+                <span class="gt-stat-lbl">Target Rating</span>
+            </div>
+            <div class="gt-stat-cell">
+                <span class="gt-stat-val">GT3 / Gr.3</span>
+                <span class="gt-stat-lbl">Core Category</span>
+            </div>
+            <div class="gt-stat-cell">
+                <span class="gt-stat-val">Weekly</span>
+                <span class="gt-stat-lbl">League Cadence</span>
+            </div>
+        </div>
+
+        <!-- Roster Section -->
+        <section id="roster" style="margin-bottom: var(--space-12);">
+            <div style="margin-bottom: var(--space-5);">
+                <span class="eyebrow">Division Lineup</span>
+                <h2 class="section-title">Gran Turismo Roster</h2>
+            </div>
+
+            <div class="driver-grid" id="gt-roster-grid">
+                <div style="grid-column: 1 / -1; text-align: center; color: var(--ink-muted); padding: var(--space-8); background: var(--surface-base);">
+                    Loading Gran Turismo Roster...
+                </div>
+            </div>
+        </section>
+
+        <!-- League Campaigns -->
+        <section id="leagues">
+            <div style="margin-bottom: var(--space-5);">
+                <span class="eyebrow">Series &amp; Championships</span>
+                <h2 class="section-title">League Campaigns</h2>
+            </div>
+
+            <div class="gt-campaigns-grid">
+                <article class="gt-campaign-card">
+                    <span class="eyebrow" style="margin-bottom: 0;">Official Series</span>
+                    <h3 style="font-size: 1.45rem;">Manufacturers Cup</h3>
+                    <p style="font-size: 0.9rem; color: var(--ink-secondary); line-height: 1.6; flex: 1;">
+                        Drivers represent their chosen automotive marque across seasonal Manufacturer Series rounds requiring disciplined tyre compound calls, fuel management, and steady stint pace.
+                    </p>
+                    <div style="padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 0.72rem; color: var(--status-ok); text-transform: uppercase;">
+                        Status: Active Campaign
+                    </div>
+                </article>
+
+                <article class="gt-campaign-card">
+                    <span class="eyebrow" style="margin-bottom: 0;">Regional Qualifiers</span>
+                    <h3 style="font-size: 1.45rem;">Nations Cup</h3>
+                    <p style="font-size: 0.9rem; color: var(--ink-secondary); line-height: 1.6; flex: 1;">
+                        Competing under national colours in sprint and tactical endurance formats against top-ranked regional qualifiers.
+                    </p>
+                    <div style="padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 0.72rem; color: var(--brand-accent); text-transform: uppercase;">
+                        Status: Seasonal Selection
+                    </div>
+                </article>
+
+                <article class="gt-campaign-card">
+                    <span class="eyebrow" style="margin-bottom: 0;">Community Events</span>
+                    <h3 style="font-size: 1.45rem;">Special Events &amp; Leagues</h3>
+                    <p style="font-size: 0.9rem; color: var(--ink-secondary); line-height: 1.6; flex: 1;">
+                        Organised community endurance cups, manufacturer challenges, and multi-round private championship schedules.
+                    </p>
+                    <div style="padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-muted); text-transform: uppercase;">
+                        Status: Active Weekly
+                    </div>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <footer class="gu-footer">
         <div class="container">
-            <div class="section-header">
-                <h2>League campaigns</h2>
-                <p>Gran Turismo Official Leagues & Championships</p>
-            </div>
-            
-            <div class="roster-grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 2.5rem;">
-                <!-- Card 1 -->
-                <div class="driver-card" style="min-height: 380px; text-align: left; align-items: flex-start; justify-content: flex-start;">
-                    <div style="background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.3); width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; color: var(--primary);">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            <div class="gu-footer-grid">
+                <div>
+                    <div class="gu-footer-brand-row">
+                        <img src="assets/G_2.png" width="26" height="26" alt="GRiD UP" style="height: 26px; width: auto;">
+                        <div class="brand-title" style="font-size: 1.2rem;"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                     </div>
-                    <h3 style="font-family: var(--font-heading); font-size: 1.4rem; font-weight: 900; margin-bottom: 0.5rem; text-transform: uppercase; color: #fff;">Manufacturers Cup</h3>
-                    <p style="font-family: var(--font-heading); font-size: 0.7rem; font-weight: 900; color: var(--primary); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem;">Official Series Campaign</p>
-                    <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.7; margin-bottom: 1.5rem;">
-                        Our drivers represent their chosen automotive brands on the global stage, competing in seasonal Manufacturer Series races requiring strategic tire selection, fuel management, and raw pace.
+                    <p class="gu-footer-desc">
+                        Competitive iRacing endurance organisation fielding multi-car entries across GT3, GTP, and LMP2 Special Events.
                     </p>
-                    <div style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.05); width: 100%; padding-top: 1rem;">
-                        <span style="font-size: 0.7rem; font-family: var(--font-heading); font-weight: 700; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase;">Status: Active Campaign</span>
-                    </div>
                 </div>
 
-                <!-- Card 2 -->
-                <div class="driver-card" style="min-height: 380px; text-align: left; align-items: flex-start; justify-content: flex-start;">
-                    <div style="background: rgba(217, 70, 239, 0.1); border: 1px solid rgba(217, 70, 239, 0.3); width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; color: #d946ef;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                    </div>
-                    <h3 style="font-family: var(--font-heading); font-size: 1.4rem; font-weight: 900; margin-bottom: 0.5rem; text-transform: uppercase; color: #fff;">Nations Cup</h3>
-                    <p style="font-family: var(--font-heading); font-size: 0.7rem; font-weight: 900; color: #d946ef; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem;">National Colors Championship</p>
-                    <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.7; margin-bottom: 1.5rem;">
-                        Flying the flags of their home countries, our virtual athletes battle in highly competitive sprint and tactical endurance formats against top-ranked regional qualifiers.
-                    </p>
-                    <div style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.05); width: 100%; padding-top: 1rem;">
-                        <span style="font-size: 0.7rem; font-family: var(--font-heading); font-weight: 700; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase;">Status: Seasonal Selection</span>
-                    </div>
+                <div>
+                    <div class="gu-footer-col-title">Navigation</div>
+                    <ul class="gu-footer-links">
+                        <li><a href="events.html">Race Calendar</a></li>
+                        <li><a href="results.html">Official Results</a></li>
+                        <li><a href="roster.html">Driver Roster</a></li>
+                        <li><a href="trophy-room.html">Trophy Room</a></li>
+                        <li><a href="reports.html">Race Reports</a></li>
+                        <li><a href="team-app.html">Apply to Team</a></li>
+                        <li><a href="login.html">Driver Portal</a></li>
+                        <li><a href="shop.html">Team Store</a></li>
+                    </ul>
                 </div>
 
-                <!-- Card 3 -->
-                <div class="driver-card" style="min-height: 380px; text-align: left; align-items: flex-start; justify-content: flex-start;">
-                    <div style="background: rgba(14, 165, 233, 0.1); border: 1px solid rgba(14, 165, 233, 0.3); width: 60px; height: 60px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 1.5rem; color: #0ea5e9;">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                <div>
+                    <div class="gu-footer-col-title">Community &amp; Broadcast</div>
+                    <div class="gu-footer-socials">
+                        <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-social-btn" aria-label="Discord">
+                            <svg width="15" height="15" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+                            <span>Discord</span>
+                        </a>
+                        <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" class="gu-social-btn" aria-label="YouTube">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
+                            <span>GRiD UP TV</span>
+                        </a>
                     </div>
-                    <h3 style="font-family: var(--font-heading); font-size: 1.4rem; font-weight: 900; margin-bottom: 0.5rem; text-transform: uppercase; color: #fff;">Special Events</h3>
-                    <p style="font-family: var(--font-heading); font-size: 0.7rem; font-weight: 900; color: #0ea5e9; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 1rem;">Community Tournaments</p>
-                    <p style="color: var(--text-muted); font-size: 0.95rem; line-height: 1.7; margin-bottom: 1.5rem;">
-                        Participating in custom community leagues, manufacturer challenges, and seasonal endurance cups designed by top leagues globally.
-                    </p>
-                    <div style="margin-top: auto; border-top: 1px solid rgba(255,255,255,0.05); width: 100%; padding-top: 1rem;">
-                        <span style="font-size: 0.7rem; font-family: var(--font-heading); font-weight: 700; letter-spacing: 1px; color: var(--text-muted); text-transform: uppercase;">Status: Active Weekly</span>
-                    </div>
+                    <p style="font-size: 0.8rem; color: var(--ink-muted);">All race times convert automatically to your local time zone.</p>
                 </div>
             </div>
-        </div>
-    </section>
 
-    <!-- Footer -->
-        <!-- Mockup Footer -->
-        <!-- Mockup Footer -->
-    <footer class="mockup-footer">
-        <div class="container mockup-footer-container">
-            <div class="footer-left">
-                <div class="footer-brand">
-                    <span class="brand-white">GRID</span> <span class="brand-purple">UP</span>
-                    <span class="footer-sub">SIM RACING</span>
-                </div>
-                <p class="footer-desc">Competitive iRacing Endurance Squad</p>
-            </div>
-
-            <div class="footer-center">
-                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="bizare-credits">Created by BiZaRe</a>
-                <div class="footer-motto">DRIVE / STRATEGISE / ACHIEVE</div>
-            </div>
-
-            <div class="footer-right">
-                <div class="footer-socials">
-                    <a href="https://discord.gg/gridup" target="_blank" rel="noopener" aria-label="Discord">
-                        <svg width="22" height="22" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-                    </a>
-                    <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" aria-label="YouTube">
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                    </a>
-                </div>
-                <p class="copyright-text">&copy; 2026 GRiD UP SIM RACING. ALL RIGHTS RESERVED.</p>
+            <div class="gu-footer-bottom">
+                <span>&copy; 2026 GRiD UP Sim Racing. All rights reserved.</span>
+                <span class="gu-footer-motto">DRIVE / STRATEGISE / ACHIEVE</span>
+                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="gu-footer-credit">Powered by BiZaRe</a>
             </div>
         </div>
     </footer>
 
-    <!-- Firebase Services -->
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+    <script defer src="script.js?v=20261205v1"></script>
+    <script defer src="js/auth.js?v=20261206v1"></script>
     <script>
-        const firebaseConfig = {
-            apiKey: "AIzaSyAomPdMD_IrBw52m0Nc2l-cuDKNmH_qqAk",
-            authDomain: "grid-up.firebaseapp.com",
-            projectId: "grid-up",
-            storageBucket: "grid-up.firebasestorage.app",
-            messagingSenderId: "649006432736",
-            appId: "1:649006432736:web:5220f500a5e53cb7276b85"
-        };
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
-
         document.addEventListener('DOMContentLoaded', async () => {
             const grid = document.getElementById('gt-roster-grid');
+            let attempts = 0;
+            while (typeof db === 'undefined' && attempts < 30) {
+                await new Promise(r => setTimeout(r, 150));
+                attempts++;
+            }
+            if (typeof db === 'undefined') {
+                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--ink-muted);padding:3rem;background:var(--surface-base);">Unable to connect to roster database.</div>';
+                return;
+            }
+
             try {
-                // Query drivers with category: "Gran Turismo" or similar
                 const snap = await db.collection("drivers")
                                       .where("category", "==", "Gran Turismo")
                                       .orderBy("name")
                                       .get();
-                
-                // Fallback query if no category match
+
                 let driversDocs = snap.docs;
                 if (snap.empty) {
-                    // Fallback to searching endurance/pro roles that might contain "GT" keywords, 
-                    // or just get all drivers and filter client-side.
                     const allSnap = await db.collection("drivers").orderBy("name").get();
                     driversDocs = allSnap.docs.filter(doc => {
                         const d = doc.data();
@@ -644,50 +324,44 @@
                 document.getElementById('stat-count').textContent = driversDocs.length;
 
                 if (driversDocs.length === 0) {
-                    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--text-muted);padding:3rem;"><p>No Gran Turismo roster drivers registered yet.</p></div>';
+                    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--ink-muted);padding:3rem;background:var(--surface-base);">No Gran Turismo roster drivers registered yet.</div>';
                     return;
                 }
 
                 grid.innerHTML = '';
-                function escapeHtml(str) {
-                    if (str === null || str === undefined) return '';
-                    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-                }
+                const esc = typeof escapeHtml === 'function' ? escapeHtml : (str => String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
 
                 driversDocs.forEach(doc => {
                     const d = doc.data();
-                    const initials = d.name ? d.name.split(' ').map(n => n[0]).join('').substring(0,2).toUpperCase() : 'GT';
+                    const initials = d.name ? d.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'GT';
                     const rating = d.rating || 'A';
                     const safety = d.safety || 'S';
 
                     const card = document.createElement('div');
                     card.className = 'driver-card';
                     card.innerHTML = `
-                        <div>
-                            <div class="driver-avatar">${escapeHtml(initials)}</div>
-                            <h3 class="driver-name">${escapeHtml(d.name)}</h3>
-                            <p class="driver-role">${escapeHtml(d.role || 'Gran Turismo Driver')}</p>
+                        <div class="driver-card-head">
+                            <div class="driver-card-ident">
+                                <span class="driver-crest">${esc(initials)}</span>
+                                <div style="min-width:0;">
+                                    <h3>${esc(d.name)}</h3>
+                                    <p class="role">${esc(d.role || 'Gran Turismo Driver')}</p>
+                                </div>
+                            </div>
+                            <span class="d-stat-sr lic-a">SR ${esc(safety)}</span>
                         </div>
-                        <div class="driver-stats-row">
-                            <div class="driver-stat-box">
-                                <span class="lbl">DR</span>
-                                <span class="val" style="color: var(--primary);">${escapeHtml(rating)}</span>
-                            </div>
-                            <div class="driver-stat-box">
-                                <span class="lbl">SR</span>
-                                <span class="val" style="color: var(--secondary);">${escapeHtml(safety)}</span>
-                            </div>
+                        <div class="driver-primary-metric">
+                            <span class="driver-primary-label">Driver Rating</span>
+                            <span class="driver-primary-val">${esc(rating)}</span>
                         </div>
                     `;
                     grid.appendChild(card);
                 });
             } catch (err) {
                 console.error("Error loading roster:", err);
-                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--secondary);padding:3rem;"><p>Error loading Gran Turismo roster.</p></div>';
+                grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:var(--status-danger);padding:3rem;background:var(--surface-base);">Error loading Gran Turismo roster.</div>';
             }
         });
     </script>
 </body>
 </html>
-
-
