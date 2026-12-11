@@ -469,6 +469,19 @@ function loginWithDiscord() {
     });
 }
 
+if (typeof document !== 'undefined' && !window._navAuthDropdownBound) {
+    window._navAuthDropdownBound = true;
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('.nav-auth-mobile-menu.active').forEach((menu) => {
+            if (!menu.contains(e.target)) {
+                menu.classList.remove('active');
+                const btn = menu.querySelector('.nav-auth-mobile-trigger');
+                if (btn) btn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+}
+
 // Update UI based on Login State
 async function updateAuthUI(user, isTentative = false) {
     const loginBtn = document.getElementById('login-link');
@@ -513,19 +526,33 @@ async function updateAuthUI(user, isTentative = false) {
             if (!container) {
                 container = document.createElement('div');
                 container.id = "navbar-user-ui";
-                container.style.display = "flex";
-                container.style.alignItems = "center";
-                container.style.gap = "8px";
+                container.className = "navbar-user-ui";
+            } else {
+                container.className = "navbar-user-ui";
             }
 
-            const btnBase = "padding: 0.45rem 0.9rem; font-size: 0.72rem; font-family: 'Space Grotesk', sans-serif; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; text-decoration: none; border-radius: 6px; white-space: nowrap; transition: all 0.2s ease;";
             const adminUrl = path.includes('m2rc') ? `${basePath}m2rc-admin.html` : `${basePath}admin.html`;
-            const adminLink = IS_ADMIN ? `<a href="${adminUrl}" id="navbar-admin-btn" style="${btnBase} background: rgba(255,59,48,0.12); border: 1px solid rgba(255,59,48,0.4); color: #FF6B6B;">Admin</a>` : '';
-            const portalLink = `<a href="${basePath}portal.html" id="navbar-portal-btn" style="position: relative; ${btnBase} background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.2); color: #FFFFFF;">Portal<span id="portal-badge" style="display: ${PORTAL_HAS_UNREAD ? 'block' : 'none'}; position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background-color: #ff3b30; border-radius: 50%; border: 1px solid #fff; box-shadow: 0 0 4px rgba(255,59,48,0.6);"></span></a>`;
-            const profileLink = `<a href="${basePath}profile.html" style="${btnBase} background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.2); color: #FFFFFF;">Profile</a>`;
-            const logoutBtn = `<a href="#" onclick="if(confirm('Logout?')) firebase.auth().signOut()" style="${btnBase} background: rgba(15,23,42,0.8); border: 1px solid rgba(255,255,255,0.15); color: #E2E8F0; display: inline-flex; align-items: center; gap: 6px;"><img src="${escapeHtml(avatar)}" alt="User Avatar" style="width: 18px; height: 18px; border-radius: 50%; vertical-align: middle; object-fit: cover; border: 1px solid rgba(255,255,255,0.3);"> Logout</a>`;
+            const adminLink = IS_ADMIN ? `<a href="${adminUrl}" id="navbar-admin-btn" class="nav-auth-btn nav-auth-btn--admin">Admin</a>` : '';
+            const portalLink = `<a href="${basePath}portal.html" id="navbar-portal-btn" class="nav-auth-btn nav-auth-btn--portal">Portal<span id="portal-badge" class="nav-portal-badge" style="display: ${PORTAL_HAS_UNREAD ? 'block' : 'none'};"></span></a>`;
+            const profileLink = `<a href="${basePath}profile.html" class="nav-auth-btn nav-auth-btn--desktop">Profile</a>`;
+            const logoutBtn = `<a href="#" onclick="if(confirm('Logout?')) firebase.auth().signOut(); return false;" class="nav-auth-btn nav-auth-btn--desktop nav-auth-btn--logout"><img src="${escapeHtml(avatar)}" alt="User Avatar" class="nav-auth-avatar"><span>Logout</span></a>`;
+            const mobileAccountMenu = `
+                <div class="profile-dropdown nav-auth-mobile-menu">
+                    <button type="button" class="profile-trigger nav-auth-mobile-trigger" aria-label="Account menu" aria-expanded="false" onclick="const p=this.closest('.profile-dropdown'); const open=p.classList.toggle('active'); this.setAttribute('aria-expanded', open ? 'true' : 'false');">
+                        <img src="${escapeHtml(avatar)}" alt="User Avatar" class="nav-avatar">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="dropdown-menu">
+                        <a href="${basePath}profile.html" class="dropdown-item">Driver Profile</a>
+                        <a href="${basePath}portal.html" class="dropdown-item">Driver Portal</a>
+                        ${IS_ADMIN ? `<a href="${adminUrl}" class="dropdown-item">Admin Console</a>` : ''}
+                        <div class="dropdown-divider"></div>
+                        <button type="button" class="dropdown-item logout-item" onclick="if(confirm('Logout?')) firebase.auth().signOut();">Logout</button>
+                    </div>
+                </div>
+            `;
 
-            container.innerHTML = `${adminLink}${portalLink}${profileLink}${logoutBtn}`;
+            container.innerHTML = `${adminLink}${portalLink}${profileLink}${logoutBtn}${mobileAccountMenu}`;
             navActions.innerHTML = '';
             navActions.appendChild(container);
         }
