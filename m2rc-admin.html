@@ -15,89 +15,124 @@
     <title>M2RC Admin Dashboard — GRiD UP Esports</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="assets/G_2.png">
+    <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
+    <link rel="stylesheet" href="css/core.css?v=20261211v1">
+    <link rel="stylesheet" href="css/ops.css?v=20261211v1">
+    <link rel="stylesheet" href="css/admin.css?v=20261211v1">
     <style>
       :root {
-        --bg:#060810; --card:rgba(255,255,255,0.028); --border:rgba(168,85,247,0.14);
-        --purple:#A855F7; --pd:#7C3AED; --pl:#C084FC; --gold:#FFB800; --red:#E21B23;
-        --text:#F1F5F9; --sub:#94A3B8; --muted:#475569;
-        --fh:'Space Grotesk',sans-serif; --fb:'Outfit',sans-serif;
-        --r:16px; --rs:8px; --tr:all 0.2s ease;
+        --bg: var(--surface-canvas); --card: var(--surface-base); --border: var(--border-subtle);
+        --purple: var(--brand-primary); --pd: var(--brand-primary-hover); --pl: var(--brand-accent);
+        --gold: var(--podium-p1); --red: var(--status-danger);
+        --text: var(--ink-primary); --sub: var(--ink-secondary); --muted: var(--ink-muted);
+        --fh: var(--font-display); --fb: var(--font-sans);
+        --r: var(--radius-md); --rs: var(--radius-sm); --tr: all 0.18s ease;
       }
-      *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-      body{background:var(--bg);color:var(--text);font-family:var(--fb);font-size:1rem;line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh;}
-      body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(168,85,247,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(168,85,247,0.025) 1px,transparent 1px);background-size:64px 64px;pointer-events:none;z-index:0;}
-      body>*{position:relative;z-index:1;}
-      a{color:inherit;text-decoration:none;}
-      input,select,textarea,button{font-family:var(--fb);}
-      .topbar{height:3px;background:linear-gradient(90deg,#1C69D4 0%,#A855F7 50%,#E21B23 100%);width:100%;}
-      .admin-nav{position:sticky;top:0;z-index:200;background:rgba(6,8,16,0.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);}
-      .nav-inner{max-width:1400px;margin:0 auto;padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between;}
-      .nav-logo{display:flex;align-items:center;gap:10px;}
-      .nav-badge{width:34px;height:34px;background:linear-gradient(135deg,var(--pd),var(--purple));border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--fh);font-weight:900;font-size:0.75rem;color:#fff;box-shadow:0 0 16px rgba(168,85,247,0.4);}
-      .container{max-width:1400px;margin:0 auto;padding:2.5rem 2rem 5rem;}
-      .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0.5rem 1rem;border-radius:var(--rs);font-family:var(--fh);font-size:0.75rem;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;cursor:pointer;border:1px solid;transition:var(--tr);white-space:nowrap;}
-      .btn-purple{background:linear-gradient(135deg,var(--pd),var(--purple));color:#fff;border-color:transparent;box-shadow:0 0 16px rgba(168,85,247,0.3);}
-      .btn-purple:hover{transform:translateY(-1px);box-shadow:0 0 24px rgba(168,85,247,0.5);}
-      .btn-green{background:rgba(34,197,94,0.14);color:#4ade80;border-color:rgba(34,197,94,0.3);}
-      .btn-green:hover{background:rgba(34,197,94,0.25);}
-      .btn-red{background:rgba(226,27,35,0.14);color:#ff4455;border-color:rgba(226,27,35,0.3);}
-      .btn-red:hover{background:rgba(226,27,35,0.25);}
-      .btn-outline{background:rgba(255,255,255,0.04);color:var(--sub);border-color:rgba(255,255,255,0.1);}
-      .btn-outline:hover{background:rgba(255,255,255,0.08);color:#fff;}
-      .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.75rem;backdrop-filter:blur(20px);margin-bottom:1.5rem;}
-      .tab-bar{display:flex;gap:0.5rem;margin-bottom:2rem;border-bottom:1px solid rgba(255,255,255,0.06);padding-bottom:0.75rem;overflow-x:auto;}
-      .tab-btn{padding:0.55rem 1.1rem;border-radius:8px;font-family:var(--fh);font-size:0.75rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--sub);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);cursor:pointer;transition:var(--tr);white-space:nowrap;}
-      .tab-btn:hover{color:#fff;background:rgba(255,255,255,0.08);}
-      .tab-btn.active{color:var(--pl);background:rgba(168,85,247,0.14);border-color:rgba(168,85,247,0.32);box-shadow:0 0 16px rgba(168,85,247,0.18);}
+      .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0.5rem 0.95rem;border-radius:var(--radius-sm);font-family:var(--font-sans);font-size:0.75rem;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;cursor:pointer;border:1px solid transparent;transition:var(--tr);white-space:nowrap;}
+      .btn-green{background:rgba(34,197,94,0.12);color:var(--status-ok);border-color:rgba(34,197,94,0.35);}
+      .btn-green:hover{background:rgba(34,197,94,0.22);}
+      .btn-red{background:rgba(239,68,68,0.12);color:var(--status-danger);border-color:rgba(239,68,68,0.35);}
+      .btn-red:hover{background:rgba(239,68,68,0.22);}
       .panel{display:none;}
       .panel.active{display:block;}
-      .table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--card);}
-      table{width:100%;border-collapse:collapse;font-family:var(--fh);font-size:0.84rem;}
-      th{padding:1rem 1.2rem;font-size:0.6rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--muted);text-align:left;border-bottom:1px solid rgba(168,85,247,0.14);}
-      td{padding:0.85rem 1.2rem;border-bottom:1px solid rgba(255,255,255,0.03);color:var(--text);vertical-align:middle;}
-      tr:last-child td{border-bottom:none;}
-      .form-group{margin-bottom:1rem;}
-      label{display:block;font-family:var(--fh);font-size:0.62rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--sub);margin-bottom:0.4rem;}
-      input,select,textarea{width:100%;background:rgba(0,0,0,0.4);border:1px solid rgba(168,85,247,0.18);border-radius:var(--rs);color:#fff;padding:0.65rem 0.9rem;font-family:var(--fb);font-size:0.9rem;outline:none;transition:var(--tr);}
-      input:focus,select:focus,textarea:focus{border-color:var(--purple);box-shadow:0 0 0 3px rgba(168,85,247,0.12);}
-      select option{background:#161926;color:#fff;}
-      .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-family:var(--fh);font-size:0.58rem;font-weight:800;letter-spacing:1px;text-transform:uppercase;}
-      .badge-pending{background:rgba(255,184,0,0.12);color:var(--gold);border:1px solid rgba(255,184,0,0.25);}
-      .badge-approved{background:rgba(34,197,94,0.12);color:#4ade80;border:1px solid rgba(34,197,94,0.25);}
-      .badge-rejected{background:rgba(226,27,35,0.12);color:#ff4455;border:1px solid rgba(226,27,35,0.25);}
-      #access-denied{display:none;text-align:center;padding:8rem 2rem;}
+      .form-group{margin-bottom:0.85rem;}
+      label{display:block;font-family:var(--font-mono);font-size:0.64rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-muted);margin-bottom:0.35rem;}
+      input,select,textarea{width:100%;background:var(--surface-canvas);border:1px solid var(--border-default);border-radius:var(--radius-sm);color:var(--ink-primary);padding:0.55rem 0.8rem;font-family:var(--font-sans);font-size:0.86rem;outline:none;transition:var(--tr);}
+      input:focus,select:focus,textarea:focus{border-color:var(--brand-accent);}
+      select option{background:var(--surface-elevated);color:var(--ink-primary);}
+      .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:var(--radius-xs);font-family:var(--font-mono);font-size:0.62rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;}
+      .badge-pending{background:rgba(245,158,11,0.12);color:var(--status-warn);border:1px solid rgba(245,158,11,0.3);}
+      .badge-approved{background:rgba(34,197,94,0.12);color:var(--status-ok);border:1px solid rgba(34,197,94,0.3);}
+      .badge-rejected{background:rgba(239,68,68,0.12);color:var(--status-danger);border:1px solid rgba(239,68,68,0.3);}
+      #access-denied{display:none;}
     </style>
 </head>
-<body>
-<div class="topbar"></div>
-<nav class="admin-nav">
-  <div class="nav-inner">
-    <div class="nav-logo">
-      <div class="nav-badge">M2</div>
-      <div>
-        <span style="font-family:var(--fh);font-weight:900;font-size:0.95rem;color:#fff;">M2RC Admin Dashboard</span>
-        <span style="display:block;font-size:0.58rem;color:var(--pl);letter-spacing:2px;font-weight:700;text-transform:uppercase;">GRiD UP Esports League Control</span>
-      </div>
-    </div>
-    <a href="m2rc.html" class="btn btn-outline">&#8592; Back to M2RC Website</a>
-  </div>
-</nav>
+<body class="m2rc-admin-page ops-page">
+    <nav id="navbar" class="scrolled">
+        <div class="container nav-content">
+            <div class="nav-identity">
+                <a href="index.html" class="logo-brand" aria-label="GRiD UP Sim Racing Home">
+                    <img src="assets/G_2.png" decoding="async" width="32" height="32" alt="GRiD UP" class="brand-crest-img">
+                    <div class="brand-text-wrap">
+                        <div class="brand-title"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
+                        <div class="brand-sub">SIM RACING</div>
+                    </div>
+                </a>
+            </div>
 
-<div id="access-denied" class="container">
-  <div class="card" style="max-width:500px;margin:0 auto;text-align:center;padding:3rem;">
-    <h2 style="font-family:var(--fh);color:#ff4455;margin-bottom:0.5rem;">Access Denied</h2>
-    <p style="color:var(--sub);margin-bottom:1.5rem;font-size:0.9rem;">You must be logged in as a GRiD UP administrator to access the M2RC League Control Panel.</p>
+            <ul class="nav-links">
+                <li><a href="index.html">Home</a></li>
+                <li><a href="events.html">Calendar</a></li>
+                <li><a href="roster.html">Drivers</a></li>
+                <li><a href="trophy-room.html">Trophy Room</a></li>
+                <li><a href="reports.html">Reports</a></li>
+                <li><a href="team-app.html">Apply</a></li>
+            </ul>
+
+            <div class="nav-actions">
+                <a href="login.html" id="login-link" class="btn-nav-login" title="Driver Portal">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                    <span>Driver Login</span>
+                </a>
+                <a href="results.html" class="btn-nav-join" title="Official Race Results">
+                    <span>Results</span>
+                </a>
+            </div>
+
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </nav>
+
+    <div class="pitwall-subnav" aria-label="Pitwall Operations Tools">
+        <div class="pitwall-subnav-inner">
+            <span class="pitwall-subnav-label">Pitwall Ops</span>
+            <ul class="pitwall-subnav-links">
+                <li><a href="portal.html">Dashboard</a></li>
+                <li><a href="stints.html">Stints</a></li>
+                <li><a href="fuel.html">Fuel</a></li>
+                <li><a href="telemetry.html">Live Telemetry</a></li>
+                <li><a href="team-telemetry.html">Team Intel</a></li>
+                <li><a href="analysis.html">Lap Analysis</a></li>
+                <li><a href="driver-stats.html">Driver Stats</a></li>
+                <li><a href="admin.html">Admin Console</a></li>
+                <li><a href="m2rc-admin.html" class="active">M2RC League Admin</a></li>
+            </ul>
+        </div>
+    </div>
+
+<div id="access-denied">
+  <div class="access-eyebrow">Restricted League Operations</div>
+  <h2>Access Denied</h2>
+  <p style="color:var(--ink-secondary);margin-bottom:1.5rem;font-size:0.9rem;line-height:1.55;">You must be logged in as a GRiD UP administrator to access the M2RC League Control Panel.</p>
+  <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap;">
     <a href="login.html" class="btn btn-purple">Login as Admin</a>
+    <a href="m2rc.html" class="btn btn-outline">Back to M2RC</a>
   </div>
 </div>
 
-<div id="admin-main" class="container" style="display:none;">
+<div id="admin-main" class="m2rc-admin-shell" style="display:none;">
+  <header class="m2rc-admin-header">
+    <div>
+      <div class="m2rc-admin-eyebrow">GRiD UP Esports // League Control</div>
+      <h1 class="m2rc-admin-title">M2RC Admin Dashboard</h1>
+    </div>
+    <div style="display:flex;gap:0.65rem;flex-wrap:wrap;">
+      <a href="admin.html" class="btn btn-outline">Main Admin Console</a>
+      <a href="m2rc.html" class="btn btn-outline">&#8592; Back to M2RC Website</a>
+    </div>
+  </header>
+
   <div class="tab-bar">
-    <button class="tab-btn active" onclick="switchAdminTab('regs', this)">&#128221; Driver Registrations</button>
-    <button class="tab-btn" onclick="switchAdminTab('schedule', this)">&#128197; Schedule &amp; Weather</button>
-    <button class="tab-btn" onclick="switchAdminTab('results', this)">&#127942; Race Results Entry</button>
-    <button class="tab-btn" onclick="switchAdminTab('stewards', this)">&#9878; Stewarding Panel</button>
+    <button class="tab-btn active" onclick="switchAdminTab('regs', this)">Driver Registrations</button>
+    <button class="tab-btn" onclick="switchAdminTab('schedule', this)">Schedule &amp; Weather</button>
+    <button class="tab-btn" onclick="switchAdminTab('results', this)">Race Results Entry</button>
+    <button class="tab-btn" onclick="switchAdminTab('stewards', this)">Stewarding Panel</button>
   </div>
 
   <!-- REGISTRATIONS -->
@@ -451,6 +486,16 @@
 
   window.addEventListener('DOMContentLoaded',()=>setTimeout(checkAdminAccess,600));
 </script>
+<script defer src="script.js?v=20261211v1"></script>
+<footer class="gu-footer">
+    <div class="container">
+        <div class="gu-footer-bottom">
+            <span>&copy; 2026 GRiD UP Sim Racing. All rights reserved.</span>
+            <span class="gu-footer-motto">DRIVE / STRATEGISE / ACHIEVE</span>
+            <a href="https://bizare.shop/" target="_blank" rel="noopener" class="gu-footer-credit">Powered by BiZaRe</a>
+        </div>
+    </div>
+</footer>
 </body>
 </html>
 
