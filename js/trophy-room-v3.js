@@ -153,27 +153,36 @@ function inferManufacturer(car = '') {
 /**
  * Match track key for outline SVG
  */
-function inferTrackKey(eventId = '', eventName = '') {
-    const s = (eventId + ' ' + eventName).toLowerCase();
-    if (s.includes('spa')) return 'spa';
-    if (s.includes('brands')) return 'brands-hatch';
-    if (s.includes('daytona-500') || s.includes('daytona 500')) return 'daytona-oval';
-    if (s.includes('daytona')) return 'daytona';
-    if (s.includes('nurburgring') || s.includes('nürburgring')) return 'nurburgring';
+function inferTrackKey(eventId = '', eventName = '', trackHint = '') {
+    const s = (eventId + ' ' + eventName + ' ' + trackHint).toLowerCase();
+    if (s.includes('992-endurance') || s.includes('992 endurance') || s.includes('spa') || s.includes('francorchamps')) return 'spa';
+    if (s.includes('brands') || s.includes('ff1600')) return 'brands-hatch';
+    if (s.includes('daytona-500') || s.includes('daytona 500') || s.includes('firecracker')) return 'daytona-oval';
+    if (s.includes('daytona') || s.includes('roar')) return 'daytona';
+    if (s.includes('nurburgring') || s.includes('nürburgring') || s.includes('nordschleife') || /\bnec\b/.test(s) || s.includes('nec-')) return 'nurburgring';
     if (s.includes('monza')) return 'monza';
     if (s.includes('watkins') || s.includes('glen')) return 'watkins-glen';
-    if (s.includes('silverstone')) return 'silverstone';
+    if (s.includes('silverstone') || s.includes('britcar')) return 'silverstone';
     if (s.includes('sebring')) return 'sebring';
-    if (s.includes('road-america') || s.includes('america') || s.includes('elkhart')) return 'road-america';
-    if (s.includes('road-atlanta') || s.includes('atlanta') || s.includes('petit')) return 'road-atlanta';
+    if (s.includes('road-america') || s.includes('road america') || s.includes('elkhart') || s.includes('scca-runoffs') || s.includes('scca runoffs')) return 'road-america';
+    if (s.includes('road-atlanta') || s.includes('road atlanta') || s.includes('petit')) return 'road-atlanta';
     if (s.includes('suzuka')) return 'suzuka';
-    if (s.includes('le-mans') || s.includes('lemans') || s.includes('sarthe')) return 'lemans';
-    if (s.includes('indy-8') || s.includes('indy-road') || s.includes('8 hours of indianapolis')) return 'indy-road';
+    if (s.includes('le-mans') || s.includes('lemans') || s.includes('le mans') || s.includes('sarthe')) return 'lemans';
+    if (s.includes('indy-8') || s.includes('indy-6') || s.includes('indy-road') || s.includes('8 hours of indianapolis') || s.includes('indianapolis road')) return 'indy-road';
     if (s.includes('indy-oval') || s.includes('indy 500') || s.includes('indy-500') || s.includes('brickyard') || s.includes('indy')) return 'indy';
-    if (s.includes('vir') || s.includes('virginia') || s.includes('production-car-challenge')) return 'vir';
-    if (s.includes('bathurst') || s.includes('panorama')) return 'bathurst';
-    if (s.includes('portimao') || s.includes('algarve')) return 'portimao';
-    return 'daytona';
+    if (s.includes('vir') || s.includes('virginia') || s.includes('production-car-challenge') || s.includes('production car challenge')) return 'vir';
+    if (s.includes('bathurst') || s.includes('panorama') || s.includes('sfl-mountain') || s.includes('mountain showdown')) return 'bathurst';
+    if (s.includes('portimao') || s.includes('portimão') || s.includes('algarve')) return 'portimao';
+    if (s.includes('laguna') || s.includes('imsa-classic-500') || s.includes('imsa classic')) return 'laguna-seca';
+    if (s.includes('thruxton')) return 'thruxton';
+    if (s.includes('charlotte') || s.includes('world-600') || s.includes('world 600')) return 'charlotte';
+    if (s.includes('darlington') || s.includes('southern-500') || s.includes('southern 500')) return 'darlington';
+    if (s.includes('homestead')) return 'homestead';
+    if (s.includes('knoxville')) return 'knoxville';
+    if (s.includes('crandon')) return 'crandon';
+    if (s.includes('five-flags') || s.includes('five flags') || s.includes('winter-derby') || s.includes('winter derby')) return 'five-flags';
+    if (s.includes('chili-bowl') || s.includes('chili bowl') || s.includes('tulsa')) return 'chili-bowl';
+    return '';
 }
 
 /**
@@ -182,37 +191,60 @@ function inferTrackKey(eventId = '', eventName = '') {
 function formatEventTitle(eId, evName) {
     if (evName && evName !== eId && !evName.includes('-')) return evName;
     const s = (eId || '').toLowerCase();
+    if (s.includes('992-endurance')) return '992 Endurance Cup';
     if (s.includes('daytona-24')) return 'Daytona 24';
+    if (s.includes('daytona-6h')) return 'Daytona 6 Hour';
+    if (s.includes('daytona-500')) return 'Daytona 500';
     if (s.includes('iracing-roar') || s.includes('roar')) return 'iRacing ROAR';
     if (s.includes('nurburgring')) return '24 Hours of Nürburgring';
     if (s.includes('spa-24h') || s.includes('spa-24hr')) return '24 Hours of Spa';
     if (s.includes('sebring-12h') || s.includes('sebring-12hr')) return '12 Hours of Sebring';
+    if (s.includes('sebring-6h')) return 'Sebring 6 Hour';
     if (s.includes('bathurst-12')) return 'Bathurst 12';
+    if (s.includes('bathurst-1000')) return 'Bathurst 1000';
     if (s.includes('road-america-6h')) return 'Road America 6h';
     if (s.includes('petit-le-mans') || s.includes('petit')) return 'Petit Le Mans (Road Atlanta)';
     if (s.includes('watkins-glen-6h') || s.includes('watkins')) return 'Watkins Glen 6 Hour';
     if (s.includes('suzuka-1000')) return 'Suzuka 1000km';
+    if (s.includes('indy-8h')) return '8 Hours of Indianapolis';
+    if (s.includes('indy-6h')) return 'Indianapolis 6 Hour';
     if (s.includes('indy-500')) return 'INDY 500';
+    if (s.includes('britcar')) return 'Britcar 24 Hour';
+    if (s.includes('portimao')) return 'Portimão 1000';
+    if (s.includes('imsa-classic-500')) return 'IMSA Classic 500';
+    if (s.includes('thruxton')) return '4 Hours of Thruxton';
+    if (s.includes('world-600')) return 'World 600';
+    if (s.includes('production-car-challenge')) return 'Production Car Challenge';
+    if (s.includes('24hrs-le-mans') || s.includes('le-mans')) return '24 Hours of Le Mans';
     return eId.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
 function getEventTargetUrl(eventId = '', eventTitle = '') {
     const e = (eventId + ' ' + (eventTitle || '')).toLowerCase();
+    if (e.includes('992-endurance') || e.includes('992 endurance')) return '/events/992-endurance-cup.html';
     if (e.includes('daytona-24') || (e.includes('daytona') && e.includes('24'))) return '/events/past/daytona-24.html';
     if (e.includes('roar') || e.includes('iracing-roar')) return '/events/past/iracing-roar.html';
     if (e.includes('bathurst-12') || (e.includes('bathurst') && e.includes('12'))) return '/events/past/bathurst-12.html';
     if (e.includes('bathurst-1000') || e.includes('bathurst')) return '/events/bathurst-1000.html';
     if (e.includes('daytona-500')) return '/events/past/daytona-500.html';
+    if (e.includes('firecracker')) return '/events/firecracker-400.html';
     if (e.includes('sebring-12') || e.includes('sebring')) return '/events/past/sebring-12hr.html';
     if (e.includes('road-america') || e.includes('elkhart')) return '/events/road-america-6h.html';
-    if (e.includes('indy-500') || (e.includes('indy') && !e.includes('8h'))) return '/events/indy-500.html';
-    if (e.includes('indy-8h')) return '/events/indy-8h.html';
+    if (e.includes('indy-8') || e.includes('indy-6') || e.includes('8 hours of indianapolis')) return '/events/indy-8h.html';
+    if (e.includes('indy-500') || e.includes('indy')) return '/events/indy-500.html';
     if (e.includes('nurburgring') || e.includes('nürburgring')) return '/events/nurburgring-24h.html';
     if (e.includes('suzuka')) return '/events/suzuka-1000km.html';
     if (e.includes('spa')) return '/events/spa-24hr.html';
     if (e.includes('watkins')) return '/events/watkins-glen-6h.html';
     if (e.includes('petit')) return '/events/petit-le-mans.html';
     if (e.includes('brickyard')) return '/events/brickyard-400.html';
+    if (e.includes('britcar')) return '/events/britcar-24hr.html';
+    if (e.includes('portimao') || e.includes('portimão')) return '/events/portimao-1000.html';
+    if (e.includes('imsa-classic')) return '/events/imsa-classic-500.html';
+    if (e.includes('thruxton')) return '/events/thruxton-4h.html';
+    if (e.includes('world-600')) return '/events/world-600.html';
+    if (e.includes('southern-500')) return '/events/southern-500.html';
+    if (e.includes('production-car-challenge')) return '/events/production-car-challenge.html';
     return `/events/details.html?id=${encodeURIComponent(eventId)}`;
 }
 
@@ -648,6 +680,7 @@ async function loadPodiumResultsFromDatabase(options = {}) {
                     const data = d.data();
                     eventsMeta[d.id.toLowerCase()] = {
                         title: data.title || data.name || '',
+                        track: data.track || data.trackName || '',
                         date: data.date || '',
                         startDate: data.startDate || ''
                     };
@@ -705,8 +738,12 @@ async function loadPodiumResultsFromDatabase(options = {}) {
                     drivers = ['Alexander Cortez', 'Connor Deasey', 'Jacob Reid', 'Logan Wilt'];
                 }
 
-                const trackK = inferTrackKey(eid, evTitle);
-                const trackObj = (window.TRACK_OUTLINES && window.TRACK_OUTLINES[trackK]) || { name: 'Circuit', length: '5.000 km' };
+                const trackHint = r.trackName || r.track || evInfo.track || '';
+                const trackK = inferTrackKey(eid, evTitle, trackHint);
+                const trackObj = (trackK && window.TRACK_OUTLINES && window.TRACK_OUTLINES[trackK]) || {
+                    name: trackHint || 'Official Circuit',
+                    length: ''
+                };
 
                 let splitStr = '';
                 if (r.split && String(r.split) !== '0' && String(r.split) !== '-') {
@@ -1051,7 +1088,7 @@ function renderFeaturedPodiums() {
                     </div>
 
                     <div class="featured-card-footer">
-                        <span>${escapeHtml(item.trackName)} &middot; ${escapeHtml(item.trackLength)}</span>
+                        <span>${escapeHtml(item.trackName)}${item.trackLength ? ` &middot; ${escapeHtml(item.trackLength)}` : ''}</span>
                         <span style="color: var(--brand-accent);">Details &rarr;</span>
                     </div>
                 </div>
@@ -1217,7 +1254,7 @@ function renderPastPodiums() {
                 </div>
 
                 <div class="featured-card-footer" style="margin-top: auto;">
-                    <span>${escapeHtml(item.trackName)} &middot; ${escapeHtml(item.trackLength)}</span>
+                    <span>${escapeHtml(item.trackName)}${item.trackLength ? ` &middot; ${escapeHtml(item.trackLength)}` : ''}</span>
                     <span style="color: var(--brand-accent);">View &rarr;</span>
                 </div>
             </article>

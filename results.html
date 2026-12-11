@@ -198,7 +198,7 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
-    <script defer src="script.js?v=20261205v1"></script>
+    <script defer src="script.js?v=20261211v1"></script>
     <script defer src="js/auth.js?v=20261206v1"></script>
     <script>
         let ARCHIVE_RESULTS = [];
@@ -206,21 +206,93 @@
 
         const EVENT_TITLE_LOOKUP = {
             'daytona-24': '24 Hours of Daytona',
+            'daytona-24h': '24 Hours of Daytona',
+            'daytona-6h': 'Daytona 6 Hour',
+            'daytona-500': 'Daytona 500',
             'iracing-roar': 'iRacing Roar Before the 24',
             'bathurst-12': 'Bathurst 12 Hour',
+            'bathurst-12h': 'Bathurst 12 Hour',
             'sebring-12hr': '12 Hours of Sebring',
+            'sebring-12h': '12 Hours of Sebring',
+            'sebring-6h': 'Sebring 6 Hour',
+            'imsa-classic-500': 'IMSA Classic 500',
             'nurburgring-24h': '24h Nürburgring',
             'indy-500': 'Indy 500',
+            'world-600': 'World 600',
+            'thruxton-4h': '4 Hours of Thruxton',
             'watkins-glen-6h': 'Watkins Glen 6 Hour',
+            'firecracker-400': 'Firecracker 400',
             'spa-24hr': '24 Hours of Spa',
+            'spa-24h': '24 Hours of Spa',
+            'spa-6hr': 'Spa 6 Hour',
             'road-america-6h': 'Road America 6 Hour',
+            'portimao-1000': 'Portimão 1000',
             'suzuka-1000km': 'Suzuka 1000km',
+            'britcar-24hr': 'Britcar 24 Hour',
             'petit-le-mans': 'Petit Le Mans',
             'bathurst-1000': 'Bathurst 1000',
             'indy-8h': '8 Hours of Indianapolis',
+            'indy-6h': 'Indianapolis 6 Hour',
             '992-endurance-cup': '992 Endurance Cup',
-            'production-car-challenge': 'Production Car Challenge'
+            'production-car-challenge': 'Production Car Challenge',
+            '24hrs-le-mans': '24 Hours of Le Mans',
+            'drive-for-wishes': 'Drive for Wishes Charity'
         };
+
+        const EVENT_TRACK_LOOKUP = {
+            'daytona-24': 'Daytona International Speedway',
+            'daytona-24h': 'Daytona International Speedway',
+            'daytona-6h': 'Daytona International Speedway',
+            'daytona-500': 'Daytona International Speedway (Oval)',
+            'firecracker-400': 'Daytona International Speedway (Oval)',
+            'iracing-roar': 'Daytona International Speedway',
+            'bathurst-12': 'Mount Panorama Circuit',
+            'bathurst-12h': 'Mount Panorama Circuit',
+            'bathurst-1000': 'Mount Panorama Circuit',
+            'sfl-mountain-showdown': 'Mount Panorama Circuit',
+            'sebring-12hr': 'Sebring International Raceway',
+            'sebring-12h': 'Sebring International Raceway',
+            'sebring-6h': 'Sebring International Raceway',
+            'imsa-classic-500': 'WeatherTech Raceway Laguna Seca',
+            'nurburgring-24h': 'Nürburgring Combined',
+            'nec-4hr': 'Nürburgring Combined',
+            'nec-26-w10': 'Nürburgring Combined',
+            'indy-500': 'Indianapolis Motor Speedway (Oval)',
+            'brickyard-400': 'Indianapolis Motor Speedway (Oval)',
+            'indy-8h': 'Indianapolis Motor Speedway (Road Course)',
+            'indy-6h': 'Indianapolis Motor Speedway (Road Course)',
+            'world-600': 'Charlotte Motor Speedway',
+            'thruxton-4h': 'Thruxton Circuit',
+            'watkins-glen-6h': 'Watkins Glen International',
+            'spa-24hr': 'Circuit de Spa-Francorchamps',
+            'spa-24h': 'Circuit de Spa-Francorchamps',
+            'spa-6hr': 'Circuit de Spa-Francorchamps',
+            '992-endurance-cup': 'Circuit de Spa-Francorchamps',
+            'road-america-6h': 'Road America',
+            'scca-runoffs': 'Road America',
+            'portimao-1000': 'Algarve International Circuit',
+            'suzuka-1000km': 'Suzuka International Racing Course',
+            'britcar-24hr': 'Silverstone Circuit',
+            'petit-le-mans': 'Michelin Raceway Road Atlanta',
+            'production-car-challenge': 'Virginia International Raceway',
+            'southern-500': 'Darlington Raceway',
+            'knoxville-nationals': 'Knoxville Raceway',
+            'crandon-championship': 'Crandon International Raceway',
+            'homestead-championship': 'Homestead-Miami Speedway',
+            'ff1600-festival': 'Brands Hatch',
+            'winter-derby': 'Five Flags Speedway',
+            'chili-bowl': 'Tulsa Expo Center',
+            '24hrs-le-mans': 'Circuit des 24 Heures du Mans'
+        };
+
+        function resolveEventTrack(cleanEid, metaTrack, resultTrack) {
+            const explicit = (resultTrack || metaTrack || '').trim();
+            if (explicit) return explicit;
+            const base = cleanEid.replace(/-26$|-25$/, '');
+            if (EVENT_TRACK_LOOKUP[cleanEid]) return EVENT_TRACK_LOOKUP[cleanEid];
+            if (EVENT_TRACK_LOOKUP[base]) return EVENT_TRACK_LOOKUP[base];
+            return '';
+        }
 
         function escHtml(s) {
             if (typeof window.escapeHtml === 'function') return window.escapeHtml(s);
@@ -259,7 +331,7 @@
                 if (carF !== 'ALL' && r.car !== carF) return false;
                 if (RESULTS_FINISH_FILTER === 'PODIUMS' && r.finishNum > 3) return false;
                 if (q) {
-                    const hay = `${r.eventTitle} ${r.teamName} ${r.car} ${r.carClass} ${r.driversText}`.toLowerCase();
+                    const hay = `${r.eventTitle} ${r.trackName} ${r.teamName} ${r.car} ${r.carClass} ${r.driversText}`.toLowerCase();
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -275,7 +347,7 @@
             filtered.forEach(r => {
                 const key = r.eventId || r.eventTitle;
                 if (!groups.has(key)) {
-                    groups.set(key, { title: r.eventTitle, date: r.dateLabel, season: r.season, ts: r.ts, entries: [] });
+                    groups.set(key, { title: r.eventTitle, track: r.trackName, date: r.dateLabel, season: r.season, ts: r.ts, entries: [] });
                 }
                 groups.get(key).entries.push(r);
             });
@@ -291,6 +363,7 @@
                                 <h2 class="event-result-title">${escHtml(g.title)}</h2>
                             </div>
                             <div class="event-result-meta">
+                                ${g.track ? `<span>${escHtml(g.track)}</span><span>&middot;</span>` : ''}
                                 <span>${escHtml(g.date || (g.season + ' Season'))}</span>
                                 <span>&middot;</span>
                                 <span>${g.entries.length} ${g.entries.length === 1 ? 'Entry' : 'Entries'}</span>
@@ -360,6 +433,7 @@
                         const d = doc.data();
                         evMeta[doc.id.toLowerCase()] = {
                             title: d.title || d.name || '',
+                            track: d.track || d.trackName || '',
                             date: d.date || '',
                             startDate: d.startDate || ''
                         };
@@ -378,9 +452,11 @@
                     const cleanEid = eid.toLowerCase();
                     if (cleanEid.startsWith('gtc-')) return;
 
-                    const meta = evMeta[cleanEid] || evMeta[cleanEid.replace(/-26$|-25$/, '')] || {};
-                    let title = meta.title || r.eventName || EVENT_TITLE_LOOKUP[cleanEid] || eid.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                    const baseEid = cleanEid.replace(/-26$|-25$/, '');
+                    const meta = evMeta[cleanEid] || evMeta[baseEid] || evMeta[baseEid + 'r'] || evMeta[baseEid.replace(/h$/, '')] || {};
+                    let title = meta.title || r.eventName || EVENT_TITLE_LOOKUP[cleanEid] || EVENT_TITLE_LOOKUP[baseEid] || eid.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
                     title = title.replace(/N[^\x00-\x7F]?rburgring/i, 'Nürburgring');
+                    const trackName = resolveEventTrack(cleanEid, meta.track, r.trackName || r.track);
 
                     let ts = 0;
                     if (r.timestamp && typeof r.timestamp.toMillis === 'function') ts = r.timestamp.toMillis();
@@ -406,6 +482,7 @@
                     rows.push({
                         eventId: cleanEid || title,
                         eventTitle: title,
+                        trackName,
                         dateLabel: meta.date || (ts ? new Date(ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : `${year} Season`),
                         season: year,
                         ts,

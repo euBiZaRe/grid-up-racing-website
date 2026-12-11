@@ -55,7 +55,7 @@ const EVENT_TRACK_CATALOG = {
     '992-endurance-cup': 'Circuit de Spa-Francorchamps - Grand Prix Pits',
     'winter-derby': 'Five Flags Speedway',
     'chili-bowl': 'Tulsa Expo Center',
-    'production-car-challenge': 'Global Road Courses'
+    'production-car-challenge': 'Virginia International Raceway - Grand Course'
 };
 
 // Track Database with characteristic profiles
@@ -88,6 +88,7 @@ const TRACK_PROFILES = {
     'Homestead Miami Speedway - Oval': { lengthKm: 2.414, baseLapSec: 31.4, highSpeedAero: true, bumpy: false, heavyBraking: false, tireWear: 'Medium', s1Name: 'Turn 1-2', s2Name: 'Backstretch', s3Name: 'Turn 3-4' },
     'Five Flags Speedway': { lengthKm: 0.805, baseLapSec: 16.5, highSpeedAero: false, bumpy: true, heavyBraking: false, tireWear: 'High', s1Name: 'Turn 1-2', s2Name: 'Backstretch', s3Name: 'Turn 3-4' },
     'Tulsa Expo Center': { lengthKm: 0.320, baseLapSec: 11.2, highSpeedAero: false, bumpy: true, heavyBraking: false, tireWear: 'High', s1Name: 'Turn 1-2', s2Name: 'Infield Cushion', s3Name: 'Turn 3-4' },
+    'Virginia International Raceway - Grand Course': { lengthKm: 6.760, baseLapSec: 158.0, highSpeedAero: false, bumpy: true, heavyBraking: true, tireWear: 'Medium', s1Name: 'Horse Shoe / Climbing Esses', s2Name: 'Oak Tree / Patriot', s3Name: 'Roller Coaster / Hog Pen' },
     'Global Road Courses': { lengthKm: 4.500, baseLapSec: 98.0, highSpeedAero: true, bumpy: false, heavyBraking: true, tireWear: 'Medium', s1Name: 'Sector 1', s2Name: 'Sector 2', s3Name: 'Sector 3' }
 };
 

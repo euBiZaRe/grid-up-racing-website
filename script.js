@@ -722,8 +722,12 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
         }
     }
 
+    // Spa-Francorchamps & 992 Endurance Cup
+    if (t.includes('spa') || t.includes('francorchamps') || id.includes('spa') || id.includes('992-endurance')) {
+        return 'assets/tracks/spa.png';
+    }
     // Nürburgring Layouts
-    if (t.includes('nurburg') || t.includes('nürburg') || t.includes('nordschleife') || t.includes('gesamtstrecke') || id.includes('nurburg')) {
+    if (t.includes('nurburg') || t.includes('nürburg') || t.includes('nordschleife') || t.includes('gesamtstrecke') || id.includes('nurburg') || id.includes('nec')) {
         if (t.includes('24h') || t.includes('gesamtstrecke')) return 'assets/tracks/nurburgring-24h.png';
         if (t.includes('vln') || t.includes('nls') || id.includes('vln') || id.includes('nec')) return 'assets/tracks/nurburgring-vln.png';
         if (t.includes('nordschleife')) return 'assets/tracks/nordschleife.png';
@@ -731,39 +735,35 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     }
     // Oulton Park Layouts
     if (t.includes('oulton') || id.includes('oulton')) {
-        if (t.includes('fosters')) return 'assets/tracks/oulton-park/fosters.png';
-        if (t.includes('island')) return 'assets/tracks/oulton-park/island.png';
         return 'assets/tracks/oulton-park.png';
     }
     // Daytona Layouts
-    if (t.includes('daytona') || id.includes('daytona')) {
-        if (t.includes('oval') && !t.includes('road')) return 'assets/tracks/daytona-oval.png';
+    if (t.includes('daytona') || id.includes('daytona') || id.includes('firecracker') || id.includes('roar')) {
+        if ((t.includes('oval') && !t.includes('road')) || id.includes('daytona-500') || id.includes('firecracker')) return 'assets/tracks/daytona-oval.png';
         return 'assets/tracks/daytona.png';
     }
     // Indianapolis Layouts
-    if (t.includes('indy') || t.includes('indianapolis') || id.includes('indy')) {
-        if (t.includes('oval') && !t.includes('road')) return 'assets/tracks/indy-oval.png';
+    if (t.includes('indy') || t.includes('indianapolis') || id.includes('indy') || id.includes('brickyard')) {
+        if (id.includes('indy-8') || id.includes('indy-6') || t.includes('road')) return 'assets/tracks/indy-road-course.png';
+        if (t.includes('oval') || id.includes('indy-500') || id.includes('brickyard')) return 'assets/tracks/indy-oval.png';
         return 'assets/tracks/indy-road-course.png';
     }
     // Watkins Glen Layouts
     if (t.includes('watkins') || id.includes('watkins')) {
-        if (t.includes('cup') || t.includes('nascar')) return 'assets/tracks/watkins-glen/cup.png';
         return 'assets/tracks/watkins-glen-boot.png';
     }
     // Silverstone Layouts
-    if (t.includes('silverstone') || id.includes('silverstone')) {
+    if (t.includes('silverstone') || id.includes('silverstone') || id.includes('britcar')) {
         if (t.includes('national')) return 'assets/tracks/silverstone/national.png';
         if (t.includes('international')) return 'assets/tracks/silverstone/international.png';
         return 'assets/tracks/silverstone.png';
     }
     // Brands Hatch Layouts
-    if (t.includes('brands hatch') || id.includes('brands-hatch')) {
-        if (t.includes('indy')) return 'assets/tracks/brands-hatch/indy.png';
+    if (t.includes('brands hatch') || id.includes('brands-hatch') || id.includes('ff1600')) {
         return 'assets/tracks/brands-hatch.png';
     }
     // Le Mans Layouts
-    if (t.includes('lemans') || t.includes('le mans') || id.includes('lemans')) {
-        if (t.includes('bugatti')) return 'assets/tracks/lemans/bugatti.png';
+    if (t.includes('lemans') || t.includes('le mans') || id.includes('lemans') || id.includes('le-mans')) {
         return 'assets/tracks/lemans.png';
     }
     // Suzuka Layouts
@@ -779,20 +779,18 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     }
     // Road Atlanta Layouts
     if (t.includes('road atlanta') || t.includes('petit le mans') || id.includes('petit-le-mans')) {
-        if (t.includes('short')) return 'assets/tracks/road-atlanta/short.png';
         return 'assets/tracks/road-atlanta.png';
     }
     // Portimão
-    if (t.includes('portimao') || t.includes('algarve') || id.includes('portimao')) {
-        if (t.includes('chicane')) return 'assets/tracks/portimao/chicane.png';
+    if (t.includes('portimao') || t.includes('portimão') || t.includes('algarve') || id.includes('portimao')) {
         return 'assets/tracks/portimao.png';
     }
     // Road America
-    if (t.includes('road america') || id.includes('road-america')) {
+    if (t.includes('road america') || id.includes('road-america') || id.includes('scca-runoffs')) {
         return 'assets/tracks/road-america.png';
     }
     // Bathurst
-    if (t.includes('bathurst') || t.includes('mount panorama') || id.includes('bathurst')) {
+    if (t.includes('bathurst') || t.includes('mount panorama') || id.includes('bathurst') || id.includes('sfl-mountain')) {
         return 'assets/tracks/bathurst.png';
     }
     // Monza
@@ -801,8 +799,7 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     }
     // Catalunya / Barcelona
     if (t.includes('catalunya') || t.includes('barcelona') || id.includes('catalunya')) {
-        if (t.includes('national')) return 'assets/tracks/catalunya/national.png';
-        return 'assets/tracks/catalunya/gp.png';
+        return 'assets/tracks/barcelona.png';
     }
     // Imola
     if (t.includes('imola') || id.includes('imola')) {
@@ -810,7 +807,6 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     }
     // COTA
     if (t.includes('cota') || t.includes('circuit of the americas') || id.includes('cota')) {
-        if (t.includes('national')) return 'assets/tracks/cota/national.png';
         return 'assets/tracks/cota/gp.png';
     }
     // Interlagos
@@ -818,12 +814,16 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
         return 'assets/tracks/interlagos/gp.png';
     }
     // Laguna Seca
-    if (t.includes('laguna') || id.includes('laguna')) {
-        return 'assets/tracks/laguna-seca/full.png';
+    if (t.includes('laguna') || id.includes('laguna') || id.includes('imsa-classic')) {
+        return 'assets/tracks/lagunaseca.png';
+    }
+    // Thruxton
+    if (t.includes('thruxton') || id.includes('thruxton')) {
+        return 'assets/tracks/thruxton.png';
     }
     // Red Bull Ring
     if (t.includes('red bull ring') || t.includes('spielberg') || id.includes('red-bull-ring')) {
-        return 'assets/tracks/red-bull-ring/gp.png';
+        return 'assets/tracks/spielberg.png';
     }
     // Hockenheim
     if (t.includes('hockenheim') || id.includes('hockenheim')) {
@@ -834,7 +834,7 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
         return 'assets/tracks/fuji/gp.png';
     }
     // VIR
-    if (t.includes('vir') || t.includes('virginia') || id.includes('vir')) {
+    if (t.includes('vir') || t.includes('virginia') || id.includes('vir') || id.includes('production-car-challenge')) {
         if (t.includes('grand') || id.includes('production-car-challenge')) {
             return 'assets/tracks/virginia/2022-grand.png';
         }
@@ -842,11 +842,11 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     }
     // Lime Rock
     if (t.includes('lime rock') || id.includes('lime-rock')) {
-        return 'assets/tracks/lime-rock/classic.png';
+        return 'assets/tracks/limerock-2019.png';
     }
     // Zandvoort
     if (t.includes('zandvoort') || id.includes('zandvoort')) {
-        return 'assets/tracks/zandvoort/gp.png';
+        return 'assets/tracks/zandvoort.png';
     }
     // Mugello
     if (t.includes('mugello') || id.includes('mugello')) {
@@ -866,29 +866,34 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     }
     // Cadwell Park
     if (t.includes('cadwell') || id.includes('cadwell')) {
-        return 'assets/tracks/cadwell-park/full.png';
+        return 'assets/tracks/cadwell.png';
     }
     // Talladega
     if (t.includes('talladega') || id.includes('talladega')) {
-        return 'assets/tracks/talladega/oval.png';
+        return 'assets/tracks/talladega.png';
     }
     // Charlotte
-    if (t.includes('charlotte') || id.includes('charlotte')) {
-        if (t.includes('roval')) return 'assets/tracks/charlotte/roval.png';
-        return 'assets/tracks/charlotte/oval.png';
+    if (t.includes('charlotte') || id.includes('charlotte') || id.includes('world-600')) {
+        return 'assets/tracks/charlotte.png';
     }
     // Bristol
     if (t.includes('bristol') || id.includes('bristol')) {
-        return 'assets/tracks/bristol/oval.png';
+        return 'assets/tracks/bristol.png';
     }
     // Darlington
-    if (t.includes('darlington') || id.includes('darlington')) {
-        return 'assets/tracks/darlington/oval.png';
+    if (t.includes('darlington') || id.includes('darlington') || id.includes('southern-500')) {
+        return 'assets/tracks/darlington.png';
     }
     // Martinsville
     if (t.includes('martinsville') || id.includes('martinsville')) {
-        return 'assets/tracks/martinsville/oval.png';
+        return 'assets/tracks/martinsville.png';
     }
+    // Homestead, Knoxville, Crandon, Five Flags, Chili Bowl
+    if (t.includes('homestead') || id.includes('homestead')) return 'assets/tracks/homestead.png';
+    if (t.includes('knoxville') || id.includes('knoxville')) return 'assets/tracks/knoxville.png';
+    if (t.includes('crandon') || id.includes('crandon')) return 'assets/tracks/crandon.png';
+    if (t.includes('five flags') || id.includes('winter-derby')) return 'assets/tracks/fiveflags.png';
+    if (t.includes('tulsa') || t.includes('chili') || id.includes('chili-bowl')) return 'assets/tracks/chilibowl.png';
 
     return 'assets/tracks/generic-circuit.png';
 }
