@@ -1,0 +1,429 @@
+/**
+ * GRiD UP — Secret Livery Showcase Engine
+ * Three.js WebGL Studio Stage + GSAP ScrollTrigger + 2.5D Interactive Tilt
+ */
+(function () {
+    'use strict';
+
+    const cfg = window.GRIDUP_LIVERY_CONFIG;
+    if (!cfg) return;
+
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const allChapters = [
+        { id: 'intro', sequence: 'INTRO', teamName: 'GRiD UP LAUNCH', accent: '#A66BDB', accentRgb: '166, 107, 219' },
+        cfg.original,
+        ...cfg.teams,
+        { id: 'finale', sequence: 'FINALE', teamName: 'ONE TEAM', accent: '#A66BDB', accentRgb: '166, 107, 219' }
+    ];
+
+    /* ----------------------------------------------------------------------
+       1. RENDER DYNAMIC LIVERY SECTIONS & FINAL FLEET LINEUP
+       ---------------------------------------------------------------------- */
+    const teamRoot = document.getElementById('team-liveries-root');
+    if (teamRoot) {
+        teamRoot.innerHTML = cfg.teams.map((team, index) => {
+            const flipped = index % 2 === 1 ? ' is-flipped' : '';
+            return `
+                <section class="livery-section${flipped}" id="livery-${team.id}" data-chapter="${team.sequence}" data-label="${team.teamName}" data-accent="${team.accent}" data-rgb="${team.accentRgb}" style="--team-accent: ${team.accent}; --team-rgb: ${team.accentRgb};">
+                    <div class="sc-container">
+                        <div class="livery-grid">
+                            <div class="livery-copy js-reveal-copy">
+                                <div class="livery-seq-row">
+                                    <span class="livery-seq-bar"></span>
+                                    <span>${team.eyebrow}</span>
+                                </div>
+                                <h2 class="livery-title">${team.teamName}</h2>
+                                <p class="livery-subtitle">${team.tagline}</p>
+                                <p class="livery-desc">${team.description}</p>
+                                <div class="livery-spec-strip">
+                                    <span class="spec-chip">${team.chassis}</span>
+                                    <span class="spec-swatch"><span class="spec-swatch-dot"></span>${team.accent}</span>
+                                </div>
+                            </div>
+                            <div class="livery-stage-wrap js-reveal-car">
+                                <div class="livery-stage" data-tilt-stage>
+                                    <div class="livery-floor-glow"></div>
+                                    <picture class="livery-car-picture">
+                                        <source srcset="${team.imageWebp}" type="image/webp">
+                                        <img src="${team.imageFallback}" alt="${team.imageAlt}" class="livery-car-img" loading="lazy" decoding="async" width="1600" height="866">
+                                    </picture>
+                                </div>
+                                <div class="stage-controls">
+                                    <span class="stage-hint">Move pointer to tilt</span>
+                                    <button type="button" class="stage-inspect-btn" aria-pressed="false">Inspect Detail</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            `;
+        }).join('');
+    }
+
+    // Build Final Lineup Grid (Original + 5 Teams)
+    const lineupEntries = [cfg.original, ...cfg.teams];
+    const lineupGrid = document.getElementById('finale-lineup-grid');
+    const spotlightImg = document.getElementById('finale-spotlight-img');
+    const spotlightWebp = document.getElementById('finale-spotlight-webp');
+    const spotlightLabel = document.getElementById('finale-spotlight-label');
+    const spotlightBox = document.getElementById('finale-spotlight');
+
+    function setFinaleSpotlight(entry) {
+        if (!entry) return;
+        if (spotlightWebp) spotlightWebp.srcset = entry.imageWebp;
+        if (spotlightImg) {
+            spotlightImg.src = entry.imageFallback;
+            spotlightImg.alt = entry.imageAlt;
+        }
+        if (spotlightLabel) {
+            spotlightLabel.textContent = `${entry.sequence} — ${entry.teamName}`;
+            spotlightLabel.style.color = entry.accent;
+        }
+        if (spotlightBox) {
+            spotlightBox.style.setProperty('--sc-accent', entry.accent);
+            spotlightBox.style.setProperty('--sc-accent-rgb', entry.accentRgb);
+        }
+        document.querySelectorAll('.finale-card').forEach(btn => {
+            btn.classList.toggle('is-selected', btn.dataset.entryId === entry.id);
+        });
+    }
+
+    if (lineupGrid) {
+        lineupGrid.innerHTML = lineupEntries.map((entry, idx) => `
+            <button type="button" class="finale-card${idx === 0 ? ' is-selected' : ''}" data-entry-id="${entry.id}" style="--card-accent: ${entry.accent};">
+                <picture>
+                    <source srcset="${entry.imageWebp}" type="image/webp">
+                    <img src="${entry.imageFallback}" alt="${entry.imageAlt}" loading="lazy" decoding="async">
+                </picture>
+                <div class="finale-card-seq">${entry.sequence}</div>
+                <div class="finale-card-name">${entry.teamName}</div>
+            </button>
+        `).join('');
+
+        lineupGrid.querySelectorAll('.finale-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const match = lineupEntries.find(e => e.id === btn.dataset.entryId);
+                if (match) setFinaleSpotlight(match);
+            });
+        });
+        setFinaleSpotlight(lineupEntries[0]);
+    }
+
+    // Chapter Rail Dots
+    const rail = document.getElementById('chapter-rail');
+    const sections = Array.from(document.querySelectorAll('[data-chapter]'));
+    if (rail && sections.length) {
+        rail.innerHTML = sections.map((sec, i) => `
+            <button type="button" class="chapter-dot${i === 0 ? ' is-active' : ''}" data-target="#${sec.id}" aria-label="Jump to ${sec.dataset.label || sec.dataset.chapter}"></button>
+        `).join('');
+        rail.querySelectorAll('.chapter-dot').forEach(dot => {
+            dot.addEventListener('click', () => {
+                const target = document.querySelector(dot.dataset.target);
+                if (target) target.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+            });
+        });
+    }
+
+    const scrollCue = document.getElementById('hero-scroll-cue');
+    if (scrollCue) {
+        scrollCue.addEventListener('click', () => {
+            const orig = document.getElementById('livery-original');
+            if (orig) orig.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+        });
+    }
+
+    /* ----------------------------------------------------------------------
+       2. INTERACTIVE 2.5D PERSPECTIVE TILT & INSPECT ZOOM
+       ---------------------------------------------------------------------- */
+    document.querySelectorAll('[data-tilt-stage]').forEach(stage => {
+        const wrap = stage.closest('.livery-stage-wrap');
+        const inspectBtn = wrap ? wrap.querySelector('.stage-inspect-btn') : null;
+
+        if (inspectBtn) {
+            inspectBtn.addEventListener('click', () => {
+                const zoomed = stage.classList.toggle('is-zoomed');
+                inspectBtn.classList.toggle('is-active', zoomed);
+                inspectBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
+                inspectBtn.textContent = zoomed ? 'Reset View' : 'Inspect Detail';
+            });
+        }
+
+        if (prefersReducedMotion) return;
+
+        stage.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'touch') return;
+            const rect = stage.getBoundingClientRect();
+            const nx = (e.clientX - rect.left) / rect.width - 0.5;
+            const ny = (e.clientY - rect.top) / rect.height - 0.5;
+            const rotY = nx * 9;
+            const rotX = -ny * 5;
+            stage.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg)`;
+        });
+
+        stage.addEventListener('pointerleave', () => {
+            stage.style.transform = 'rotateX(0deg) rotateY(0deg)';
+        });
+    });
+
+    /* ----------------------------------------------------------------------
+       3. ACTIVE CHAPTER & ACCENT THEME SYNC
+       ---------------------------------------------------------------------- */
+    const hudPill = document.getElementById('launch-chapter-pill');
+    const progressBar = document.getElementById('scroll-progress-bar');
+    let targetWebGLColor = { r: 166 / 255, g: 107 / 255, b: 219 / 255 };
+
+    function setActiveChapter(sec) {
+        if (!sec) return;
+        const accent = sec.dataset.accent || '#A66BDB';
+        const rgb = sec.dataset.rgb || '166, 107, 219';
+        const chapter = sec.dataset.chapter || '';
+        const label = sec.dataset.label || '';
+
+        document.documentElement.style.setProperty('--sc-accent', accent);
+        document.documentElement.style.setProperty('--sc-accent-rgb', rgb);
+
+        if (hudPill) {
+            hudPill.textContent = `${chapter} // ${label}`;
+        }
+
+        const parts = rgb.split(',').map(n => parseInt(n.trim(), 10) / 255);
+        if (parts.length === 3 && parts.every(n => !isNaN(n))) {
+            targetWebGLColor = { r: parts[0], g: parts[1], b: parts[2] };
+        }
+
+        if (rail) {
+            rail.querySelectorAll('.chapter-dot').forEach(dot => {
+                dot.classList.toggle('is-active', dot.dataset.target === `#${sec.id}`);
+            });
+        }
+    }
+
+    function updateProgressBar() {
+        if (!progressBar) return;
+        const scrollTop = window.scrollY || document.documentElement.scrollTop;
+        const docH = document.documentElement.scrollHeight - window.innerHeight;
+        const pct = docH > 0 ? Math.min(100, Math.max(0, (scrollTop / docH) * 100)) : 0;
+        progressBar.style.width = `${pct.toFixed(2)}%`;
+    }
+
+    window.addEventListener('scroll', updateProgressBar, { passive: true });
+    updateProgressBar();
+
+    // IntersectionObserver fallback so chapter state always updates even without GSAP
+    if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) setActiveChapter(entry.target);
+            });
+        }, { threshold: 0.45 });
+        sections.forEach(s => io.observe(s));
+    }
+
+    /* ----------------------------------------------------------------------
+       4. THREE.JS 3D STUDIO STAGE (HORIZON GRID + SPOTLIGHT PARTICLES)
+       ---------------------------------------------------------------------- */
+    function initThreeStudio() {
+        const canvas = document.getElementById('studio-webgl');
+        if (!canvas || typeof window.THREE === 'undefined') return;
+
+        const THREE = window.THREE;
+        let renderer;
+        try {
+            renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+        } catch (_) {
+            return;
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x07080c, 0.045);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 2.2, 9.5);
+        camera.lookAt(0, 0.5, 0);
+
+        // Subtle motorsport studio floor grid
+        const gridColor = new THREE.Color(0xa66bdb);
+        const grid = new THREE.GridHelper(48, 36, 0x2a2f42, 0x131622);
+        grid.position.y = -1.6;
+        grid.material.transparent = true;
+        grid.material.opacity = 0.42;
+        scene.add(grid);
+
+        // 3D Floating Studio Particles
+        const pCount = prefersReducedMotion ? 40 : 140;
+        const pGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(pCount * 3);
+        for (let i = 0; i < pCount; i++) {
+            positions[i * 3] = (Math.random() - 0.5) * 24;
+            positions[i * 3 + 1] = Math.random() * 8 - 1.2;
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 18;
+        }
+        pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const pMat = new THREE.PointsMaterial({
+            color: gridColor,
+            size: 0.055,
+            transparent: true,
+            opacity: 0.55
+        });
+        const particles = new THREE.Points(pGeo, pMat);
+        scene.add(particles);
+
+        const currentColor = new THREE.Color(0xa66bdb);
+        let pointerX = 0;
+        let pointerY = 0;
+
+        window.addEventListener('pointermove', (e) => {
+            pointerX = (e.clientX / window.innerWidth - 0.5) * 0.6;
+            pointerY = (e.clientY / window.innerHeight - 0.5) * 0.3;
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            currentColor.r += (targetWebGLColor.r - currentColor.r) * 0.05;
+            currentColor.g += (targetWebGLColor.g - currentColor.g) * 0.05;
+            currentColor.b += (targetWebGLColor.b - currentColor.b) * 0.05;
+            pMat.color.copy(currentColor);
+
+            if (!prefersReducedMotion) {
+                particles.rotation.y = t * 0.025;
+                camera.position.x += (pointerX - camera.position.x) * 0.04;
+                camera.position.y += ((2.2 - pointerY) - camera.position.y) * 0.04;
+                camera.lookAt(0, 0.4, 0);
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+    }
+    initThreeStudio();
+
+    /* ----------------------------------------------------------------------
+       5. GSAP + SCROLLTRIGGER CHOREOGRAPHY
+       ---------------------------------------------------------------------- */
+    function initScrollAnimations() {
+        if (prefersReducedMotion || typeof window.gsap === 'undefined') return;
+        const gsap = window.gsap;
+        if (typeof window.ScrollTrigger !== 'undefined') {
+            gsap.registerPlugin(window.ScrollTrigger);
+        }
+
+        // Intro entrance
+        gsap.from('.js-intro-stagger', {
+            y: 28,
+            opacity: 0,
+            duration: 0.9,
+            stagger: 0.14,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity'
+        });
+
+        if (typeof window.ScrollTrigger === 'undefined') return;
+
+        // Reveal each livery section smoothly (never leave sections at/above current scroll hidden)
+        document.querySelectorAll('.livery-section').forEach(section => {
+            const copy = section.querySelector('.js-reveal-copy');
+            const car = section.querySelector('.js-reveal-car');
+            const isFlipped = section.classList.contains('is-flipped');
+            const rect = section.getBoundingClientRect();
+            const alreadyInOrAboveView = rect.top < window.innerHeight * 0.92;
+
+            if (alreadyInOrAboveView) {
+                setActiveChapter(section);
+                return;
+            }
+
+            if (copy) {
+                gsap.from(copy.children, {
+                    y: 24,
+                    opacity: 0,
+                    duration: 0.7,
+                    stagger: 0.08,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: {
+                        trigger: section,
+                        start: 'top 85%',
+                        once: true
+                    }
+                });
+            }
+
+            if (car) {
+                gsap.from(car, {
+                    x: section.classList.contains('livery-section--original') ? 0 : (isFlipped ? -48 : 48),
+                    y: section.classList.contains('livery-section--original') ? 30 : 14,
+                    opacity: 0,
+                    scale: 0.97,
+                    duration: 0.9,
+                    ease: 'power3.out',
+                    clearProps: 'transform,opacity',
+                    scrollTrigger: {
+                        trigger: section,
+                        start: 'top 85%',
+                        once: true
+                    }
+                });
+            }
+        });
+
+        // Finale reveal
+        const finaleEl = document.querySelector('.finale-section');
+        if (finaleEl && finaleEl.getBoundingClientRect().top >= window.innerHeight * 0.92) {
+            gsap.from('.js-finale-stagger', {
+                y: 24,
+                opacity: 0,
+                duration: 0.8,
+                stagger: 0.1,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity',
+                scrollTrigger: {
+                    trigger: '.finale-section',
+                    start: 'top 85%',
+                    once: true
+                }
+            });
+        }
+
+        if (typeof window.ScrollTrigger !== 'undefined') {
+            window.ScrollTrigger.refresh();
+        }
+    }
+
+    function scrollToInitialTarget() {
+        const params = new URLSearchParams(window.location.search);
+        const chapterParam = params.get('chapter') || params.get('section');
+        const targetSelector = chapterParam
+            ? '#' + chapterParam.replace(/^#/, '')
+            : window.location.hash;
+
+        if (!targetSelector || targetSelector === '#') return;
+        const targetEl = document.querySelector(targetSelector);
+        if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'instant', block: 'start' });
+        }
+    }
+
+    function bootScrollExperience() {
+        scrollToInitialTarget();
+        initScrollAnimations();
+        if (window.ScrollTrigger) {
+            window.ScrollTrigger.refresh();
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootScrollExperience);
+    } else {
+        bootScrollExperience();
+    }
+})();

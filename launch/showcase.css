@@ -1,0 +1,732 @@
+/* ==========================================================================
+   GRiD UP — SECRET LIVERY SHOWCASE STYLESHEET
+   Independent editorial motorsport launch experience.
+   Dark charcoal & matte carbon canvas, crisp white typography, per-car accents.
+   ========================================================================== */
+
+:root {
+    --sc-bg: #07080c;
+    --sc-surface: #0e1017;
+    --sc-surface-2: #141722;
+    --sc-ink: #f8fafc;
+    --sc-ink-dim: #94a3b8;
+    --sc-ink-muted: #64748b;
+    --sc-border: rgba(255, 255, 255, 0.08);
+    --sc-accent: #c8e62e;
+    --sc-accent-rgb: 200, 230, 46;
+    --font-display: 'Barlow Condensed', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    background-color: var(--sc-bg);
+    color: var(--sc-ink);
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+}
+
+body.livery-showcase {
+    font-family: var(--font-sans);
+    background-color: var(--sc-bg);
+    color: var(--sc-ink);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    position: relative;
+}
+
+/* Fixed 3D WebGL Studio Canvas */
+#studio-webgl {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+}
+
+/* Subtle Film Vignette & Ambient Accent Wash */
+.studio-vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 75% 55% at 50% 45%, rgba(var(--sc-accent-rgb), 0.08) 0%, transparent 65%),
+        radial-gradient(circle at 50% 50%, transparent 45%, rgba(4, 5, 8, 0.78) 100%);
+    transition: background 0.6s ease;
+}
+
+/* Top Progress Bar */
+.scroll-progress-track {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.06);
+    z-index: 100;
+}
+
+.scroll-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--sc-accent);
+    box-shadow: 0 0 12px rgba(var(--sc-accent-rgb), 0.65);
+    transition: background-color 0.45s ease;
+}
+
+/* Minimal Floating Brand Header */
+.launch-hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    padding: 1.25rem 2.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+}
+
+.launch-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    pointer-events: auto;
+}
+
+.launch-brand img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+}
+
+.launch-brand-wordmark {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sc-ink);
+}
+
+.launch-brand-wordmark span {
+    color: var(--sc-accent);
+    transition: color 0.45s ease;
+}
+
+.launch-chapter-pill {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--sc-ink-dim);
+    background: rgba(14, 16, 23, 0.72);
+    border: 1px solid var(--sc-border);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: 0.4rem 0.85rem;
+    border-radius: 2px;
+    pointer-events: auto;
+}
+
+/* Chapter Dot Rail (Desktop) */
+.chapter-rail {
+    position: fixed;
+    right: 1.75rem;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.chapter-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.chapter-dot.is-active {
+    background: var(--sc-accent);
+    border-color: var(--sc-accent);
+    transform: scale(1.45);
+}
+
+/* Main Content Layer */
+main.showcase-flow {
+    position: relative;
+    z-index: 10;
+}
+
+.sc-container {
+    width: 100%;
+    max-width: 1380px;
+    margin: 0 auto;
+    padding: 0 2.5rem;
+}
+
+/* ==========================================================================
+   1. CINEMATIC INTRODUCTION
+   ========================================================================== */
+.hero-intro {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 6rem 1.5rem 4rem;
+    position: relative;
+}
+
+.hero-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--sc-ink-dim);
+    margin-bottom: 1.4rem;
+}
+
+.hero-wordmark {
+    font-family: var(--font-display);
+    font-size: clamp(3.2rem, 9.5vw, 7.8rem);
+    font-weight: 800;
+    line-height: 0.92;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--sc-ink);
+    margin-bottom: 1.5rem;
+}
+
+.hero-wordmark .accent-line {
+    display: block;
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(248, 250, 252, 0.85);
+}
+
+.hero-lead {
+    font-size: clamp(1rem, 1.5vw, 1.2rem);
+    color: var(--sc-ink-dim);
+    max-width: 56ch;
+    line-height: 1.65;
+    font-weight: 400;
+}
+
+.scroll-cue {
+    position: absolute;
+    bottom: 2.25rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--sc-ink-muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.scroll-cue-line {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0%, transparent 100%);
+    animation: cuePulse 2s ease-in-out infinite;
+}
+
+@keyframes cuePulse {
+    0%, 100% { transform: scaleY(0.65); opacity: 0.45; }
+    50% { transform: scaleY(1); opacity: 1; }
+}
+
+/* ==========================================================================
+   2. LIVERY CHAPTER SECTIONS (ORIGINAL + 5 SQUADS)
+   ========================================================================== */
+.livery-section {
+    min-height: 100svh;
+    display: flex;
+    align-items: center;
+    padding: 6.5rem 0;
+    position: relative;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    --team-accent: #c8e62e;
+    --team-rgb: 200, 230, 46;
+}
+
+.livery-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 68% 52%, rgba(var(--team-rgb), 0.14) 0%, transparent 56%);
+    pointer-events: none;
+}
+
+.livery-section.is-flipped::before {
+    background: radial-gradient(circle at 32% 52%, rgba(var(--team-rgb), 0.14) 0%, transparent 56%);
+}
+
+.livery-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr);
+    gap: 3.5rem;
+    align-items: center;
+    position: relative;
+    z-index: 2;
+}
+
+.livery-section.is-flipped .livery-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr);
+}
+
+.livery-section.is-flipped .livery-copy {
+    order: 2;
+}
+
+.livery-section.is-flipped .livery-stage-wrap {
+    order: 1;
+}
+
+/* Original Livery Hero Treatment: centered/stacked wide showcase */
+.livery-section--original .livery-grid {
+    grid-template-columns: 1fr;
+    gap: 2.25rem;
+    text-align: center;
+}
+
+.livery-section--original .livery-copy {
+    max-width: 720px;
+    margin: 0 auto;
+    align-items: center;
+}
+
+.livery-section--original .livery-stage-wrap {
+    max-width: 1080px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+/* Copy Column */
+.livery-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.15rem;
+}
+
+.livery-seq-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--team-accent);
+}
+
+.livery-seq-bar {
+    width: 28px;
+    height: 2px;
+    background: var(--team-accent);
+}
+
+.livery-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.6rem, 5.4vw, 4.75rem);
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--sc-ink);
+}
+
+.livery-subtitle {
+    font-family: var(--font-display);
+    font-size: clamp(1.2rem, 2vw, 1.55rem);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--team-accent);
+}
+
+.livery-desc {
+    font-size: 1rem;
+    color: var(--sc-ink-dim);
+    max-width: 46ch;
+    line-height: 1.7;
+}
+
+.livery-spec-strip {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-top: 0.35rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--sc-border);
+    width: 100%;
+}
+
+.livery-section--original .livery-spec-strip {
+    justify-content: center;
+}
+
+.spec-chip {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--sc-ink-dim);
+}
+
+.spec-swatch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--sc-ink);
+}
+
+.spec-swatch-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--team-accent);
+    box-shadow: 0 0 10px rgba(var(--team-rgb), 0.75);
+}
+
+/* 2.5D Interactive Vehicle Presentation Stage */
+.livery-stage-wrap {
+    perspective: 1400px;
+    position: relative;
+}
+
+.livery-stage {
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    cursor: grab;
+    user-select: none;
+}
+
+.livery-stage:active {
+    cursor: grabbing;
+}
+
+.livery-floor-glow {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    bottom: 2%;
+    height: 24%;
+    background: radial-gradient(ellipse at center, rgba(var(--team-rgb), 0.35) 0%, rgba(var(--team-rgb), 0.06) 50%, transparent 75%);
+    filter: blur(22px);
+    transform: translateZ(-20px);
+    pointer-events: none;
+}
+
+.livery-car-picture {
+    display: block;
+    position: relative;
+    z-index: 2;
+}
+
+.livery-car-img {
+    width: 100%;
+    height: auto;
+    display: block;
+    filter: drop-shadow(0 28px 36px rgba(0, 0, 0, 0.78));
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.livery-stage.is-zoomed .livery-car-img {
+    transform: scale(1.16);
+}
+
+.stage-controls {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 0.65rem;
+}
+
+.stage-hint {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sc-ink-muted);
+}
+
+.stage-inspect-btn {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sc-ink);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--sc-border);
+    padding: 0.38rem 0.75rem;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.stage-inspect-btn:hover,
+.stage-inspect-btn.is-active {
+    border-color: var(--team-accent);
+    background: rgba(var(--team-rgb), 0.14);
+}
+
+/* ==========================================================================
+   3. FINAL REVEAL & FLEET LINEUP
+   ========================================================================== */
+.finale-section {
+    min-height: 100svh;
+    padding: 7rem 0 5rem;
+    border-top: 1px solid var(--sc-border);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    position: relative;
+    background: linear-gradient(180deg, transparent 0%, rgba(12, 14, 21, 0.92) 35%, #07080c 100%);
+}
+
+.finale-header {
+    text-align: center;
+    max-width: 820px;
+    margin: 0 auto 3.5rem;
+}
+
+.finale-eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--sc-ink-dim);
+    margin-bottom: 1rem;
+}
+
+.finale-title {
+    font-family: var(--font-display);
+    font-size: clamp(2.8rem, 7vw, 5.75rem);
+    font-weight: 800;
+    line-height: 0.94;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-bottom: 1.15rem;
+}
+
+.finale-title span {
+    display: block;
+    color: #a66bdb;
+}
+
+.finale-sub {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--sc-ink-dim);
+}
+
+/* Interactive Fleet Spotlight + Selector Strip */
+.finale-spotlight {
+    max-width: 980px;
+    margin: 0 auto 2.5rem;
+    padding: 1.5rem 1.5rem 1rem;
+    background: radial-gradient(ellipse at 50% 60%, rgba(var(--sc-accent-rgb), 0.14) 0%, rgba(14, 16, 23, 0.65) 70%);
+    border: 1px solid var(--sc-border);
+    border-top: 2px solid var(--sc-accent);
+    text-align: center;
+    transition: border-color 0.35s ease;
+}
+
+.finale-spotlight-img {
+    width: 100%;
+    max-width: 860px;
+    height: auto;
+    margin: 0 auto;
+    display: block;
+    filter: drop-shadow(0 22px 28px rgba(0, 0, 0, 0.75));
+}
+
+.finale-spotlight-label {
+    margin-top: 0.75rem;
+    font-family: var(--font-display);
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.finale-lineup-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.85rem;
+    margin-bottom: 3.5rem;
+}
+
+.finale-card {
+    background: rgba(14, 16, 23, 0.85);
+    border: 1px solid var(--sc-border);
+    border-top: 2px solid var(--card-accent, #fff);
+    padding: 0.75rem;
+    cursor: pointer;
+    text-align: left;
+    color: var(--sc-ink);
+    transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.finale-card:hover,
+.finale-card.is-selected {
+    transform: translateY(-4px);
+    background: rgba(24, 28, 40, 0.95);
+    border-color: var(--card-accent, #fff);
+}
+
+.finale-card img {
+    width: 100%;
+    height: auto;
+    display: block;
+    margin-bottom: 0.6rem;
+}
+
+.finale-card-seq {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    color: var(--card-accent, var(--sc-ink-dim));
+    letter-spacing: 0.1em;
+}
+
+.finale-card-name {
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.finale-footer-mark {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    text-align: center;
+    padding-top: 2rem;
+    border-top: 1px solid var(--sc-border);
+}
+
+.finale-footer-mark img {
+    width: 38px;
+    height: 38px;
+}
+
+.finale-footer-mark p {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--sc-ink-muted);
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
+   ========================================================================== */
+@media (max-width: 1024px) {
+    .sc-container {
+        padding: 0 1.5rem;
+    }
+
+    .livery-grid,
+    .livery-section.is-flipped .livery-grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+
+    .livery-section.is-flipped .livery-copy {
+        order: 1;
+    }
+
+    .livery-section.is-flipped .livery-stage-wrap {
+        order: 2;
+    }
+
+    .finale-lineup-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .chapter-rail {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .launch-hud {
+        padding: 0.9rem 1.15rem;
+    }
+
+    .launch-chapter-pill {
+        font-size: 0.62rem;
+        padding: 0.32rem 0.6rem;
+    }
+
+    .livery-section {
+        min-height: auto;
+        padding: 5rem 0 4rem;
+    }
+
+    .stage-hint {
+        display: none;
+    }
+
+    .finale-lineup-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.65rem;
+    }
+}
+
+/* Accessibility: Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+    .scroll-cue-line {
+        animation: none;
+    }
+    .livery-stage,
+    .livery-car-img,
+    .finale-card {
+        transition: none !important;
+    }
+}
