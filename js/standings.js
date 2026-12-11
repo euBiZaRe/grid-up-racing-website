@@ -255,9 +255,10 @@ function renderStandingsTable(type) {
             const cleanText = cleanRaces > 0 ? `+${cleanRaces} <span style="font-size:0.75rem;color:var(--text-muted);">pts</span>` : '-';
             const totalText = totalGained > 0 ? `<span style="color:#00ff88;font-weight:900;">+${totalGained} pts</span>` : '<span style="color:var(--text-muted);">-</span>';
 
+            const safeName = (typeof escapeHtml === 'function') ? escapeHtml(row.name) : String(row.name || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
             html += `<tr style="background:rgba(255,255,255,0.02);">
                 <td style="padding:1rem;font-weight:800;border-radius:8px 0 0 8px;width:60px;text-align:center;">${posD}</td>
-                <td style="padding:1rem;font-weight:700;color:#fff;">${row.name}</td>
+                <td style="padding:1rem;font-weight:700;color:#fff;">${safeName}</td>
                 <td style="padding:1rem;text-align:center;">${badge}</td>
                 <td style="padding:1rem;text-align:center;color:#fff;font-weight:700;">${polesText}</td>
                 <td style="padding:1rem;text-align:center;color:#fff;font-weight:700;">${fastestText}</td>
@@ -302,9 +303,10 @@ function renderStandingsTable(type) {
             const soloText = soloPenalty > 0 ? `-${soloPenalty} <span style="font-size:0.75rem;color:var(--text-muted);">pts (${row.soloRaces} solo)</span>` : '-';
             const totalText = totalLost > 0 ? `<span style="color:#ff3c3c;font-weight:900;">-${totalLost} pts</span>` : '<span style="color:var(--text-muted);">-</span>';
 
+            const safeName = (typeof escapeHtml === 'function') ? escapeHtml(row.name) : String(row.name || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
             html += `<tr style="background:rgba(255,255,255,0.02);">
                 <td style="padding:1rem;font-weight:800;border-radius:8px 0 0 8px;width:60px;text-align:center;">${posD}</td>
-                <td style="padding:1rem;font-weight:700;color:#fff;">${row.name}</td>
+                <td style="padding:1rem;font-weight:700;color:#fff;">${safeName}</td>
                 <td style="padding:1rem;text-align:center;">${badge}</td>
                 <td style="padding:1rem;text-align:center;color:#fff;font-weight:700;">${incText}</td>
                 <td style="padding:1rem;text-align:center;color:#fff;font-weight:700;">${soloText}</td>
@@ -334,9 +336,10 @@ function renderStandingsTable(type) {
             else if (pos === 2) medal = '<span style="font-size:1rem;">🥈</span>';
             else if (pos === 3) medal = '<span style="font-size:1rem;">🥉</span>';
             const badge = row.carClass ? CLASS_BADGE[row.carClass] || '' : '';
+            const safeName = (typeof escapeHtml === 'function') ? escapeHtml(row.name) : String(row.name || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
             html += `<div class="st-row">
                 <div style="text-align:center;">${medal}</div>
-                <div style="font-size:0.75rem;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${row.name}${badge}</div>
+                <div style="font-size:0.75rem;font-weight:700;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">${safeName}${badge}</div>
                 <div style="font-size:0.9rem;font-weight:900;color:var(--primary);white-space:nowrap;">${row.points} <span style="font-size:0.6rem;color:var(--text-muted);">pts</span></div>
             </div>`;
         });
@@ -366,9 +369,10 @@ function renderStandingsTable(type) {
         else if (pos === 2) posD = '🥈';
         else if (pos === 3) posD = '🥉';
         const badge = row.carClass ? CLASS_BADGE[row.carClass] || '' : '';
+        const safeName = (typeof escapeHtml === 'function') ? escapeHtml(row.name) : String(row.name || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
         html += `<tr style="background:rgba(255,255,255,0.02);">
             <td style="padding:1rem;font-weight:800;border-radius:8px 0 0 8px;width:60px;text-align:center;">${posD}</td>
-            <td style="padding:1rem;font-weight:700;color:#fff;">${row.name}</td>
+            <td style="padding:1rem;font-weight:700;color:#fff;">${safeName}</td>
             <td style="padding:1rem;text-align:center;">${badge}</td>
             <td style="padding:1rem;font-weight:900;color:var(--primary);text-align:center;font-size:1.1rem;">${row.points}</td>
             <td style="padding:1rem;text-align:center;color:var(--text-muted);">${row.wins}</td>

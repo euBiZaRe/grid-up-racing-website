@@ -4,14 +4,16 @@
       "$machineId": {
         ".read": "auth != null && (root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
         "$jobId": {
-          ".write": "auth != null && (root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83') && (!newData.exists() || (newData.child('uid').val() === auth.uid && (!newData.child('downloadUrl').exists() || newData.child('downloadUrl').val().beginsWith('https://firebasestorage.googleapis.com/'))))"
+          ".write": "auth != null && (root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83') && (!newData.exists() || (newData.child('uid').val() === auth.uid && (!newData.child('downloadUrl').exists() || (newData.child('downloadUrl').isString() && newData.child('downloadUrl').val().length <= 2048 && (newData.child('downloadUrl').val().beginsWith('https://firebasestorage.googleapis.com/v0/b/grid-up.') || newData.child('downloadUrl').val().beginsWith('https://storage.googleapis.com/grid-up.'))))))",
+          ".validate": "newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('checksum').exists() || (newData.child('checksum').isString() && newData.child('checksum').val().length === 64)) && (!newData.child('fileName').exists() || (newData.child('fileName').isString() && newData.child('fileName').val().length <= 255)) && (!newData.child('status').exists() || (newData.child('status').isString() && newData.child('status').val().length <= 64)) && (!newData.child('statusMessage').exists() || (newData.child('statusMessage').isString() && newData.child('statusMessage').val().length <= 500))"
         }
       }
     },
     "driver_registry": {
       "$machineId": {
         ".read": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
-        ".write": "auth != null && (((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid && newData.child('ownerUid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')"
+        ".write": "auth != null && (((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid && newData.child('ownerUid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+        ".validate": "$machineId.length >= 6 && $machineId.length <= 128 && newData.child('ownerUid').isString() && newData.child('ownerUid').val().length <= 128 && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 120)) && (!newData.child('version').exists() || (newData.child('version').isString() && newData.child('version').val().length <= 32))"
       }
     },
     "teams": {
@@ -23,13 +25,15 @@
         "streams": {
           "$streamKey": {
             ".read": true,
-            ".write": "auth != null && (((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')"
+            ".write": "auth != null && (((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+            ".validate": "$teamId.length <= 64 && $streamKey.length <= 128 && newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('driverName').exists() || (newData.child('driverName').isString() && newData.child('driverName').val().length <= 120))"
           }
         },
         "drivers": {
           "$streamKey": {
             ".read": true,
-            ".write": "auth != null && (((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')"
+            ".write": "auth != null && (((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+            ".validate": "$teamId.length <= 64 && $streamKey.length <= 128 && newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('driverName').exists() || (newData.child('driverName').isString() && newData.child('driverName').val().length <= 120))"
           }
         },
         "laps_analysis": {

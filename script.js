@@ -1792,6 +1792,7 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
             if (upcomingTrack.dataset.renderedIds !== newUpcomingIds) {
                 upcomingTrack.dataset.renderedIds = newUpcomingIds;
                 upcomingTrack.innerHTML = '';
+                const esc = typeof window.escapeHtml === 'function' ? window.escapeHtml : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
                 const colors = ['blue', 'pink', 'green'];
                 upcomingEvents.slice(0, 10).forEach((e, i) => {
                     const tile = document.createElement('a');
@@ -1799,9 +1800,9 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                     tile.className = `race-tile tile-${colors[i % 3]}`;
                     const bannerUrl = eventBanners[e.id];
                     tile.innerHTML = `
-                        ${bannerUrl ? `<div class="tile-banner" style="background-image: url('${bannerUrl}')"></div>` : ''}
-                        <h3>${(e.name || 'TBA').toUpperCase()}</h3>
-                        <div class="race-meta">${e.date}${eventLengths[e.id] ? ` | ${eventLengths[e.id]}` : ''}</div>
+                        ${bannerUrl ? `<div class="tile-banner" style="background-image: url('${esc(bannerUrl)}')"></div>` : ''}
+                        <h3>${esc((e.name || 'TBA').toUpperCase())}</h3>
+                        <div class="race-meta">${esc(e.date)}${eventLengths[e.id] ? ` | ${esc(eventLengths[e.id])}` : ''}</div>
                     `;
                     upcomingTrack.appendChild(tile);
                 });
@@ -1823,6 +1824,7 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                         </div>
                     `;
                 } else {
+                    const esc = typeof window.escapeHtml === 'function' ? window.escapeHtml : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
                     const eventColors = ['var(--primary)', 'var(--secondary)', '#00ff88'];
                     upcomingEvents.forEach((e, i) => {
                         const card = document.createElement('div');
@@ -1830,17 +1832,20 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                         card.className = 'glass event-horizontal-card reveal active';
                         card.style.borderLeft = `4px solid ${eventColors[i % 3]}`;
                         const bannerUrl = eventBanners[e.id];
+                        const safeIdEnc = encodeURIComponent(String(e.id || ''));
+                        const safeNameEnc = encodeURIComponent(String(e.name || 'Event'));
+                        const classesText = Array.isArray(e.classes) ? 'Classes: ' + e.classes.join(', ') : (e.classes ? 'Classes: ' + e.classes : 'Details coming soon.');
                         card.innerHTML = `
-                            ${bannerUrl ? `<div class="event-card-banner" style="background-image: url('${bannerUrl}')"></div>` : ''}
+                            ${bannerUrl ? `<div class="event-card-banner" style="background-image: url('${esc(bannerUrl)}')"></div>` : ''}
                             <div class="event-info">
-                                <h3>${e.name || 'TBA'}</h3>
-                                ${eventSeriesNames[e.id] ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${eventSeriesNames[e.id]}</p>` : ''}
-                                <p class="event-meta">${e.date}${eventLengths[e.id] ? ` &bull; ${eventLengths[e.id]}` : ''}</p>
-                                <p class="event-desc">${Array.isArray(e.classes) ? 'Classes: ' + e.classes.join(', ') : (e.classes ? 'Classes: ' + e.classes : 'Details coming soon.')}</p>
+                                <h3>${esc(e.name || 'TBA')}</h3>
+                                ${eventSeriesNames[e.id] ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${esc(eventSeriesNames[e.id])}</p>` : ''}
+                                <p class="event-meta">${esc(e.date)}${eventLengths[e.id] ? ` &bull; ${esc(eventLengths[e.id])}` : ''}</p>
+                                <p class="event-desc">${esc(classesText)}</p>
                             </div>
                             <div class="event-action">
-                                <a href="${staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id)}" class="btn btn-outline">Details</a>
-                                <button onclick="window.adminDeleteEvent('${e.id}', '${(e.name || 'Event').replace(/'/g, "\\'")}', event)" class="btn btn-outline admin-event-delete-btn" style="border-color: #ff0055; color: #ff0055; margin-left: 6px; display: none;" title="Delete this event (Admin)">
+                                <a href="${esc(staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id))}" class="btn btn-outline">Details</a>
+                                <button onclick="window.adminDeleteEvent(decodeURIComponent('${safeIdEnc}'), decodeURIComponent('${safeNameEnc}'), event)" class="btn btn-outline admin-event-delete-btn" style="border-color: #ff0055; color: #ff0055; margin-left: 6px; display: none;" title="Delete this event (Admin)">
                                     <i class="fas fa-trash-alt"></i> Delete
                                 </button>
                             </div>
@@ -1855,6 +1860,7 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
     // D. Populate Past List (Only if pastEvents is provided from Firestore)
     const pastList = document.getElementById('dynamic-past-list');
     if (pastList && pastEvents) {
+        const esc = typeof window.escapeHtml === 'function' ? window.escapeHtml : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
         const hardcodedIds = [];
         const eventColors = ['var(--primary)', 'var(--secondary)', '#00ff88'];
         pastList.innerHTML = '';
@@ -1865,18 +1871,21 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
             card.className = 'glass event-horizontal-card reveal active';
             card.style.borderLeft = `4px solid ${eventColors[(i + hardcodedIds.length) % 3]}`;
             const bannerUrl = eventBanners[e.id];
+            const safeIdEnc = encodeURIComponent(String(e.id || ''));
+            const safeNameEnc = encodeURIComponent(String(e.name || 'Event'));
+            const classesText = Array.isArray(e.classes) ? 'Classes: ' + e.classes.join(', ') : (e.classes ? 'Classes: ' + e.classes : 'Race event completed.');
             card.innerHTML = `
-                ${bannerUrl ? `<div class="event-card-banner" style="background-image: url('${bannerUrl}')"></div>` : ''}
+                ${bannerUrl ? `<div class="event-card-banner" style="background-image: url('${esc(bannerUrl)}')"></div>` : ''}
                 <div class="event-info">
-                    <h3>${e.name || 'TBA'}</h3>
-                    ${eventSeriesNames[e.id] ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${eventSeriesNames[e.id]}</p>` : ''}
-                    <p class="event-meta">${e.date}${eventLengths[e.id] ? ` &bull; ${eventLengths[e.id]}` : ''}</p>
-                    <p class="event-desc">${Array.isArray(e.classes) ? 'Classes: ' + e.classes.join(', ') : (e.classes ? 'Classes: ' + e.classes : 'Race event completed.')}</p>
+                    <h3>${esc(e.name || 'TBA')}</h3>
+                    ${eventSeriesNames[e.id] ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${esc(eventSeriesNames[e.id])}</p>` : ''}
+                    <p class="event-meta">${esc(e.date)}${eventLengths[e.id] ? ` &bull; ${esc(eventLengths[e.id])}` : ''}</p>
+                    <p class="event-desc">${esc(classesText)}</p>
                 </div>
                 <div class="event-action">
-                    <button onclick="openEventResultsModal('${e.id}', '${(e.name || 'Event').replace(/'/g, "\\'")}')" class="btn btn-outline" style="border-color: rgba(255, 190, 11, 0.4); color: #ffbe0b;">Results</button>
-                    <a href="${staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id)}" class="btn btn-outline">Details</a>
-                    <button onclick="window.adminDeleteEvent('${e.id}', '${(e.name || 'Event').replace(/'/g, "\\'")}', event)" class="btn btn-outline admin-event-delete-btn" style="border-color: #ff0055; color: #ff0055; margin-left: 6px; display: none;" title="Delete this event (Admin)">
+                    <button onclick="openEventResultsModal(decodeURIComponent('${safeIdEnc}'), decodeURIComponent('${safeNameEnc}'))" class="btn btn-outline" style="border-color: rgba(255, 190, 11, 0.4); color: #ffbe0b;">Results</button>
+                    <a href="${esc(staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id))}" class="btn btn-outline">Details</a>
+                    <button onclick="window.adminDeleteEvent(decodeURIComponent('${safeIdEnc}'), decodeURIComponent('${safeNameEnc}'), event)" class="btn btn-outline admin-event-delete-btn" style="border-color: #ff0055; color: #ff0055; margin-left: 6px; display: none;" title="Delete this event (Admin)">
                         <i class="fas fa-trash-alt"></i> Delete
                     </button>
                 </div>
@@ -2242,8 +2251,8 @@ async function renderEventResults(eventId, targetElement) {
             rowsHtml += `
                 <tr>
                     <td>
-                        <div class="team-results-team-name">${d.teamName || 'GRiD UP'}</div>
-                        <div class="team-results-car-name">${d.car || ''}</div>
+                        <div class="team-results-team-name">${(typeof escapeHtml==='function'?escapeHtml(d.teamName || 'GRiD UP'):(d.teamName || 'GRiD UP'))}</div>
+                        <div class="team-results-car-name">${(typeof escapeHtml==='function'?escapeHtml(d.car || ''):(d.car || ''))}</div>
                         ${drivers ? `<div class="team-results-drivers">${drivers}</div>` : ''}
                     </td>
                     <td class="team-results-qualy">

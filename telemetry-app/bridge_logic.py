@@ -123,22 +123,30 @@ class TelemetryBridge:
             self.log(f"Failed to save config: {e}")
 
     def init_firebase(self):
-        # Look in _MEIPASS first if frozen (embedded data)
-        if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS'):
-            key_path = os.path.join(getattr(sys, '_MEIPASS'), 'serviceAccountKey.json')
-        else:
-            key_path = os.path.join(BASE_DIR, 'serviceAccountKey.json')
-            
-        # Fallback to BASE_DIR if _MEIPASS path doesn't exist for some reason
-        if not os.path.exists(key_path):
-            key_path = os.path.join(BASE_DIR, 'serviceAccountKey.json')
-            
-        if os.path.exists(key_path):
+        # Security: Never load bundled Firebase Admin serviceAccountKey.json from desktop executables.
+        # Admin SDK is only initialized when explicitly supplied via environment variables (server/dev use).
+        sa_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
+        key_path = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')
+        if sa_json:
+            try:
+                if not firebase_admin._apps:
+                    cred = credentials.Certificate(json.loads(sa_json))
+                    firebase_admin.initialize_app(cred, {
+                        'databaseURL': RTDB_BASE_URL
+                    })
+                self.db_fs = firestore.client()
+                self.has_firebase = True
+                self.log("Firebase initialized via FIREBASE_SERVICE_ACCOUNT env.")
+                return
+            except Exception as e:
+                self.log(f"Firebase env init failed: {e}")
+
+        if key_path and os.path.exists(key_path):
             try:
                 if not firebase_admin._apps:
                     cred = credentials.Certificate(key_path)
                     firebase_admin.initialize_app(cred, {
-                        'databaseURL': 'https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app'
+                        'databaseURL': RTDB_BASE_URL
                     })
                 self.db_fs = firestore.client()
                 self.has_firebase = True
@@ -148,7 +156,7 @@ class TelemetryBridge:
                 self.has_firebase = False
                 self.db_fs = None
         else:
-            self.log("serviceAccountKey.json not found. Offline/local mode active.")
+            self.log("Running in least-privilege local/REST client mode (no Admin SDK key loaded).")
             self.has_firebase = False
             
     def sync_driver_name_from_db(self):
@@ -340,19 +348,43 @@ class TelemetryBridge:
         bridge_self = self
 
         class PairingHandler(BaseHTTPRequestHandler):
+            MAX_BODY_BYTES = 4096
+
             def log_message(self, format, *args):
                 pass  # Suppress stdout noise
 
+            def _get_allowed_origin(self):
+                origin = (self.headers.get('Origin') or '').strip()
+                if origin and bridge_self.is_safe_websocket_origin(origin):
+                    return origin
+                return None
+
+            def _send_cors_headers(self, allowed_origin):
+                if allowed_origin:
+                    self.send_header('Access-Control-Allow-Origin', allowed_origin)
+                    self.send_header('Vary', 'Origin')
+
             def do_OPTIONS(self):
+                allowed = self._get_allowed_origin()
+                if not allowed:
+                    self.send_response(403)
+                    self.end_headers()
+                    return
                 self.send_response(200)
-                self.send_header('Access-Control-Allow-Origin', '*')
+                self._send_cors_headers(allowed)
                 self.send_header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
                 self.send_header('Access-Control-Allow-Headers', 'Content-Type')
                 self.end_headers()
 
             def do_GET(self):
+                origin = (self.headers.get('Origin') or '').strip()
+                allowed = self._get_allowed_origin()
+                if origin and not allowed:
+                    self.send_response(403)
+                    self.end_headers()
+                    return
                 self.send_response(200)
-                self.send_header('Access-Control-Allow-Origin', '*')
+                self._send_cors_headers(allowed)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
                 status_payload = {
@@ -366,14 +398,31 @@ class TelemetryBridge:
 
             def do_POST(self):
                 if self.path == '/pair':
+                    allowed = self._get_allowed_origin()
+                    if not allowed:
+                        bridge_self.log(f"[Pairing] Blocked untrusted cross-origin /pair request from: {self.headers.get('Origin')}")
+                        self.send_response(403)
+                        self.send_header('Content-Type', 'application/json')
+                        self.end_headers()
+                        self.wfile.write(json.dumps({'error': 'Forbidden origin'}).encode('utf-8'))
+                        return
                     try:
                         content_len = int(self.headers.get('Content-Length', 0))
+                        if content_len <= 0 or content_len > self.MAX_BODY_BYTES:
+                            self.send_response(413)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({'error': 'Payload size out of bounds'}).encode('utf-8'))
+                            return
                         body = self.rfile.read(content_len)
                         data = json.loads(body.decode('utf-8'))
+                        if not isinstance(data, dict):
+                            raise ValueError('Invalid JSON payload')
 
-                        driver_name = str(data.get('driverName', '')).strip()
-                        stream_key = str(data.get('streamKey', '')).strip()
-                        driver_uid = str(data.get('uid', '')).strip()
+                        driver_name = str(data.get('driverName', '')).strip()[:120]
+                        stream_key = str(data.get('streamKey', '')).strip()[:128]
+                        driver_uid = str(data.get('uid', '')).strip()[:128]
 
                         if driver_name:
                             bridge_self.config['driverName'] = driver_name
@@ -392,16 +441,17 @@ class TelemetryBridge:
                             bridge_self.status_callback("config", bridge_self.config)
 
                         self.send_response(200)
-                        self.send_header('Access-Control-Allow-Origin', '*')
+                        self._send_cors_headers(allowed)
                         self.send_header('Content-Type', 'application/json')
                         self.end_headers()
                         res = {'status': 'ok', 'paired': True, 'driverName': driver_name}
                         self.wfile.write(json.dumps(res).encode('utf-8'))
-                    except Exception as e:
+                    except Exception:
                         self.send_response(400)
-                        self.send_header('Access-Control-Allow-Origin', '*')
+                        self._send_cors_headers(allowed)
+                        self.send_header('Content-Type', 'application/json')
                         self.end_headers()
-                        self.wfile.write(f'{{"error": "{str(e)}"}}'.encode('utf-8'))
+                        self.wfile.write(json.dumps({'error': 'Invalid pairing payload'}).encode('utf-8'))
                 else:
                     self.send_response(404)
                     self.end_headers()

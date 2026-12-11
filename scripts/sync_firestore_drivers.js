@@ -3,7 +3,11 @@ const crypto = require('crypto');
 const https = require('https');
 const path = require('path');
 
-const SA_PATH = 'Y:/grid-up-firebase-adminsdk-fbsvc-11d85f59be.json';
+const SA_PATH = process.env.GOOGLE_APPLICATION_CREDENTIALS || '';
+if (!SA_PATH) {
+  console.error('Missing GOOGLE_APPLICATION_CREDENTIALS environment variable.');
+  process.exit(1);
+}
 const STATS_PATH = path.join(__dirname, '..', 'driver_stats_2.json');
 
 async function getAccessToken() {

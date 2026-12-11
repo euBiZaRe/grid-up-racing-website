@@ -82,6 +82,9 @@ document.addEventListener('DOMContentLoaded', () => {
         alert('Configuration saved. Stints recalculated.');
     });
 
+    const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+    const safeCssColor = (c) => /^#[0-9a-fA-F]{3,8}$/.test(String(c || '').trim()) ? String(c).trim() : '#7C3AED';
+
     // --- Roster Logic ---
     const renderRoster = () => {
         const tbody = document.querySelector('#roster-table tbody');
@@ -89,16 +92,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
         state.roster.forEach(driver => {
             const tr = document.createElement('tr');
+            const color = safeCssColor(driver.color);
             tr.innerHTML = `
-                <td>${driver.name}</td>
-                <td>${driver.irating}</td>
-                <td>GMT ${driver.gmtOffset > 0 ? '+' : ''}${driver.gmtOffset}</td>
+                <td>${esc(driver.name)}</td>
+                <td>${esc(driver.irating)}</td>
+                <td>GMT ${driver.gmtOffset > 0 ? '+' : ''}${Number(driver.gmtOffset) || 0}</td>
                 <td>
-                    <span class="driver-color-dot" style="background-color: ${driver.color}"></span>
-                    ${driver.color}
+                    <span class="driver-color-dot" style="background-color: ${color}"></span>
+                    ${esc(color)}
                 </td>
                 <td>
-                    <button class="btn secondary-btn" onclick="removeDriver(${driver.id})" style="padding: 6px 12px; font-size: 12px; color: #ff3366;"><i class="fas fa-trash"></i></button>
+                    <button class="btn secondary-btn" onclick="removeDriver(${Number(driver.id)})" style="padding: 6px 12px; font-size: 12px; color: #ff3366;"><i class="fas fa-trash"></i></button>
                 </td>
             `;
             tbody.appendChild(tr);
@@ -216,11 +220,11 @@ document.addEventListener('DOMContentLoaded', () => {
             totalLaps += stint.laps;
             
             // Driver Select Dropdown
-            let driverSelect = `<select onchange="assignDriver(${index}, this.value)" style="background: rgba(0,0,0,0.5); color: white; border: 1px solid var(--border-color); padding: 5px; border-radius: 4px;">`;
+            let driverSelect = `<select onchange="assignDriver(${Number(index)}, this.value)" style="background: rgba(0,0,0,0.5); color: white; border: 1px solid var(--border-color); padding: 5px; border-radius: 4px;">`;
             driverSelect += `<option value="">-- Unassigned --</option>`;
             state.roster.forEach(d => {
                 const selected = stint.driverId == d.id ? 'selected' : '';
-                driverSelect += `<option value="${d.id}" ${selected}>${d.name}</option>`;
+                driverSelect += `<option value="${Number(d.id)}" ${selected}>${esc(d.name)}</option>`;
             });
             driverSelect += `</select>`;
 
@@ -343,7 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const count = driverStintCounts[d.id];
             if (count > 0) {
                 const p = document.createElement('div');
-                p.innerHTML = `<span class="driver-color-dot" style="background-color:${d.color}"></span> ${d.name} (${count})`;
+                p.innerHTML = `<span class="driver-color-dot" style="background-color:${safeCssColor(d.color)}"></span> ${esc(d.name)} (${Number(count)})`;
                 p.style.fontSize = '14px';
                 leg.appendChild(p);
             }

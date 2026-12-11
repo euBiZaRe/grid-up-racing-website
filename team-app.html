@@ -186,6 +186,13 @@
                     <button type="button" id="withdraw-app-btn" onclick="withdrawApplication()" class="btn btn-secondary" style="border-color: var(--status-danger); color: var(--status-danger); display: none;">Withdraw Application</button>
                 </div>
 
+                <div id="app-auth-gate" style="display: none; background: var(--surface-base); border: 1px solid var(--brand-border); border-left: 3px solid var(--brand-primary); border-radius: var(--radius-md); padding: 1.5rem; margin-bottom: 1.5rem;">
+                    <div style="font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--brand-accent); margin-bottom: 0.4rem;">Discord Verification Required</div>
+                    <h3 style="font-family: var(--font-display); font-size: 1.45rem; font-weight: 800; text-transform: uppercase; color: var(--ink-primary); margin: 0 0 0.5rem;">Sign in with Discord to Apply</h3>
+                    <p style="color: var(--ink-secondary); font-size: 0.88rem; line-height: 1.55; margin: 0 0 1rem;">To protect applicant data and link your private admin chat directly to your account, please sign in with Discord before submitting your application.</p>
+                    <button type="button" onclick="if (typeof loginWithDiscord === 'function') loginWithDiscord(); else window.location.href='login.html';" class="btn btn-primary" style="padding: 0.6rem 1.25rem;">Sign in with Discord</button>
+                </div>
+
                 <form id="application-form">
                     <!-- Q1 -->
                     <div class="form-group">
@@ -403,9 +410,9 @@
         </div>
     </footer>
 
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="js/auth.js?v=20261206v1"></script>
     <script defer src="script.js?v=20261124v2"></script>
 
@@ -416,32 +423,38 @@
             const discordInput = document.getElementById('discordIdInput');
             const uidInput = document.getElementById('discordUidInput');
             const helpText = document.getElementById('discord-help-text');
+            const authGate = document.getElementById('app-auth-gate');
+            const formEl = document.getElementById('application-form');
 
-            if (user && discordInput) {
+            if (!user) {
+                if (authGate) authGate.style.display = 'block';
+                if (formEl) formEl.style.display = 'none';
+                return;
+            }
+
+            if (authGate) authGate.style.display = 'none';
+            if (formEl) formEl.style.display = 'block';
+
+            if (discordInput) {
                 if (uidInput) uidInput.value = user.uid;
+                if (!discordInput.value && user.displayName && user.displayName !== 'Discord User') {
+                    discordInput.value = user.displayName;
+                }
                 if (helpText) {
-                    helpText.innerHTML = '<span style="color: var(--status-ok);">Logged in. Enter your Discord Username below to link your application.</span>';
+                    helpText.innerHTML = '<span style="color: var(--status-ok);">Verified Discord session active. Your application will be securely linked to your account.</span>';
                 }
             }
 
-            if (!user) return;
             if (!db) return;
 
             try {
-                let snap = await db.collection('applications').where('discordUid', '==', user.uid).get();
-
-                if (snap.empty && user.displayName) {
-                    snap = await db.collection('applications').where('discordUsername', '==', user.displayName).get();
-                    if (!snap.empty) {
-                        const docId = snap.docs[0].id;
-                        db.collection('applications').doc(docId).update({ discordUid: user.uid });
-                    }
-                }
+                // Strictly query by authenticated UID (prevents display-name spoofing)
+                const snap = await db.collection('applications').where('discordUid', '==', user.uid).get();
 
                 if (!snap.empty) {
                     const doc = snap.docs[0];
                     CURRENT_APP_ID = doc.id;
-                    document.getElementById('application-form').style.display = 'none';
+                    if (formEl) formEl.style.display = 'none';
                     document.getElementById('application-status-tracker').style.display = 'block';
                     loadAppChat(CURRENT_APP_ID);
                 }
@@ -567,6 +580,11 @@
         document.getElementById('application-form').addEventListener('submit', async function(e) {
             e.preventDefault();
 
+            if (!window.auth || !window.auth.currentUser) {
+                alert('Please sign in with Discord before submitting your application.');
+                return;
+            }
+
             const submitBtn = e.target.querySelector('button[type="submit"]');
             const originalText = submitBtn.innerText;
             submitBtn.innerText = 'Submitting...';
@@ -574,6 +592,7 @@
 
             const formData = new FormData(e.target);
             const data = Object.fromEntries(formData.entries());
+            data.discordUid = window.auth.currentUser.uid;
             data.availability = formData.getAll('availability');
             data.classes = formData.getAll('classes');
             data.timestamp = firebase.firestore.FieldValue.serverTimestamp();

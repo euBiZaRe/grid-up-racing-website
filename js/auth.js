@@ -367,12 +367,13 @@ async function enrichAuthData(user) {
 
 function handleLogOutRedirect() {
     const protectedPages = ['admin.html', 'portal.html', 'profile.html'];
+    const extraProtectedPages = ['m2rc-admin.html'];
     const pathParts = window.location.pathname.split('/');
     const currentPage = pathParts[pathParts.length - 1];
     const cleanCurrentPage = currentPage.toLowerCase().replace(/\.html$/, '');
-    const cleanProtectedPages = ['admin', 'portal', 'profile'];
+    const cleanProtectedPages = ['admin', 'portal', 'profile', 'm2rc-admin'];
     
-    if (protectedPages.includes(currentPage) || cleanProtectedPages.includes(cleanCurrentPage)) {
+    if (protectedPages.includes(currentPage) || extraProtectedPages.includes(currentPage) || cleanProtectedPages.includes(cleanCurrentPage)) {
         // Handle subdirectory relative path
         const path = window.location.pathname;
         let basePath = '';
@@ -814,23 +815,14 @@ async function checkPublicMaintenanceMode() {
             window.GRIDUP_MAINTENANCE_ACTIVE = true;
             localStorage.setItem('gridup_maint_active', 'true');
 
-            // 1. Check if user unlocked with password
-            if (sessionStorage.getItem('gridup_maint_unlock') === 'true' || localStorage.getItem('gridup_maint_unlock') === 'true') {
-                removeMaintenanceLockStyle();
-                showUnlockedMaintenanceNotice();
-                const existingOverlay = document.getElementById('gridup-maintenance-overlay');
-                if (existingOverlay) existingOverlay.remove();
-                document.body.style.overflow = '';
-                return;
-            }
+            // 1. Check if authenticated user is a verified Admin or Master Admin
+            // SECURITY: Only verified Firebase Auth sessions unlock maintenance mode (never localStorage or client keycodes).
+            const currentUser = (window.auth && window.auth.currentUser) ? window.auth.currentUser : null;
+            const uid = currentUser ? currentUser.uid : null;
+            const isMaster = Boolean(uid && uid === MASTER_ADMIN);
+            const isVerifiedAdmin = Boolean(uid && (isMaster || IS_ADMIN || (Array.isArray(KNOWN_ADMIN_UIDS) && KNOWN_ADMIN_UIDS.includes(uid))));
 
-            // 2. Check if user is Admin or Master Admin
-            const currentCached = JSON.parse(localStorage.getItem('gridup_auth_cache') || '{}');
-            const uid = (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : (currentCached.user ? currentCached.user.uid : null);
-            const isMaster = uid && uid === MASTER_ADMIN;
-            const isAdmin = uid && (isMaster || (Array.isArray(KNOWN_ADMIN_UIDS) && KNOWN_ADMIN_UIDS.includes(uid)));
-
-            if (isAdmin) {
+            if (isVerifiedAdmin) {
                 removeMaintenanceLockStyle();
                 const existingNotice = document.getElementById('admin-maint-notice');
                 if (existingNotice) existingNotice.remove();
@@ -840,7 +832,7 @@ async function checkPublicMaintenanceMode() {
                 return;
             }
 
-            // 3. Normal public visitor -> apply maintenance lock screen
+            // 2. Normal public visitor -> apply maintenance lock screen
             applyMaintenanceLockStyle();
             showMaintenanceScreen(maintDoc.data());
         }, (err) => {
@@ -888,74 +880,8 @@ function showUnlockedMaintenanceNotice() {
     if (existing) existing.remove();
 }
 
-// SHA-256 Hash of access password (prevents plaintext password exposure in client code)
-const MAINT_LOCK_SHA256 = 'ce50cdc0d9a7b64863b8bb98bdd2afa5689be68eb88a3643854887e134e2a29e';
-
-async function computeSha256(text) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(text);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-window.unlockMaintenanceWithPassword = async function() {
-    const input = document.getElementById('maint-password-input');
-    const err = document.getElementById('maint-password-error');
-    if (!input) return;
-    const val = input.value.trim();
-    if (!val) return;
-    
-    try {
-        const hashedInput = await computeSha256(val);
-        if (hashedInput === MAINT_LOCK_SHA256) {
-            sessionStorage.setItem('gridup_maint_unlock', 'true');
-            localStorage.setItem('gridup_maint_unlock', 'true');
-            removeMaintenanceLockStyle();
-            const overlay = document.getElementById('gridup-maintenance-overlay');
-            if (overlay) overlay.remove();
-            document.body.style.overflow = '';
-            showUnlockedMaintenanceNotice();
-        } else {
-            if (err) {
-                err.style.display = 'block';
-                err.textContent = 'Incorrect access password. Please try again.';
-            }
-            input.value = '';
-            input.focus();
-        }
-    } catch (e) {
-        console.error("Hash calculation failed:", e);
-    }
-};
-
-window.relockMaintenance = function() {
-    sessionStorage.removeItem('gridup_maint_unlock');
-    localStorage.removeItem('gridup_maint_unlock');
-    const notice = document.getElementById('maint-unlocked-notice');
-    if (notice) notice.remove();
-    checkPublicMaintenanceMode();
-};
-
-// Secret background keyboard listener (typing 'griduptest' anywhere unlocks access)
-let secretKeyBuffer = '';
-window.addEventListener('keydown', (e) => {
-    if (!window.GRIDUP_MAINTENANCE_ACTIVE) return;
-    if (e.key && e.key.length === 1) {
-        secretKeyBuffer += e.key.toLowerCase();
-        if (secretKeyBuffer.length > 25) secretKeyBuffer = secretKeyBuffer.slice(-25);
-        if (secretKeyBuffer.endsWith('griduptest')) {
-            sessionStorage.setItem('gridup_maint_unlock', 'true');
-            localStorage.setItem('gridup_maint_unlock', 'true');
-            removeMaintenanceLockStyle();
-            const overlay = document.getElementById('gridup-maintenance-overlay');
-            if (overlay) overlay.remove();
-            document.body.style.overflow = '';
-            showUnlockedMaintenanceNotice();
-            secretKeyBuffer = '';
-        }
-    }
-});
+// Maintenance mode unlock is restricted strictly to authenticated Firebase admins.
+// Legacy client-side password hash and keyboard backdoor removed during security hardening.
 
 function showMaintenanceScreen(data = {}) {
     // Never block login.html so Master Admin can log in
@@ -1042,31 +968,13 @@ async function resolveAndWatchApplication(user) {
     let appDocId = null;
 
     try {
-        // 1. Try by UID
+        // Query strictly by authenticated UID (prevents display-name spoofing)
         const snapUid = await db.collection('applications').where('discordUid', '==', user.uid).get();
         if (!snapUid.empty) {
             appDocId = snapUid.docs[0].id;
         }
     } catch (e) {
         console.warn("Notification: UID query failed:", e.message);
-    }
-
-    // 2. Fallback: try by display name
-    if (!appDocId && user.displayName && user.displayName !== 'Discord User' && user.displayName !== 'Unknown Driver') {
-        try {
-            const snapName = await db.collection('applications').where('discordUsername', '==', user.displayName).get();
-            if (!snapName.empty) {
-                appDocId = snapName.docs[0].id;
-                // Proactively link their UID for future lookups
-                try {
-                    await db.collection('applications').doc(appDocId).update({ discordUid: user.uid });
-                } catch (linkErr) {
-                    console.warn("Notification: Failed to link discordUid:", linkErr.message);
-                }
-            }
-        } catch (e) {
-            console.warn("Notification: Username query failed:", e.message);
-        }
     }
 
     if (!appDocId) {

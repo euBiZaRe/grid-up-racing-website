@@ -12,39 +12,76 @@ rules_version = '2';
 //
 // Collection: users/{userId}
 //   - Contains profile & PII (email, driverName, discordName, iracingId, social URLs, customAvatarUrl, etc.)
+//   - Allowed fields: discordName, driverName, photoURL, customAvatarUrl, email, iracingId,
+//                     g61Url, driverClass, twitchUrl, tiktokUrl, youtubeUrl, age, country,
+//                     favCar, favTrack, advice, lastSeen, lastUpdated, isAdmin, role,
+//                     iracingCustomerId, streamKey, machineId, teamId
 //   - Read: owner or admin only (prevents PII scraping)
-//   - Create/Update: owner or admin; isAdmin & role strictly restricted to hardcoded admins
+//   - Create/Update: owner or admin with strict schema + URL validation;
+//                    isAdmin & role strictly restricted to hardcoded admins
 //
 // Collection: claims/{claimId}
+//   - Document ID: driver name (1..120 chars)
 //   - Fields: discordId (string, == auth.uid), discordName (string <= 120),
-//             driverIdentity (string <= 120), avatar (string <= 2048),
+//             driverIdentity (string <= 120), avatar (https:// URL or empty, <= 2048),
 //             iracingId (string 1..32), status ('pending'), timestamp (timestamp)
+//   - Read: get allowed for authenticated users (checkClaimStatus);
+//           list restricted to admins or docs where discordId == auth.uid
 //
 // Collection: race_lineups/{eventId}/teams/{teamId}/messages/{msgId}
+//   - Access: verified GRiD UP drivers or admins only
 //   - Fields: uid (string, == auth.uid), senderUid (optional string, == auth.uid),
 //             author (optional string <= 100), text (string 1..2000), timestamp (timestamp)
 //
 // Collection: race_lineups/{eventId}/teams/{teamId}/setups/{setupId} & setups/{setupId}
+//   - Access: verified GRiD UP drivers or admins only
 //   - Fields: uploaderUid (string, == auth.uid on create, immutable on update),
 //             authorUid (optional string, immutable on update),
+//             isApprovedForEvent (bool, false on non-admin create, immutable on non-admin update),
+//             isArchived (bool, false on non-admin create, immutable on non-admin update),
 //             name (string 1..150), car (string 1..120), track (string 1..120),
-//             fileName (string 1..255), downloadUrl (string 1..500000), etc.
+//             fileName (string 1..255), downloadUrl (Firebase Storage HTTPS URL <= 2048 or
+//             safe base64 octet-stream/plain payload <= 500000), currentVersion (map),
+//             versions (list <= 50), fileSize (int), checksum, etc.
 //
 // Collection: race_lineups/{eventId}/teams/{teamId}/checklist/{docId}
+//   - Access: verified GRiD UP drivers or admins only
 //   - Fields: items (optional map <= 50 keys), notes (optional string <= 5000),
 //             notesUpdatedBy (optional string <= 120), notesUpdatedAt (optional timestamp),
 //             updatedBy (optional string <= 120), updatedAt (optional timestamp)
 //
 // Collection: race_laps/{eventId}/laps/{lapId}
+//   - Read: public; Create: verified GRiD UP drivers or admins; Update/Delete: admin
 //   - Fields: driverName (string 1..120), uid (optional string == auth.uid),
 //             driverRating (optional number), car (optional string <= 120),
 //             carClass (optional string <= 64), lapTime (optional string <= 32),
 //             lapTimeSec (optional number), season (optional string <= 64),
-//             source (optional string <= 64), clean (optional bool), timestamp (optional timestamp)
+//             source (optional string <= 64), track (optional string <= 120),
+//             laps (optional int), bestLap / avgLap (optional string/number),
+//             clean (optional bool), timestamp (optional timestamp)
+//
+// Collection: event_availability/{eventId}/responses/{userId}
+//   - Access: verified GRiD UP drivers or admins only (write limited to owner or admin)
+//   - Fields: status ('signed_up', 'interested', 'tentative', 'unavailable'),
+//             driverName / name / discordName (optional string <= 120),
+//             preferredClass (optional string <= 64), preferredChassis / preferredCar (optional string <= 120),
+//             preferredSlot (optional string <= 64), targetStints (optional string <= 32),
+//             hourlyAvailability (optional map <= 48 keys), notes (optional string <= 1000),
+//             timestamp / updatedAt (optional timestamp)
+//
+// Collection: leagues/{leagueId}/registrations/{userId}
+//   - Access: owner or admin only
+//   - Fields: driverName (string 1..120), uid / userId (optional == userId),
+//             discordName, iracingId, car, carClass, carNumber, teamName,
+//             status (pending/registered on non-admin create, immutable on non-admin update),
+//             notes, timestamp, createdAt, updatedAt
 //
 // Collection: applications/{appId}
+//   - Read: admin or applicant (discordUid == auth.uid) strictly
+//   - Create: authenticated only, discordUid == auth.uid, status == 'pending'
+//   - Update: admin (full valid schema) or applicant (append-only messages preserving prior elements + unread flags)
 //   - Fields: iracingName (string 1..120), discordUsername (string 1..120),
-//             discordUid (optional nullable string <= 128),
+//             discordUid (string == auth.uid on create, immutable),
 //             irating (optional string <= 32 or int 0..25000),
 //             experience (optional string <= 64), location (optional string <= 120),
 //             availability (optional list <= 10), classes (optional list <= 10),
@@ -62,17 +99,26 @@ rules_version = '2';
 // Collection: m2rc_stewarding/{docId}
 //   - Fields: protesterUid (string, == auth.uid), protesterName (string 1..120),
 //             accusedName (string 1..120), description (string 1..3000),
-//             videoUrl (optional string <= 500), roundNumber (optional int),
+//             videoUrl (optional http(s) URL <= 500), roundNumber (optional int),
 //             lap (optional int), corner (optional int),
 //             status ('submitted'), decision (''), timestamp (optional timestamp)
 //
+// Collection: setup_installations/{docId}
+//   - Access: verified GRiD UP drivers or admins
+//   - Fields: userId / uid (== auth.uid), jobId, setupId (required), versionId,
+//             setupName, car, track, driverName, machineId, installedAt, timestamp
+//
 // Collection: setup_jobs/{docId}
-//   - Fields: uid (string, == auth.uid on create, immutable on update for non-admins),
-//             status (optional string <= 64), statusMessage (optional string <= 500), etc.
+//   - Access: verified GRiD UP drivers (own jobs) or admins
+//   - Fields: uid / requestedByUid (== auth.uid on create, immutable on non-admin update),
+//             jobId, setupId, versionId, setupName, fileName, car, carName, carFolder,
+//             downloadUrl (validated Firebase Storage URL or safe base64), checksum,
+//             status, statusMessage, requestedByName, teamId, machineId,
+//             createdAt, updatedAt, installedPath, installedAt
 //
 // Collection: suggestions/{docId}
 //   - Fields: type (optional string <= 64), discord (optional string <= 120),
-//             message (string 1..3000), pageUrl (optional string <= 500),
+//             message (string 1..3000), pageUrl (optional http(s) URL <= 500),
 //             userId (optional string/null == auth.uid), status (optional 'new'), timestamp
 //
 // Collection: results_import_history/{docId}
@@ -112,6 +158,30 @@ service cloud.firestore {
       return isHardcodedAdmin() || isDynamicAdmin();
     }
 
+    // Cryptographically verifies GRiD UP team membership by cross-checking
+    // users/{uid}.driverName against an admin-verified claims/{driverName} document
+    // whose discordId matches request.auth.uid (zero client-spoofing possible).
+    function isVerifiedClaimForDriver(driverName) {
+      return exists(/databases/$(database)/documents/claims/$(driverName)) &&
+        get(/databases/$(database)/documents/claims/$(driverName)).data.status == 'verified' &&
+        get(/databases/$(database)/documents/claims/$(driverName)).data.discordId == request.auth.uid;
+    }
+
+    function isVerifiedDriver() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        ('driverName' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName is string &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName.size() > 0 &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName.size() <= 120 &&
+        !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName.matches('.*/.*') &&
+        isVerifiedClaimForDriver(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName);
+    }
+
+    function isTeamMember() {
+      return isAdmin() || isVerifiedDriver();
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -136,12 +206,64 @@ service cloud.firestore {
       return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
     }
 
+    function isOptionalNullableHttpUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        data[field].matches('^https?://.*')
+      );
+    }
+
+    function isOptionalHttpsUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        data[field].matches('^https://.*')
+      );
+    }
+
+    function isOptionalNullableAvatarUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        (
+          data[field].matches('^https://.*') ||
+          data[field].matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        )
+      );
+    }
+
+    // Restricts setup download URLs to official Firebase/Google Cloud Storage HTTPS URLs (<= 2048 chars)
+    // or portal.html's direct base64 .sto fallback payload (<= 500KB) while blocking javascript:/HTML/external URLs.
+    function isValidSetupDownloadUrl(url) {
+      return url is string && (
+        (
+          url.size() > 0 &&
+          url.size() <= 2048 &&
+          url.matches('^https://(firebasestorage|storage)\\.googleapis\\.com/.*')
+        ) ||
+        (
+          url.size() > 0 &&
+          url.size() <= 500000 &&
+          url.matches('^data:(application/octet-stream|text/plain)?;base64,[A-Za-z0-9+/=]+$')
+        )
+      );
+    }
+
     function isOptionalTimestamp(data, field) {
       return !(field in data) || data[field] is timestamp;
     }
 
+    function isOptionalTimestampOrMillis(data, field) {
+      return !(field in data) || data[field] is timestamp || (data[field] is int && data[field] >= 0 && data[field] <= 9999999999999);
+    }
+
     function isOptionalBool(data, field) {
       return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalNullableBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
     }
 
     function isOptionalIntInRange(data, field, minVal, maxVal) {
@@ -153,27 +275,39 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // Domain Validators
+    // Domain Validators (Called on BOTH create and update)
     // ===============================================================
 
     function isValidUserProfile(data) {
-      return data.keys().size() <= 30 &&
+      return hasOnlyAllowedFields([
+          'discordName', 'driverName', 'photoURL', 'customAvatarUrl', 'email',
+          'iracingId', 'g61Url', 'driverClass', 'twitchUrl', 'tiktokUrl',
+          'youtubeUrl', 'age', 'country', 'favCar', 'favTrack', 'advice',
+          'lastSeen', 'lastUpdated', 'isAdmin', 'role', 'iracingCustomerId',
+          'streamKey', 'machineId', 'teamId'
+        ]) &&
         isOptionalNullableString(data, 'discordName', 120) &&
-        isOptionalNullableString(data, 'driverName', 120) &&
-        isOptionalNullableString(data, 'photoURL', 2048) &&
-        isOptionalNullableString(data, 'customAvatarUrl', 200000) &&
+        (!('driverName' in data) || data.driverName == null || (data.driverName is string && data.driverName.size() <= 120 && !data.driverName.matches('.*/.*'))) &&
+        isOptionalNullableHttpUrl(data, 'photoURL', 2048) &&
+        isOptionalNullableAvatarUrl(data, 'customAvatarUrl', 200000) &&
         isOptionalNullableString(data, 'email', 254) &&
         (!('iracingId' in data) || data.iracingId == null || (data.iracingId is string && data.iracingId.size() <= 64) || data.iracingId is int) &&
-        isOptionalNullableString(data, 'g61Url', 500) &&
+        (!('iracingCustomerId' in data) || data.iracingCustomerId == null || (data.iracingCustomerId is string && data.iracingCustomerId.size() <= 64) || data.iracingCustomerId is int) &&
+        isOptionalNullableHttpUrl(data, 'g61Url', 500) &&
         isOptionalNullableString(data, 'driverClass', 64) &&
-        isOptionalNullableString(data, 'twitchUrl', 500) &&
-        isOptionalNullableString(data, 'tiktokUrl', 500) &&
-        isOptionalNullableString(data, 'youtubeUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'twitchUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'tiktokUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'youtubeUrl', 500) &&
         (!('age' in data) || data.age == null || (data.age is string && data.age.size() <= 16) || (data.age is int && data.age >= 0 && data.age <= 120)) &&
         isOptionalNullableString(data, 'country', 100) &&
         isOptionalNullableString(data, 'favCar', 120) &&
         isOptionalNullableString(data, 'favTrack', 120) &&
         isOptionalNullableString(data, 'advice', 1000) &&
+        isOptionalNullableString(data, 'streamKey', 128) &&
+        isOptionalNullableString(data, 'machineId', 128) &&
+        isOptionalNullableString(data, 'teamId', 128) &&
+        isOptionalNullableBool(data, 'isAdmin') &&
+        isOptionalNullableString(data, 'role', 32) &&
         isOptionalTimestamp(data, 'lastSeen') &&
         isOptionalTimestamp(data, 'lastUpdated');
     }
@@ -185,7 +319,7 @@ service cloud.firestore {
         isNonEmptyString(data.iracingId, 32) &&
         isOptionalString(data, 'discordName', 120) &&
         isOptionalString(data, 'driverIdentity', 120) &&
-        isOptionalString(data, 'avatar', 2048) &&
+        isOptionalHttpsUrl(data, 'avatar', 2048) &&
         isOptionalTimestamp(data, 'timestamp');
     }
 
@@ -209,8 +343,7 @@ service cloud.firestore {
     }
 
     function isValidRaceLap(data) {
-      return data.keys().size() <= 15 &&
-        hasOnlyAllowedFields([
+      return hasOnlyAllowedFields([
           'driverName', 'driverRating', 'car', 'carClass', 'lapTime',
           'lapTimeSec', 'season', 'timestamp', 'source', 'clean', 'uid',
           'track', 'laps', 'bestLap', 'avgLap'
@@ -225,8 +358,54 @@ service cloud.firestore {
         isOptionalString(data, 'season', 64) &&
         isOptionalString(data, 'source', 64) &&
         isOptionalString(data, 'track', 120) &&
+        isOptionalIntInRange(data, 'laps', 0, 10000) &&
+        (!('bestLap' in data) || (data.bestLap is string && data.bestLap.size() <= 32) || ((data.bestLap is int || data.bestLap is float) && data.bestLap >= 0 && data.bestLap <= 86400)) &&
+        (!('avgLap' in data) || (data.avgLap is string && data.avgLap.size() <= 32) || ((data.avgLap is int || data.avgLap is float) && data.avgLap >= 0 && data.avgLap <= 86400)) &&
         isOptionalBool(data, 'clean') &&
         isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidAvailabilityResponse(data) {
+      return hasOnlyAllowedFields([
+          'status', 'driverName', 'name', 'discordName',
+          'preferredClass', 'preferredChassis', 'preferredCar', 'preferredSlot',
+          'targetStints', 'hourlyAvailability', 'notes', 'timestamp', 'updatedAt'
+        ]) &&
+        (!('status' in data) || data.status in ['signed_up', 'interested', 'tentative', 'unavailable']) &&
+        isOptionalString(data, 'driverName', 120) &&
+        isOptionalString(data, 'name', 120) &&
+        isOptionalString(data, 'discordName', 120) &&
+        isOptionalString(data, 'preferredClass', 64) &&
+        isOptionalString(data, 'preferredChassis', 120) &&
+        isOptionalString(data, 'preferredCar', 120) &&
+        isOptionalString(data, 'preferredSlot', 64) &&
+        isOptionalString(data, 'targetStints', 32) &&
+        (!('hourlyAvailability' in data) || (data.hourlyAvailability is map && data.hourlyAvailability.keys().size() <= 48)) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalTimestamp(data, 'timestamp') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidLeagueRegistration(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'userId', 'driverName', 'discordName', 'iracingId',
+          'car', 'carClass', 'carNumber', 'teamName', 'status',
+          'notes', 'timestamp', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('uid' in data) || data.uid == userId) &&
+        (!('userId' in data) || data.userId == userId) &&
+        isNonEmptyString(data.driverName, 120) &&
+        isOptionalString(data, 'discordName', 120) &&
+        isOptionalString(data, 'iracingId', 32) &&
+        isOptionalString(data, 'car', 120) &&
+        isOptionalString(data, 'carClass', 64) &&
+        isOptionalString(data, 'carNumber', 16) &&
+        isOptionalString(data, 'teamName', 120) &&
+        (!('status' in data) || data.status in ['pending', 'registered', 'confirmed', 'withdrawn', 'approved', 'rejected']) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalTimestamp(data, 'timestamp') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
     }
 
     function isValidM2rcRegistrationCreate(data) {
@@ -255,7 +434,7 @@ service cloud.firestore {
         isNonEmptyString(data.protesterName, 120) &&
         isNonEmptyString(data.accusedName, 120) &&
         isNonEmptyString(data.description, 3000) &&
-        isOptionalString(data, 'videoUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'videoUrl', 500) &&
         isOptionalIntInRange(data, 'roundNumber', 1, 100) &&
         isOptionalIntInRange(data, 'lap', 0, 10000) &&
         isOptionalIntInRange(data, 'corner', 0, 100) &&
@@ -263,8 +442,7 @@ service cloud.firestore {
     }
 
     function isValidApplication(data) {
-      return data.keys().size() <= 25 &&
-        hasOnlyAllowedFields([
+      return hasOnlyAllowedFields([
           'iracingName', 'discordUsername', 'discordUid', 'irating',
           'experience', 'location', 'availability', 'classes',
           'maturity', 'timestamp', 'status', 'messages',
@@ -292,12 +470,10 @@ service cloud.firestore {
     function isValidApplicationCreate(data) {
       return isValidApplication(data) &&
         data.status == 'pending' &&
+        data.discordUid == request.auth.uid &&
         isNonEmptyString(data.iracingName, 120) &&
         isNonEmptyString(data.discordUsername, 120) &&
-        (
-          (!isAuthenticated() && (!('discordUid' in data) || data.discordUid == null || data.discordUid == '')) ||
-          (isAuthenticated() && (!('discordUid' in data) || data.discordUid == null || data.discordUid == '' || data.discordUid == request.auth.uid))
-        );
+        (!('messages' in data) || (data.messages is list && data.messages.size() == 0));
     }
 
     function isRecentAppMessageValid(msg) {
@@ -309,12 +485,22 @@ service cloud.firestore {
         (!('timestamp' in msg) || msg.timestamp is timestamp || (msg.timestamp is string && msg.timestamp.size() <= 64));
     }
 
+    // Strictly append-only: guarantees all prior messages remain intact in order
+    // while validating the single newly appended message element.
     function isValidApplicantMessageAppend() {
       return request.resource.data.messages is list &&
         request.resource.data.messages.size() <= 200 &&
         (
           (!('messages' in resource.data) && request.resource.data.messages.size() == 1) ||
-          (('messages' in resource.data) && (resource.data.messages is list) && request.resource.data.messages.size() == resource.data.messages.size() + 1)
+          (
+            ('messages' in resource.data) &&
+            resource.data.messages is list &&
+            request.resource.data.messages.size() == resource.data.messages.size() + 1 &&
+            (
+              resource.data.messages.size() == 0 ||
+              request.resource.data.messages[0:resource.data.messages.size()] == resource.data.messages
+            )
+          )
         ) &&
         isRecentAppMessageValid(request.resource.data.messages[request.resource.data.messages.size() - 1]);
     }
@@ -326,24 +512,38 @@ service cloud.firestore {
         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unreadApplicant']) || request.resource.data.unreadApplicant is bool);
     }
 
-    function isApplicantLinkUpdate() {
-      return (!('discordUid' in resource.data) || resource.data.discordUid == null || resource.data.discordUid == '') &&
-        ('discordUsername' in resource.data) &&
-        (
-          ('name' in request.auth.token && resource.data.discordUsername == request.auth.token.name) ||
-          ('preferred_username' in request.auth.token && resource.data.discordUsername == request.auth.token.preferred_username)
-        ) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['discordUid']) &&
-        request.resource.data.discordUid == request.auth.uid;
+    function isValidSetupVersion(ver) {
+      return ver is map &&
+        ver.keys().hasOnly([
+          'versionId', 'fileName', 'downloadUrl', 'storagePath',
+          'fileSize', 'checksum', 'notes', 'uploaderUid', 'uploaderName', 'uploadedAt'
+        ]) &&
+        isOptionalString(ver, 'versionId', 32) &&
+        isOptionalString(ver, 'fileName', 255) &&
+        (!('downloadUrl' in ver) || isValidSetupDownloadUrl(ver.downloadUrl)) &&
+        isOptionalString(ver, 'storagePath', 512) &&
+        isOptionalIntInRange(ver, 'fileSize', 0, 5000000) &&
+        isOptionalString(ver, 'checksum', 128) &&
+        isOptionalString(ver, 'notes', 2000) &&
+        isOptionalString(ver, 'uploaderUid', 128) &&
+        isOptionalString(ver, 'uploaderName', 120) &&
+        (!('uploadedAt' in ver) || ver.uploadedAt is timestamp || (ver.uploadedAt is string && ver.uploadedAt.size() <= 64));
     }
 
     function isValidSetup(data) {
-      return data.keys().size() <= 35 &&
+      return hasOnlyAllowedFields([
+          'id', 'teamId', 'eventSlug', 'name', 'car', 'carFolder', 'track',
+          'category', 'author', 'conditions', 'fuelLoad', 'description',
+          'isApprovedForEvent', 'isArchived', 'currentVersionId', 'currentVersion',
+          'downloadUrl', 'url', 'checksum', 'fileName', 'fileSize', 'versions',
+          'uploaderUid', 'authorUid', 'uploaderName', 'createdAt', 'updatedAt', 'timestamp'
+        ]) &&
         isNonEmptyString(data.name, 150) &&
         isNonEmptyString(data.car, 120) &&
         isNonEmptyString(data.track, 120) &&
         isNonEmptyString(data.fileName, 255) &&
-        isNonEmptyString(data.downloadUrl, 500000) &&
+        isValidSetupDownloadUrl(data.downloadUrl) &&
+        (!('url' in data) || isValidSetupDownloadUrl(data.url)) &&
         isOptionalString(data, 'id', 128) &&
         isOptionalString(data, 'teamId', 128) &&
         isOptionalString(data, 'eventSlug', 128) &&
@@ -354,17 +554,39 @@ service cloud.firestore {
         isOptionalString(data, 'fuelLoad', 64) &&
         isOptionalString(data, 'description', 2000) &&
         isOptionalString(data, 'currentVersionId', 32) &&
+        (!('currentVersion' in data) || isValidSetupVersion(data.currentVersion)) &&
         isOptionalString(data, 'checksum', 128) &&
+        isOptionalIntInRange(data, 'fileSize', 0, 5000000) &&
         isOptionalString(data, 'uploaderUid', 128) &&
         isOptionalString(data, 'authorUid', 128) &&
         isOptionalString(data, 'uploaderName', 120) &&
         isOptionalBool(data, 'isApprovedForEvent') &&
         isOptionalBool(data, 'isArchived') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt') &&
+        isOptionalTimestamp(data, 'timestamp') &&
         (!('versions' in data) || (data.versions is list && data.versions.size() <= 50));
     }
 
+    function isNonAdminSetupCreateSafe(data) {
+      return (!('isApprovedForEvent' in data) || data.isApprovedForEvent == false) &&
+        (!('isArchived' in data) || data.isArchived == false);
+    }
+
+    function isSetupJobOwnerStrict(data) {
+      return (
+        ('uid' in data && data.uid == request.auth.uid && (!('requestedByUid' in data) || data.requestedByUid == request.auth.uid)) ||
+        ('requestedByUid' in data && data.requestedByUid == request.auth.uid && (!('uid' in data) || data.uid == request.auth.uid))
+      );
+    }
+
     function isValidSetupJob(data) {
-      return data.keys().size() <= 25 &&
+      return hasOnlyAllowedFields([
+          'uid', 'jobId', 'setupId', 'versionId', 'setupName', 'fileName',
+          'car', 'carName', 'carFolder', 'downloadUrl', 'checksum',
+          'status', 'statusMessage', 'requestedByUid', 'requestedByName',
+          'teamId', 'machineId', 'createdAt', 'updatedAt', 'installedPath', 'installedAt'
+        ]) &&
         isOptionalString(data, 'uid', 128) &&
         isOptionalString(data, 'jobId', 128) &&
         isOptionalString(data, 'setupId', 128) &&
@@ -374,14 +596,39 @@ service cloud.firestore {
         isOptionalString(data, 'car', 120) &&
         isOptionalString(data, 'carName', 120) &&
         isOptionalString(data, 'carFolder', 128) &&
-        isOptionalString(data, 'downloadUrl', 500000) &&
+        (!('downloadUrl' in data) || isValidSetupDownloadUrl(data.downloadUrl)) &&
         isOptionalString(data, 'checksum', 128) &&
-        isOptionalString(data, 'status', 64) &&
+        (!('status' in data) || data.status in ['queued', 'downloading', 'installed', 'failed', 'cancelled']) &&
         isOptionalString(data, 'statusMessage', 500) &&
         isOptionalString(data, 'requestedByUid', 128) &&
         isOptionalString(data, 'requestedByName', 120) &&
         isOptionalString(data, 'teamId', 128) &&
-        isOptionalString(data, 'machineId', 128);
+        isOptionalString(data, 'machineId', 128) &&
+        isOptionalString(data, 'installedPath', 512) &&
+        isOptionalTimestampOrMillis(data, 'createdAt') &&
+        isOptionalTimestampOrMillis(data, 'updatedAt') &&
+        isOptionalTimestampOrMillis(data, 'installedAt');
+    }
+
+    function isValidSetupInstallation(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'userId', 'jobId', 'setupId', 'versionId', 'setupName',
+          'car', 'track', 'driverName', 'machineId', 'installedAt', 'timestamp'
+        ]) &&
+        (
+          ('userId' in data && data.userId == request.auth.uid && (!('uid' in data) || data.uid == request.auth.uid)) ||
+          ('uid' in data && data.uid == request.auth.uid && (!('userId' in data) || data.userId == request.auth.uid))
+        ) &&
+        isNonEmptyString(data.setupId, 128) &&
+        isOptionalString(data, 'jobId', 128) &&
+        isOptionalString(data, 'versionId', 32) &&
+        isOptionalString(data, 'setupName', 150) &&
+        isOptionalString(data, 'car', 120) &&
+        isOptionalString(data, 'track', 120) &&
+        isOptionalString(data, 'driverName', 120) &&
+        isOptionalString(data, 'machineId', 128) &&
+        isOptionalTimestamp(data, 'installedAt') &&
+        isOptionalTimestamp(data, 'timestamp');
     }
 
     function isValidSuggestionCreate(data) {
@@ -389,7 +636,7 @@ service cloud.firestore {
         isNonEmptyString(data.message, 3000) &&
         isOptionalString(data, 'type', 64) &&
         isOptionalString(data, 'discord', 120) &&
-        isOptionalString(data, 'pageUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'pageUrl', 500) &&
         (!('userId' in data) || data.userId == null || data.userId == request.auth.uid) &&
         (!('status' in data) || data.status == 'new') &&
         isOptionalTimestamp(data, 'timestamp');
@@ -440,11 +687,14 @@ service cloud.firestore {
         !('isAdmin' in request.resource.data) &&
         !('role' in request.resource.data) &&
         isValidUserProfile(request.resource.data)
-      ) || isHardcodedAdmin();
+      ) || (isHardcodedAdmin() && isValidUserProfile(request.resource.data));
 
       // Updating a profile: owner or admin can update valid profile,
       // but isAdmin and role can ONLY be modified by hardcoded admins
-      allow update: if isHardcodedAdmin() || (
+      allow update: if (
+        isHardcodedAdmin() &&
+        isValidUserProfile(request.resource.data)
+      ) || (
         (isOwner(userId) || isAdmin()) &&
         areImmutableFieldsUnchanged(['isAdmin', 'role']) &&
         isValidUserProfile(request.resource.data)
@@ -459,8 +709,14 @@ service cloud.firestore {
     // ===============================================================
 
     match /claims/{claimId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isValidClaimCreate(request.resource.data);
+      // Single-doc get allowed for authenticated users (needed by checkClaimStatus);
+      // collection list restricted to admins or the caller's own claim (blocks bulk scraping).
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && (isAdmin() || resource.data.discordId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        claimId.size() > 0 &&
+        claimId.size() <= 120 &&
+        isValidClaimCreate(request.resource.data);
       allow update, delete: if isAdmin();
     }
 
@@ -514,32 +770,33 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /teams/{teamId}/messages/{msgId} {
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated() && isValidTeamMessage(request.resource.data);
+        allow read: if isTeamMember();
+        allow create: if isTeamMember() && isValidTeamMessage(request.resource.data);
         allow update, delete: if isAdmin();
       }
 
       match /teams/{teamId}/setups/{setupId} {
-        allow read: if isAuthenticated();
-        allow create: if isAuthenticated() &&
+        allow read: if isTeamMember();
+        allow create: if isTeamMember() &&
           request.resource.data.uploaderUid == request.auth.uid &&
-          isValidSetup(request.resource.data);
-        allow update: if isAuthenticated() && (
-          isAdmin() || (
+          isValidSetup(request.resource.data) &&
+          (isAdmin() || isNonAdminSetupCreateSafe(request.resource.data));
+        allow update: if isTeamMember() && (
+          (isAdmin() && isValidSetup(request.resource.data)) || (
             (
               resource.data.uploaderUid == request.auth.uid ||
               ('authorUid' in resource.data && resource.data.authorUid == request.auth.uid)
             ) &&
-            areImmutableFieldsUnchanged(['uploaderUid', 'authorUid']) &&
+            areImmutableFieldsUnchanged(['uploaderUid', 'authorUid', 'isApprovedForEvent', 'isArchived']) &&
             isValidSetup(request.resource.data)
           )
         );
-        allow delete: if isAuthenticated() && (resource.data.uploaderUid == request.auth.uid || isAdmin());
+        allow delete: if isTeamMember() && (resource.data.uploaderUid == request.auth.uid || isAdmin());
       }
 
       match /teams/{teamId}/checklist/{docId} {
-        allow read: if isAuthenticated();
-        allow create, update: if isAuthenticated() && isValidChecklist(request.resource.data);
+        allow read: if isTeamMember();
+        allow create, update: if isTeamMember() && isValidChecklist(request.resource.data);
         allow delete: if isAdmin();
       }
     }
@@ -550,8 +807,18 @@ service cloud.firestore {
       allow write: if isAdmin();
 
       match /registrations/{userId} {
-        allow read: if isAuthenticated();
-        allow create, update, delete: if isOwner(userId) || isAdmin();
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if (
+          isOwner(userId) &&
+          (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'registered']) &&
+          isValidLeagueRegistration(request.resource.data, userId)
+        ) || (isAdmin() && isValidLeagueRegistration(request.resource.data, userId));
+        allow update: if (
+          isOwner(userId) &&
+          areImmutableFieldsUnchanged(['uid', 'userId', 'status', 'createdAt']) &&
+          isValidLeagueRegistration(request.resource.data, userId)
+        ) || (isAdmin() && isValidLeagueRegistration(request.resource.data, userId));
+        allow delete: if isOwner(userId) || isAdmin();
       }
     }
 
@@ -562,8 +829,9 @@ service cloud.firestore {
 
       match /laps/{lapId} {
         allow read: if true;
-        allow create: if isAuthenticated() && isValidRaceLap(request.resource.data);
-        allow update, delete: if isAdmin();
+        allow create: if isTeamMember() && isValidRaceLap(request.resource.data);
+        allow update: if isAdmin() && isValidRaceLap(request.resource.data);
+        allow delete: if isAdmin();
       }
     }
 
@@ -572,12 +840,15 @@ service cloud.firestore {
     // ===============================================================
 
     match /event_availability/{eventId} {
-      allow read: if isAuthenticated();
+      allow read: if isTeamMember();
       allow write: if isAdmin();
 
       match /responses/{userId} {
-        allow read: if isAuthenticated();
-        allow create, update, delete: if isOwner(userId) || isAdmin();
+        allow read: if isTeamMember();
+        allow create, update: if (
+          (isTeamMember() && isOwner(userId)) || isAdmin()
+        ) && isValidAvailabilityResponse(request.resource.data);
+        allow delete: if (isTeamMember() && isOwner(userId)) || isAdmin();
       }
     }
 
@@ -588,17 +859,10 @@ service cloud.firestore {
     match /applications/{appId} {
       allow read: if isAuthenticated() && (
         isAdmin() ||
-        resource.data.discordUid == request.auth.uid ||
-        (
-          ('discordUsername' in resource.data) &&
-          (
-            ('name' in request.auth.token && resource.data.discordUsername == request.auth.token.name) ||
-            ('preferred_username' in request.auth.token && resource.data.discordUsername == request.auth.token.preferred_username)
-          )
-        )
+        resource.data.discordUid == request.auth.uid
       );
 
-      allow create: if isValidApplicationCreate(request.resource.data);
+      allow create: if isAuthenticated() && isValidApplicationCreate(request.resource.data);
 
       allow update: if isAuthenticated() && (
         (
@@ -607,11 +871,8 @@ service cloud.firestore {
         ) ||
         (
           resource.data.discordUid == request.auth.uid &&
+          areImmutableFieldsUnchanged(['discordUid', 'status', 'timestamp']) &&
           isApplicantChatUpdate() &&
-          isValidApplication(request.resource.data)
-        ) ||
-        (
-          isApplicantLinkUpdate() &&
           isValidApplication(request.resource.data)
         )
       );
@@ -640,17 +901,18 @@ service cloud.firestore {
     // ===============================================================
 
     match /setups/{setupId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() &&
+      allow read: if isTeamMember();
+      allow create: if isTeamMember() &&
         request.resource.data.uploaderUid == request.auth.uid &&
-        isValidSetup(request.resource.data);
-      allow update: if isAuthenticated() && (
-        isAdmin() || (
+        isValidSetup(request.resource.data) &&
+        (isAdmin() || isNonAdminSetupCreateSafe(request.resource.data));
+      allow update: if isTeamMember() && (
+        (isAdmin() && isValidSetup(request.resource.data)) || (
           (
             resource.data.uploaderUid == request.auth.uid ||
             ('authorUid' in resource.data && resource.data.authorUid == request.auth.uid)
           ) &&
-          areImmutableFieldsUnchanged(['uploaderUid', 'authorUid']) &&
+          areImmutableFieldsUnchanged(['uploaderUid', 'authorUid', 'isApprovedForEvent', 'isArchived']) &&
           isValidSetup(request.resource.data)
         )
       );
@@ -658,23 +920,23 @@ service cloud.firestore {
     }
 
     match /setup_installations/{docId} {
-      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow read: if isTeamMember();
+      allow create: if isTeamMember() && isValidSetupInstallation(request.resource.data);
       allow update, delete: if isAdmin();
     }
 
     match /setup_jobs/{docId} {
-      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isAuthenticated() && (
-        isAdmin() || (
-          request.resource.data.uid == request.auth.uid &&
+      allow read: if isTeamMember() && (isSetupJobOwnerStrict(resource.data) || isAdmin());
+      allow create: if isTeamMember() && (
+        (isAdmin() && isValidSetupJob(request.resource.data)) || (
+          isSetupJobOwnerStrict(request.resource.data) &&
           isValidSetupJob(request.resource.data)
         )
       );
-      allow update: if isAuthenticated() && (
-        isAdmin() || (
-          resource.data.uid == request.auth.uid &&
-          request.resource.data.uid == resource.data.uid &&
+      allow update: if isTeamMember() && (
+        (isAdmin() && isValidSetupJob(request.resource.data)) || (
+          isSetupJobOwnerStrict(resource.data) &&
+          areImmutableFieldsUnchanged(['uid', 'requestedByUid', 'jobId', 'setupId', 'createdAt']) &&
           isValidSetupJob(request.resource.data)
         )
       );

@@ -14,8 +14,8 @@
     <link rel="stylesheet" href="css/public-pages.css?v=20261211v1">
     <link rel="icon" type="image/png" href="assets/G_2.png">
 
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
 
     <style>
         .report-section {
@@ -347,9 +347,9 @@
         </div>
     </footer>
 
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="script.js?v=20261121v3"></script>
     <script defer src="js/auth.js?v=20261206v1"></script>
 
@@ -418,6 +418,10 @@
                 const stintsTableBody = document.getElementById('stints-table-body');
                 const stintColors = ['#7C3AED', '#2563EB', '#10B981', '#D97706', '#DC2626', '#EC4899'];
 
+                const esc = typeof escapeHtml === 'function'
+                    ? escapeHtml
+                    : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
+
                 if (stints.length > 0) {
                     stintsTableBody.innerHTML = '';
                     stintsTimeline.innerHTML = '';
@@ -436,14 +440,14 @@
 
                         const tr = document.createElement('tr');
                         tr.innerHTML = `
-                            <td><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${color}; margin-right:6px;"></span>Stint ${s.stint_num}</td>
-                            <td style="font-weight:600; color:var(--ink-primary);">${s.driver}</td>
-                            <td class="laptime-mono">${s.total_laps} <span style="color:var(--ink-muted); font-size:0.78rem;">(L${s.start_lap}-${s.end_lap})</span></td>
-                            <td class="laptime-mono">${formatLapTime(s.avg_lap_time)}</td>
-                            <td class="laptime-mono">${formatLapTime(s.best_lap_time)}</td>
-                            <td class="laptime-mono">${s.fuel_used} L</td>
-                            <td class="laptime-mono">${formatDuration(s.duration_secs)}</td>
-                            <td><span class="badge" style="background:var(--surface-elevated); color:var(--ink-secondary); border:1px solid var(--border-default);">${s.reason_ended}</span></td>
+                            <td><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${color}; margin-right:6px;"></span>Stint ${esc(s.stint_num)}</td>
+                            <td style="font-weight:600; color:var(--ink-primary);">${esc(s.driver)}</td>
+                            <td class="laptime-mono">${esc(s.total_laps)} <span style="color:var(--ink-muted); font-size:0.78rem;">(L${esc(s.start_lap)}-${esc(s.end_lap)})</span></td>
+                            <td class="laptime-mono">${esc(formatLapTime(s.avg_lap_time))}</td>
+                            <td class="laptime-mono">${esc(formatLapTime(s.best_lap_time))}</td>
+                            <td class="laptime-mono">${esc(s.fuel_used)} L</td>
+                            <td class="laptime-mono">${esc(formatDuration(s.duration_secs))}</td>
+                            <td><span class="badge" style="background:var(--surface-elevated); color:var(--ink-secondary); border:1px solid var(--border-default);">${esc(s.reason_ended)}</span></td>
                         `;
                         stintsTableBody.appendChild(tr);
                     });
@@ -462,16 +466,16 @@
                         stints.forEach((s, idx) => {
                             if (l.lap_num >= s.start_lap && l.lap_num <= s.end_lap) {
                                 const color = stintColors[idx % stintColors.length];
-                                stintBadge = `<span class="badge" style="background: ${color}22; color: ${color}; border: 1px solid ${color}55;">Stint ${s.stint_num}</span>`;
+                                stintBadge = `<span class="badge" style="background: ${color}22; color: ${color}; border: 1px solid ${color}55;">Stint ${esc(s.stint_num)}</span>`;
                             }
                         });
 
                         tr.innerHTML = `
-                            <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${l.lap_num}</td>
-                            <td ${lapTimeClass}>${formatLapTime(l.lap_time)}</td>
-                            <td class="laptime-mono">${l.fuel_level} L</td>
-                            <td class="laptime-mono">${l.fuel_used > 0 ? `${l.fuel_used} L` : '--'}</td>
-                            <td class="laptime-mono" style="font-weight:600; color:var(--ink-primary);">P${l.position || '--'}</td>
+                            <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${esc(l.lap_num)}</td>
+                            <td ${lapTimeClass}>${esc(formatLapTime(l.lap_time))}</td>
+                            <td class="laptime-mono">${esc(l.fuel_level)} L</td>
+                            <td class="laptime-mono">${l.fuel_used > 0 ? `${esc(l.fuel_used)} L` : '--'}</td>
+                            <td class="laptime-mono" style="font-weight:600; color:var(--ink-primary);">P${esc(l.position || '--')}</td>
                             <td>${stintBadge}</td>
                         `;
                         lapsTableBody.appendChild(tr);
@@ -568,7 +572,7 @@
                         tr.innerHTML = `
                             <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${e.lap_num}</td>
                             <td>${getEventBadge(e.type)}</td>
-                            <td style="color: var(--ink-primary); font-weight: 500;">${e.description}</td>
+                            <td style="color: var(--ink-primary); font-weight: 500;">${esc(e.description)}</td>
                             <td class="laptime-mono" style="color: var(--ink-muted); font-size: 0.82rem;">${timeStr}</td>
                         `;
                         eventsTableBody.appendChild(tr);

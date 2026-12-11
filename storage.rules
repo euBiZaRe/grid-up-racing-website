@@ -1,0 +1,72 @@
+rules_version = '2';
+
+// GRiD UP Sim Racing — Firebase Cloud Storage Security Rules
+// Enforces least-privilege access, file size caps, extension/content-type allowlists,
+// and default deny catch-all.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isHardcodedAdmin() {
+      return isAuthenticated() && request.auth.uid in [
+        'B0t4f4nqqpZIQKpT8Ed97xka5gM2',
+        'uYUa2WYZ5TPg98vle6jQzzrItR53',
+        '8nojtKUFKUUKDFFpnU6EdueLhkN2',
+        '2TfuhZVILNQerQK95YL1304jYp83'
+      ];
+    }
+
+    function isSafeImage() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(png|jpeg|jpg|webp|gif)');
+    }
+
+    function isSafeSetupFile(fileName) {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 3 * 1024 * 1024 &&
+        fileName.matches('.*\\.(sto|STO)$');
+    }
+
+    // Team & Event iRacing .sto Setup Files
+    match /setups/{allPaths=**}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isSafeSetupFile(fileName);
+      allow delete: if isHardcodedAdmin();
+    }
+
+    match /team_setups/{allPaths=**}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && isSafeSetupFile(fileName);
+      allow delete: if isHardcodedAdmin();
+    }
+
+    // User Avatars (owner-scoped write, public read for driver cards)
+    match /avatars/{userId}/{fileName} {
+      allow read: if true;
+      allow write: if isAuthenticated() && request.auth.uid == userId && isSafeImage();
+      allow delete: if isAuthenticated() && (request.auth.uid == userId || isHardcodedAdmin());
+    }
+
+    // Race Reports, Event Posters & Public Media (Admin-managed)
+    match /reports/{allPaths=**} {
+      allow read: if true;
+      allow write, delete: if isHardcodedAdmin() && (request.resource == null || isSafeImage());
+    }
+
+    match /posters/{allPaths=**} {
+      allow read: if true;
+      allow write, delete: if isHardcodedAdmin() && (request.resource == null || isSafeImage());
+    }
+
+    // Default Deny Catch-All
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

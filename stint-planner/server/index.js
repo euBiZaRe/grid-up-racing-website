@@ -11,8 +11,12 @@ const app = express();
 const port = Number(process.env.PORT) || 3001;
 // Bind to loopback only by default so the gateway is not reachable from the network.
 const host = process.env.HOST || '127.0.0.1';
-// Optional shared secret. When set, the telemetry webhook and WebSocket require it.
-const DASH_TOKEN = process.env.DASH_TOKEN || '';
+// Fail-closed shared secret for telemetry webhook & WebSocket authentication.
+// Set DASH_TOKEN in .env; if unset, a random ephemeral per-boot token is generated.
+const DASH_TOKEN = process.env.DASH_TOKEN || crypto.randomBytes(32).toString('hex');
+if (!process.env.DASH_TOKEN) {
+  console.warn('[GRiD UP Stint Server] DASH_TOKEN not set; generated ephemeral session token (fail-closed mode).');
+}
 
 const ALLOWED_ORIGINS = new Set([
   'https://gridupracing.co.uk',
@@ -36,7 +40,6 @@ function safeEqual(a, b) {
 }
 
 function hasValidToken(req) {
-  if (!DASH_TOKEN) return true;
   const header = req.headers.authorization || '';
   const supplied = header.startsWith('Bearer ') ? header.slice(7) : '';
   return supplied !== '' && safeEqual(supplied, DASH_TOKEN);
@@ -60,14 +63,16 @@ const wss = new WebSocketServer({
   maxPayload: 64 * 1024,
   verifyClient: ({ origin, req }) => {
     if (origin && !ALLOWED_ORIGINS.has(origin)) return false;
-    if (DASH_TOKEN) {
-      try {
-        const url = new URL(req.url, 'http://localhost');
-        const supplied = url.searchParams.get('token') || '';
-        if (!supplied || !safeEqual(supplied, DASH_TOKEN)) return false;
-      } catch (_) {
-        return false;
-      }
+    try {
+      const authHeader = req.headers.authorization || '';
+      const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+      const proto = String(req.headers['sec-websocket-protocol'] || '');
+      const protoToken = proto.startsWith('Bearer.') ? proto.slice(7) : '';
+      const url = new URL(req.url, 'http://localhost');
+      const supplied = bearer || protoToken || url.searchParams.get('token') || '';
+      if (!supplied || !safeEqual(supplied, DASH_TOKEN)) return false;
+    } catch (_) {
+      return false;
     }
     return true;
   }

@@ -611,7 +611,7 @@ function onEventChanged(eventId, render = true) {
             const labelDetail = (tClass && t.carModel) ? `${tClass} (${t.carModel})` : (tClass || tChassis);
             const tCapt = t.captain ? ` (👑 ${t.captain})` : '';
             const isSelected = (SELECTED_CAR_INDEX !== 'all' && Number(SELECTED_CAR_INDEX) === idx);
-            return `<option value="${idx}" ${isSelected ? 'selected' : ''}>${tName} - ${labelDetail}${tCapt}</option>`;
+            return `<option value="${Number(idx)}" ${isSelected ? 'selected' : ''}>${escapeHtml(tName)} - ${escapeHtml(labelDetail)}${escapeHtml(tCapt)}</option>`;
         }).join('');
 
         teamSelect.innerHTML = optionsHtml;
@@ -860,7 +860,7 @@ function refreshDashboardIntel() {
     if (carTrackEl) {
         const carDisplay = curCar.isAll ? (SELECTED_CAR_NAME || 'All GT3 Chassis') : SELECTED_CAR_NAME;
         carTrackEl.innerHTML = `
-            <i class="fas fa-car-side" style="color:var(--primary); margin-right:5px;"></i> ${carDisplay} 
+            <i class="fas fa-car-side" style="color:var(--primary); margin-right:5px;"></i> ${escapeHtml(carDisplay)} 
             <span style="margin: 0 8px; opacity:0.4;">|</span> 
             <i class="fas fa-map-marker-alt" style="color:var(--primary); margin-right:5px;"></i> ${SELECTED_TRACK_NAME}
         `;
@@ -906,7 +906,7 @@ function refreshDashboardIntel() {
     if (kpiLaps) kpiLaps.textContent = teamTotalLaps.toLocaleString();
     if (kpiBest) {
         kpiBest.innerHTML = (teamFastestLap > 0 && teamFastestLap < 9000)
-            ? `${formatLapTime(teamFastestLap)} <span style="font-size:0.75rem; color:var(--captain-gold); display:block; font-weight:700;">(${teamFastestDriver || 'Squad Benchmark'})</span>`
+            ? `${formatLapTime(teamFastestLap)} <span style="font-size:0.75rem; color:var(--captain-gold); display:block; font-weight:700;">(${escapeHtml(teamFastestDriver || 'Squad Benchmark')})</span>`
             : '--:--.---';
     }
     if (kpiClean) {
@@ -1167,12 +1167,12 @@ function renderDriverSessionCards(drivers, captainName, fastestTeamLap, driverSq
                                 ${isCaptain ? '<i class="fas fa-crown"></i>' : '<i class="fas fa-helmet-safety"></i>'}
                             </div>
                             <div>
-                                <h4 class="driver-name-text">${d.name}</h4>
+                                <h4 class="driver-name-text">${escapeHtml(d.name)}</h4>
                                 <div class="driver-meta-tags">
-                                    ${squadName ? `<span style="background:${sqCol.bg}; border:1px solid ${sqCol.border}; color:${sqCol.text}; font-size:0.65rem; font-weight:700; padding:1px 7px; border-radius:4px;"><i class="fas fa-users"></i> ${squadName}</span>` : ''}
+                                    ${squadName ? `<span style="background:${sqCol.bg}; border:1px solid ${sqCol.border}; color:${sqCol.text}; font-size:0.65rem; font-weight:700; padding:1px 7px; border-radius:4px;"><i class="fas fa-users"></i> ${escapeHtml(squadName)}</span>` : ''}
                                     ${isCaptain ? '<span class="driver-captain-tag"><i class="fas fa-crown"></i> Captain</span>' : ''}
-                                    <span style="font-size:0.68rem; color:var(--text-muted);"><i class="fas fa-clock"></i> ${d.hours}h Logged</span>
-                                    <span style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); font-size:0.62rem; padding:1px 6px; border-radius:4px; color:#cbd5e1;">${badgeText}</span>
+                                    <span style="font-size:0.68rem; color:var(--text-muted);"><i class="fas fa-clock"></i> ${escapeHtml(d.hours)}h Logged</span>
+                                    <span style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); font-size:0.62rem; padding:1px 6px; border-radius:4px; color:#cbd5e1;">${escapeHtml(badgeText)}</span>
                                 </div>
                             </div>
                         </div>
@@ -1204,7 +1204,7 @@ function renderDriverSessionCards(drivers, captainName, fastestTeamLap, driverSq
                         <div class="stat-cell" style="position:relative;">
                             <div style="display:flex; justify-content:space-between; align-items:center;">
                                 <span class="stat-cell-label">Lap Time</span>
-                                <button type="button" class="record-lap-trigger" onclick="promptRecordLapTime('${escapeHtml(d.name)}')" title="Record or adjust verified lap time" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#94a3b8; border-radius:4px; cursor:pointer; font-size:0.62rem; padding:1px 5px; transition:all 0.2s ease;">
+                                <button type="button" class="record-lap-trigger" onclick="promptRecordLapTime(decodeURIComponent('${encodeURIComponent(String(d.name || ''))}'))" title="Record or adjust verified lap time" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#94a3b8; border-radius:4px; cursor:pointer; font-size:0.62rem; padding:1px 5px; transition:all 0.2s ease;">
                                     <i class="fas fa-edit"></i> Record
                                 </button>
                             </div>
@@ -1284,8 +1284,8 @@ function renderHeadToHeadMatrix(drivers, fastestLap, driverSquadMap = {}) {
         return `
             <tr>
                 <td>
-                    <strong>${d.name}</strong>
-                    ${squadName ? `<span style="display:inline-block; margin-left:6px; font-size:0.65rem; padding:1px 6px; border-radius:3px; background:${sqCol.bg}; color:${sqCol.text}; border:1px solid ${sqCol.border}; font-weight:600;">${squadName}</span>` : ''}
+                    <strong>${escapeHtml(d.name)}</strong>
+                    ${squadName ? `<span style="display:inline-block; margin-left:6px; font-size:0.65rem; padding:1px 6px; border-radius:3px; background:${sqCol.bg}; color:${sqCol.text}; border:1px solid ${sqCol.border}; font-weight:600;">${escapeHtml(squadName)}</span>` : ''}
                     <div class="delta-bar-wrapper">
                         <div class="delta-bar-fill" style="width: ${fillPct}%;"></div>
                     </div>

@@ -212,20 +212,15 @@ def init_firebase():
         except Exception as e:
             print(f"Firebase init via env failed: {e}")
 
-    # Try local credentials path
-    local_creds = [
-        os.path.join(BASE_DIR, "..", "grid-up-firebase-adminsdk-fbsvc-11d85f59be.json"),
-        os.path.join(BASE_DIR, "grid-up-firebase-adminsdk-fbsvc-11d85f59be.json"),
-        r"F:\Grid Up\grid-up-firebase-adminsdk-fbsvc-11d85f59be.json"
-    ]
-    for p in local_creds:
-        if os.path.exists(p):
-            try:
-                cred = credentials.Certificate(p)
-                firebase_admin.initialize_app(cred)
-                return firestore.client()
-            except Exception as e:
-                print(f"Firebase local init failed for {p}: {e}")
+    # Use standard GOOGLE_APPLICATION_CREDENTIALS env var if running locally
+    cred_path = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')
+    if cred_path and os.path.exists(cred_path):
+        try:
+            cred = credentials.Certificate(cred_path)
+            firebase_admin.initialize_app(cred)
+            return firestore.client()
+        except Exception as e:
+            print(f"Firebase init via GOOGLE_APPLICATION_CREDENTIALS failed: {e}")
     return None
 
 db = init_firebase()

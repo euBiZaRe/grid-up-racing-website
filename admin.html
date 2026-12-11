@@ -3413,7 +3413,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                 </p>
                             </div>
                             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                                <a href="maintenance.html" target="_blank" class="btn" style="background: rgba(255,255,255,0.08); color: #fff; font-weight: 700; font-size: 0.85rem; padding: 0.75rem 1.25rem; text-decoration: none; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px;">
+                                <a href="maintenance.html" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(255,255,255,0.08); color: #fff; font-weight: 700; font-size: 0.85rem; padding: 0.75rem 1.25rem; text-decoration: none; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px;">
                                     👁️ Preview Pitstop Screen
                                 </a>
                                 <button id="btn-toggle-maint" onclick="toggleEmergencyMaintenance()" class="btn" style="background: #ef4444; color: #fff; font-weight: 800; font-size: 0.85rem; padding: 0.75rem 1.5rem; box-shadow: 0 0 20px rgba(239,68,68,0.3);">
@@ -4540,10 +4540,10 @@ body.meeting-mode-active .btn-summary-confirm {
     <!-- Background Canvas for High-Res Exports -->
     <canvas id="export-canvas" style="display: none;"></canvas>
 
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js" integrity="sha384-grmC0pfpaPqWq+qECwReRV8PH0JVnrRGo3iRC6FcVXv6Sv2EqgON68UDisDfj5tA" crossorigin="anonymous"></script>
     <script defer src="js/auth.js?v=20261206v1"></script>
     <script defer src="script.js?v=20261124v2"></script>
     <script defer src="js/stint-planner.js?v=2"></script>
@@ -4970,32 +4970,39 @@ body.meeting-mode-active .btn-summary-confirm {
             list.innerHTML = '';
             filtered.forEach(event => {
                 const isUpcoming = isEventUpcoming(event, now);
+                const safeEvId = escapeHtml(event.id);
+                const safeEvIdEnc = encodeURIComponent(String(event.id || ''));
+                const safeEvName = escapeHtml(event.name || '');
+                const safeEvDate = escapeHtml(event.date || 'TBD');
+                const safeEvType = escapeHtml(event.type || 'Standard');
+                const safeEvDist = escapeHtml(event.distance || 'Sprint');
+                const safeClasses = escapeHtml(event.classes ? event.classes.join(', ') : 'None');
                 const card = document.createElement('div');
                 card.className = 'card glass';
                 card.style.padding = '1.5rem';
                 card.innerHTML = `
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem;">
                         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                            <span style="font-size: 0.7rem; color: var(--primary); font-weight: 700; text-transform: uppercase;">${event.date || 'TBD'}</span>
+                            <span style="font-size: 0.7rem; color: var(--primary); font-weight: 700; text-transform: uppercase;">${safeEvDate}</span>
                             <span style="font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; font-weight: 800; text-transform: uppercase; ${isUpcoming ? 'background: rgba(0,207,255,0.15); color: var(--primary); border: 1px solid rgba(0,207,255,0.3);' : 'background: rgba(255,255,255,0.06); color: #9ca3af; border: 1px solid rgba(255,255,255,0.12);'}">
                                 ${isUpcoming ? 'UPCOMING' : 'COMPLETED'}
                             </span>
                         </div>
-                        <div style="font-size: 0.6rem; color: var(--text-muted); font-family: monospace;">${event.id}</div>
+                        <div style="font-size: 0.6rem; color: var(--text-muted); font-family: monospace;">${safeEvId}</div>
                     </div>
-                    <h4 style="margin-bottom: 0.5rem; color: #fff;">${event.name}</h4>
+                    <h4 style="margin-bottom: 0.5rem; color: #fff;">${safeEvName}</h4>
                     <div style="font-size: 0.65rem; color: ${isUpcoming ? 'var(--primary)' : '#9ca3af'}; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.75rem;">
-                        ${event.type || 'Standard'} // ${event.distance || 'Sprint'}
+                        ${safeEvType} // ${safeEvDist}
                     </div>
                     <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 1.5rem;">
-                        Classes: ${event.classes ? event.classes.join(', ') : 'None'}
+                        Classes: ${safeClasses}
                     </div>
                     <div style="display: flex; gap: 8px;">
-                        <button onclick="openLineupsForEvent('${event.id}')" class="btn btn-primary" style="flex: 1.2; font-size: 0.7rem; padding: 0.5rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+                        <button onclick="openLineupsForEvent(decodeURIComponent('${safeEvIdEnc}'))" class="btn btn-primary" style="flex: 1.2; font-size: 0.7rem; padding: 0.5rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
                             <i class="fas fa-users-cog"></i> Lineup
                         </button>
-                        <button onclick="showEventModal('${event.id}')" class="btn btn-outline" style="flex: 1; font-size: 0.7rem; padding: 0.5rem;">Edit</button>
-                        <button onclick="deleteEvent('${event.id}')" class="btn btn-outline" style="flex: 1; font-size: 0.7rem; padding: 0.5rem; border-color: #ff0055; color: #ff0055;">Delete</button>
+                        <button onclick="showEventModal(decodeURIComponent('${safeEvIdEnc}'))" class="btn btn-outline" style="flex: 1; font-size: 0.7rem; padding: 0.5rem;">Edit</button>
+                        <button onclick="deleteEvent(decodeURIComponent('${safeEvIdEnc}'))" class="btn btn-outline" style="flex: 1; font-size: 0.7rem; padding: 0.5rem; border-color: #ff0055; color: #ff0055;">Delete</button>
                     </div>
                 `;
                 list.appendChild(card);
@@ -5020,7 +5027,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 renderAdminEventsList();
             } catch (e) {
                 console.error("Error loading events:", e);
-                if (list) list.innerHTML = `<p style="color: #ff0055; grid-column: 1/-1;">Error loading events: ${e.message}</p>`;
+                if (list) list.innerHTML = `<p style="color: #ff0055; grid-column: 1/-1;">Error loading events: ${escapeHtml(e.message)}</p>`;
             }
         }
 
@@ -6465,9 +6472,9 @@ body.meeting-mode-active .btn-summary-confirm {
 
                         html += `
                             <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
-                                <td style="padding: 1.25rem; font-weight: 700; color: var(--primary);">${resolvedName}</td>
+                                <td style="padding: 1.25rem; font-weight: 700; color: var(--primary);">${escapeHtml(resolvedName)}</td>
                                 <td style="padding: 1.25rem;"><span class="status-badge" style="background: ${statusColor}22; color: ${statusColor};">${statusText}</span></td>
-                                <td style="padding: 1.25rem;">${carDesc}</td>
+                                <td style="padding: 1.25rem;">${escapeHtml(carDesc)}</td>
                                 <td style="padding: 1.25rem; color: #fff;">${data.preferredSlot || '<span style="color:rgba(255,255,255,0.2);">No Preference Set</span>'}</td>
                             </tr>
                         `;
@@ -6477,7 +6484,7 @@ body.meeting-mode-active .btn-summary-confirm {
                     container.innerHTML = html;
                 }
             } catch (error) {
-                container.innerHTML = `<p style="color: #ff0055; text-align: center;">Error loading data: ${error.message}</p>`;
+                container.innerHTML = `<p style="color: #ff0055; text-align: center;">Error loading data: ${escapeHtml(error.message)}</p>`;
             }
         }
 
@@ -6594,7 +6601,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                         </div>
                                         <div>
                                             <div style="font-weight: 700; color: var(--primary); font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                                                <span>${resolvedName}</span>
+                                                <span>${escapeHtml(resolvedName)}</span>
                                                 <span style="font-size: 0.65rem; background: rgba(0, 242, 254, 0.15); color: var(--primary); padding: 0.15rem 0.5rem; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid rgba(0, 242, 254, 0.3); font-weight: 600;">Master Admin</span>
                                             </div>
                                             <div style="font-size: 0.73rem; color: var(--text-muted); font-family: monospace; margin-top: 3px;">
@@ -6618,7 +6625,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                         </div>
                                         <div>
                                             <div style="font-weight: 700; color: #fff; font-size: 0.95rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                                                <span>${resolvedName}</span>
+                                                <span>${escapeHtml(resolvedName)}</span>
                                                 <span style="font-size: 0.65rem; background: rgba(255, 255, 255, 0.08); color: #cbd5e1; padding: 0.15rem 0.5rem; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid rgba(255, 255, 255, 0.15); font-weight: 600;">Team Admin</span>
                                             </div>
                                             <div style="font-size: 0.73rem; color: var(--text-muted); font-family: monospace; margin-top: 3px;">
@@ -8211,7 +8218,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 const isSolo = isSoloEvent(currentEvent);
                 const dateStr = currentEvent.startDate ? new Date(currentEvent.startDate.seconds ? currentEvent.startDate.seconds * 1000 : currentEvent.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Upcoming';
                 summaryEl.innerHTML = `
-                    <strong style="color: #fff; font-size: 0.95rem;">${currentEvent.name}</strong> &bull; 
+                    <strong style="color: #fff; font-size: 0.95rem;">${escapeHtml(currentEvent.name)}</strong> &bull; 
                     <span style="color: var(--primary);"><i class="fas fa-map-marker-alt"></i> ${currentEvent.track || 'Circuit'}</span> &bull; 
                     <span><i class="fas fa-calendar-alt"></i> ${dateStr}</span> &bull; 
                     <span style="color: #60a5fa;"><i class="fas fa-clock"></i> ${durationHours} Hours</span> &bull; 
@@ -10564,10 +10571,10 @@ body.meeting-mode-active .btn-summary-confirm {
                     }
                 }
 
-                // Format driver tags
+                // Format driver tags (STRICT XSS escaping on all external iRacing JSON/CSV fields)
                 const driverPills = entry.drivers.map((d, dIdx) => {
                     const isMatchedMember = squad.matchedDrivers && squad.matchedDrivers.some(md => md.name.toLowerCase() === d.toLowerCase());
-                    return `<span style="display: inline-block; background: ${isMatchedMember ? 'rgba(168,85,247,0.2)' : 'rgba(255,255,255,0.05)'}; color: ${isMatchedMember ? '#c084fc' : '#cbd5e1'}; border: 1px solid ${isMatchedMember ? 'rgba(168,85,247,0.4)' : 'rgba(255,255,255,0.1)'}; border-radius: 4px; padding: 1px 6px; font-size: 0.72rem; margin: 2px 2px;">${d} ${isMatchedMember ? '★' : ''}</span>`;
+                    return `<span style="display: inline-block; background: ${isMatchedMember ? 'rgba(168,85,247,0.2)' : 'rgba(255,255,255,0.05)'}; color: ${isMatchedMember ? '#c084fc' : '#cbd5e1'}; border: 1px solid ${isMatchedMember ? 'rgba(168,85,247,0.4)' : 'rgba(255,255,255,0.1)'}; border-radius: 4px; padding: 1px 6px; font-size: 0.72rem; margin: 2px 2px;">${escapeHtml(d)} ${isMatchedMember ? '★' : ''}</span>`;
                 }).join('');
 
                 const rowBg = entry.selected ? (squad.isSquad ? 'rgba(121,40,202,0.12)' : 'rgba(255,255,255,0.03)') : 'transparent';
@@ -10575,42 +10582,42 @@ body.meeting-mode-active .btn-summary-confirm {
                 html += `
                     <tr style="background: ${rowBg}; border-bottom: 1px solid rgba(255,255,255,0.05);">
                         <td style="text-align: center; vertical-align: middle;">
-                            <input type="checkbox" ${entry.selected ? 'checked' : ''} onchange="toggleStagedEntrySelection(${idx}, this.checked)">
+                            <input type="checkbox" ${entry.selected ? 'checked' : ''} onchange="toggleStagedEntrySelection(${Number(idx)}, this.checked)">
                         </td>
                         <td>
-                            <input type="text" value="${entry.carNumber}" style="width: 55px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-weight: 800; text-align: center;" onchange="updateStagedEntryField(${idx}, 'carNumber', this.value)">
+                            <input type="text" value="${escapeHtml(entry.carNumber)}" style="width: 55px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 6px; border-radius: 4px; font-family: monospace; font-weight: 800; text-align: center;" onchange="updateStagedEntryField(${Number(idx)}, 'carNumber', this.value)">
                         </td>
                         <td>
-                            <input type="text" value="${entry.teamName}" style="width: 100%; min-width: 150px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 700;" onchange="updateStagedEntryField(${idx}, 'teamName', this.value)">
+                            <input type="text" value="${escapeHtml(entry.teamName)}" style="width: 100%; min-width: 150px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 0.78rem; font-weight: 700;" onchange="updateStagedEntryField(${Number(idx)}, 'teamName', this.value)">
                             <div style="margin-top: 3px;">${statusBadge}</div>
                         </td>
                         <td>
-                            <input type="text" value="${entry.carClass || ''}" style="width: 80px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #c084fc; padding: 4px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700;" onchange="updateStagedEntryField(${idx}, 'carClass', this.value)">
-                            <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 2px;">${entry.car || ''}</div>
+                            <input type="text" value="${escapeHtml(entry.carClass || '')}" style="width: 80px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #c084fc; padding: 4px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700;" onchange="updateStagedEntryField(${Number(idx)}, 'carClass', this.value)">
+                            <div style="font-size: 0.65rem; color: var(--text-muted); margin-top: 2px;">${escapeHtml(entry.car || '')}</div>
                         </td>
                         <td>
                             <div style="max-width: 250px;">${driverPills || '<span style="color:var(--text-muted);">-</span>'}</div>
                         </td>
                         <td style="text-align: center;">
                             <div style="font-weight: 800; color: #fff; font-size: 0.85rem;">
-                                <input type="text" value="${entry.finish}" style="width: 50px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #34d399; padding: 3px 6px; border-radius: 4px; font-weight: 800; text-align: center;" onchange="updateStagedEntryField(${idx}, 'finish', this.value)">
+                                <input type="text" value="${escapeHtml(entry.finish)}" style="width: 50px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: #34d399; padding: 3px 6px; border-radius: 4px; font-weight: 800; text-align: center;" onchange="updateStagedEntryField(${Number(idx)}, 'finish', this.value)">
                             </div>
-                            <div style="font-size: 0.68rem; color: var(--text-muted); margin-top: 2px;">Grid: ${entry.qualy}</div>
+                            <div style="font-size: 0.68rem; color: var(--text-muted); margin-top: 2px;">Grid: ${escapeHtml(entry.qualy)}</div>
                         </td>
                         <td style="text-align: center; font-weight: 700; color: #e2e8f0;">
-                            ${entry.lapsCompleted}
+                            ${escapeHtml(entry.lapsCompleted)}
                         </td>
                         <td style="text-align: center;">
-                            <input type="number" value="${entry.incidents}" style="width: 45px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: ${entry.incidents > 10 ? '#f87171' : '#fff'}; padding: 3px 4px; border-radius: 4px; font-size: 0.75rem; text-align: center;" onchange="updateStagedEntryField(${idx}, 'incidents', parseInt(this.value)||0)">
+                            <input type="number" value="${Number(entry.incidents) || 0}" style="width: 45px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); color: ${entry.incidents > 10 ? '#f87171' : '#fff'}; padding: 3px 4px; border-radius: 4px; font-size: 0.75rem; text-align: center;" onchange="updateStagedEntryField(${Number(idx)}, 'incidents', parseInt(this.value)||0)">
                         </td>
                         <td style="font-family: monospace; font-size: 0.75rem; color: #00cfff;">
-                            ${entry.fastestLap || '-'}
+                            ${escapeHtml(entry.fastestLap || '-')}
                         </td>
                         <td style="text-align: center; font-weight: 700; color: ${entry.lapsLead > 0 ? '#34d399' : 'var(--text-muted)'};">
-                            ${entry.lapsLead || 0}
+                            ${Number(entry.lapsLead) || 0}
                         </td>
                         <td>
-                            <div style="font-size: 0.72rem; color: #94a3b8;">${entry.reasonOut || 'Running'}</div>
+                            <div style="font-size: 0.72rem; color: #94a3b8;">${escapeHtml(entry.reasonOut || 'Running')}</div>
                             ${conflictBadge}
                         </td>
                     </tr>
@@ -11372,23 +11379,25 @@ body.meeting-mode-active .btn-summary-confirm {
                     if (status === 'approved') statusColor = '#00ff88';
                     if (status === 'denied') statusColor = '#ff3333';
 
-                    const safeId = (typeof escapeHtml === 'function') ? escapeHtml(doc.id) : doc.id;
-                    const safeName = (typeof escapeHtml === 'function') ? escapeHtml(data.iracingName || 'Unknown') : (data.iracingName || 'Unknown');
-                    const safeExp = (typeof escapeHtml === 'function') ? escapeHtml(exp) : exp;
-                    const safeLoc = (typeof escapeHtml === 'function') ? escapeHtml(loc) : loc;
+                    const safeId = encodeURIComponent(String(doc.id || ''));
+                    const safeName = escapeHtml(data.iracingName || 'Unknown');
+                    const safeExp = escapeHtml(exp);
+                    const safeLoc = escapeHtml(loc);
+                    const safeDate = escapeHtml(date);
+                    const safeStatus = escapeHtml(status);
 
                     html += `
                         <tr>
                             <td>
                                 <strong>${safeName}</strong><br>
-                                <span style="font-size: 0.7rem; color: var(--text-muted);">${date}</span>
+                                <span style="font-size: 0.7rem; color: var(--text-muted);">${safeDate}</span>
                             </td>
                             <td>${safeExp}</td>
                             <td>${safeLoc}</td>
-                            <td style="color: ${statusColor}; text-transform: uppercase; font-size: 0.8rem; font-weight: bold;">${status}</td>
+                            <td style="color: ${statusColor}; text-transform: uppercase; font-size: 0.8rem; font-weight: bold;">${safeStatus}</td>
                             <td>
-                                <button onclick="viewApplication('${safeId}')" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.7rem; margin-right: 5px;">View Details</button>
-                                <button onclick="deleteApplication('${safeId}')" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.7rem; border-color: #ff3333; color: #ff3333;">Delete</button>
+                                <button onclick="viewApplication(decodeURIComponent('${safeId}'))" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.7rem; margin-right: 5px;">View Details</button>
+                                <button onclick="deleteApplication(decodeURIComponent('${safeId}'))" class="btn btn-outline" style="padding: 0.4rem 0.8rem; font-size: 0.7rem; border-color: #ff3333; color: #ff3333;">Delete</button>
                             </td>
                         </tr>
                     `;
@@ -11396,7 +11405,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 list.innerHTML = html;
             } catch (error) {
                 console.error("Error loading applications:", error);
-                list.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Error loading data: ${error.message}</td></tr>`;
+                list.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Error loading data: ${escapeHtml(error.message)}</td></tr>`;
             }
         }
 

@@ -44,10 +44,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
 
     <!-- Firebase SDKs -->
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js" integrity="sha384-4gq9w/AGf72FXdNQ3Kn3EqWP7633NbCMjpYHt8YCZyXf23o2opcuAr4cif41tLrC" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js" integrity="sha384-xtdq4MQqPj1dB5DQsuw9O7dh4kHhMP/Wp5u8O1jiaWiou13ZfJIgiccjtVK2pBhL" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js" integrity="sha384-Qgqc/HETq5lqJnRDqWnV1AZGw3pgMYNUVaqLLN1W/55XuWK94epwbCQrOvdoh1Zo" crossorigin="anonymous"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js" integrity="sha384-Ds1ocePRC1dlYgm9bgxjCPEbzH9Xy3M88mag41cq6xvspDZc+gK+ksDxsUE91Wli" crossorigin="anonymous"></script>
 
     <style>
         :root {
@@ -729,7 +729,7 @@
                 if (callout) {
                     callout.innerHTML = `
                         <div class="captain-status-pill">
-                            <i class="fas fa-user-check"></i> Logged in as <strong>${userDriverName}</strong>
+                            <i class="fas fa-user-check"></i> Logged in as <strong>${escapeHtml(userDriverName)}</strong>
                             ${isUserAdmin ? '<span style="background:#ef4444; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:3px; margin-left:4px;">ADMIN</span>' : ''}
                         </div>
                     `;
@@ -885,7 +885,7 @@
             document.title = `${ev.name} | Live Stints | GRiD UP Sim Racing`;
             document.getElementById('event-display-title').textContent = ev.name;
             document.getElementById('event-meta-date').innerHTML = `<i class="fas fa-calendar-alt" style="color: var(--primary); margin-right: 6px;"></i> ${ev.date || 'TBA'}`;
-            document.getElementById('event-meta-track').innerHTML = `<i class="fas fa-map-marker-alt" style="color: var(--primary); margin-right: 6px;"></i> ${ev.track || 'Track TBA'}`;
+            document.getElementById('event-meta-track').innerHTML = `<i class="fas fa-map-marker-alt" style="color: var(--primary); margin-right: 6px;"></i> ${escapeHtml(ev.track || 'Track TBA')}`;
             document.getElementById('event-meta-duration').innerHTML = `<i class="fas fa-clock" style="color: var(--primary); margin-right: 6px;"></i> ${ev.distance || 'Endurance'}`;
 
             // Attach real-time listener for this event's lineup
@@ -893,7 +893,7 @@
             canvas.innerHTML = `
                 <div style="text-align: center; padding: 4rem 1rem; color: var(--text-muted);">
                     <i class="fas fa-circle-notch fa-spin" style="font-size: 2rem; color: var(--primary); margin-bottom: 1rem;"></i>
-                    <p style="font-size: 0.95rem;">Syncing live stint schedules for ${ev.name}...</p>
+                    <p style="font-size: 0.95rem;">Syncing live stint schedules for ${escapeHtml(ev.name)}...</p>
                 </div>
             `;
 
@@ -910,7 +910,7 @@
                 canvas.innerHTML = `
                     <div style="text-align:center; padding: 3rem 1rem; color: #ef4444;">
                         <i class="fas fa-exclamation-triangle" style="font-size: 2rem; margin-bottom: 1rem;"></i>
-                        <p>Error syncing stint schedule: ${err.message}</p>
+                        <p>Error syncing stint schedule. Please refresh the page.</p>
                     </div>
                 `;
             });
@@ -1239,7 +1239,7 @@
                     <i class="fas fa-clipboard-list" style="font-size: 3rem; color: var(--primary); opacity: 0.5; margin-bottom: 1rem; display: block;"></i>
                     <h3 style="font-family: 'Orbitron', sans-serif; font-size: 1.25rem; color: #fff; margin: 0 0 0.5rem 0;">Stint Schedules in Preparation</h3>
                     <p style="color: var(--text-muted); font-size: 0.9rem; max-width: 500px; margin: 0 auto 1.5rem auto; line-height: 1.5;">
-                        Official lineups and stint schedules for <strong>${ev.name || 'this race'}</strong> are currently being drafted in the Team Builder.
+                        Official lineups and stint schedules for <strong>${escapeHtml(ev.name || 'this race')}</strong> are currently being drafted in the Team Builder.
                     </p>
                     <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
                         <a href="portal.html" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; border-radius: 8px;">
