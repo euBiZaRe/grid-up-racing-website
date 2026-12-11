@@ -251,7 +251,6 @@
 
     async function hydrateFeaturedDrivers() {
         const grid = document.getElementById('home-featured-drivers');
-        const metricDrivers = document.getElementById('metric-drivers');
         try {
             const res = await fetch('driver_stats_2.json');
             if (!res.ok) return;
@@ -262,11 +261,6 @@
                 const sr = sc.sr || '';
                 return { name, ir, sr, isEndurance: ENDURANCE_DRIVERS_SET.has(name.toLowerCase()) };
             });
-
-            const activeCount = entries.filter(e => e.ir > 0).length;
-            if (metricDrivers && activeCount > 0) {
-                metricDrivers.textContent = String(activeCount);
-            }
 
             if (!grid) return;
             const seenDrivers = new Set();
@@ -305,6 +299,24 @@
                     </a>
                 `;
             }).join('');
+        } catch (_) {}
+    }
+
+    function hydrateActiveRosterCount(db) {
+        const metricDrivers = document.getElementById('metric-drivers');
+        if (!metricDrivers || !db || typeof db.collection !== 'function') return;
+        try {
+            db.collection('drivers').get().then(snap => {
+                if (!snap || snap.empty) return;
+                let activeCount = 0;
+                snap.forEach(doc => {
+                    const d = doc.data();
+                    if (d && d.active !== false) activeCount++;
+                });
+                if (activeCount > 0) {
+                    metricDrivers.textContent = String(activeCount);
+                }
+            }).catch(() => {});
         } catch (_) {}
     }
 
@@ -369,6 +381,7 @@
             const dbInstance = (typeof window.db !== 'undefined' && window.db) || (typeof db !== 'undefined' ? db : null);
             if (dbInstance) {
                 syncLiveResultsFromFirestore(dbInstance);
+                hydrateActiveRosterCount(dbInstance);
                 hydrateLatestReports(dbInstance);
                 return true;
             }
