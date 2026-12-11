@@ -1,0 +1,674 @@
+/* ==========================================================================
+   GRiD UP — PITWALL OPERATIONS SHELL & HARMONISATION LAYER (Stage 5)
+   Built on css/tokens.css + css/core.css for high-density motorsport ops.
+   Zero neon glows, zero cyan clashes, zero Orbitron, tabular timing data.
+   ========================================================================== */
+
+:root {
+    /* Harmonise legacy portal/ops custom properties onto tokens.css */
+    --bg-dark: var(--surface-canvas);
+    --bg-darker: var(--surface-canvas);
+    --bg-main: var(--surface-canvas);
+    --bg-base: var(--surface-canvas);
+    --bg-panel: var(--surface-base);
+    --bg-subpanel: var(--surface-elevated);
+    --bg-card: var(--surface-base);
+    --card-bg: var(--surface-base);
+    --glass-bg: var(--surface-base);
+    --glass-border: var(--border-subtle);
+    --card-border: var(--border-subtle);
+    --border-panel: var(--border-subtle);
+    --border-bright: var(--border-strong);
+    --primary: var(--brand-accent);
+    --primary-glow: transparent;
+    --accent-glow: transparent;
+    --secondary: var(--brand-primary);
+    --accent-purple: var(--brand-accent);
+    --accent-cyan: var(--brand-accent);
+    --accent-emerald: var(--status-ok);
+    --accent-green: var(--status-ok);
+    --accent-gold: var(--podium-p1);
+    --captain-gold: var(--podium-p1);
+    --captain-glow: transparent;
+    --text-main: var(--ink-primary);
+    --text-light: var(--ink-primary);
+    --text-primary: var(--ink-primary);
+    --text-secondary: var(--ink-secondary);
+    --text-dim: var(--ink-secondary);
+    --text-muted: var(--ink-muted);
+    --font-heading: var(--font-display);
+    --font-orbitron: var(--font-display);
+    --font-body: var(--font-sans);
+    --ops-subnav-height: 46px;
+}
+
+body.ops-page {
+    background-color: var(--surface-canvas) !important;
+    background-image: none !important;
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+}
+
+/* ==========================================================================
+   STICKY 46px PITWALL TOOL SWITCHER SUB-BAR
+   ========================================================================== */
+.pitwall-subnav {
+    position: sticky;
+    top: var(--nav-height);
+    margin-top: var(--nav-height);
+    z-index: 900;
+    height: var(--ops-subnav-height);
+    background-color: var(--surface-base);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+}
+
+.pitwall-subnav.pitwall-subnav--top {
+    top: 0;
+}
+
+.pitwall-subnav-inner {
+    width: 100%;
+    max-width: var(--container-wide);
+    margin: 0 auto;
+    padding: 0 var(--space-5);
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    height: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.pitwall-subnav-inner::-webkit-scrollbar {
+    display: none;
+}
+
+.pitwall-subnav-label {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--brand-accent);
+    background-color: var(--brand-tint);
+    border: 1px solid var(--brand-border);
+    padding: 0.2rem 0.55rem;
+    border-radius: var(--radius-xs);
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.pitwall-subnav-links {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    height: 100%;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+}
+
+.pitwall-subnav-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 100%;
+    padding: 0 0.72rem;
+    font-family: var(--font-sans);
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: color var(--ease-fast), border-color var(--ease-fast), background-color var(--ease-fast);
+}
+
+.pitwall-subnav-links a:hover {
+    color: var(--ink-primary);
+    background-color: rgba(255, 255, 255, 0.025);
+}
+
+.pitwall-subnav-links a.active {
+    color: var(--ink-primary);
+    border-bottom-color: var(--brand-primary);
+    background-color: var(--brand-tint);
+}
+
+/* Offset standard scrolled content cleanly beneath fixed #navbar + sticky .pitwall-subnav */
+.ops-page-offset {
+    margin-top: var(--nav-height);
+}
+
+/* ==========================================================================
+   MATTE CARBON OPS SURFACES & TYPOGRAPHY NORMALISATION
+   ========================================================================== */
+body.ops-page h1,
+body.ops-page h2,
+body.ops-page h3,
+body.ops-page .hero-title,
+body.ops-page .section-heading,
+body.ops-page .driver-title,
+body.ops-page .kpi-val,
+body.ops-page .kpi-number,
+body.ops-page .racing-plate-num,
+body.ops-page .hero-metric-value {
+    font-family: var(--font-display) !important;
+    letter-spacing: 0.02em;
+    text-shadow: none !important;
+}
+
+body.ops-page .glow-text {
+    text-shadow: none !important;
+    background: none !important;
+    -webkit-text-fill-color: var(--ink-primary) !important;
+    color: var(--ink-primary) !important;
+}
+
+/* Neutralise legacy glassmorphism / excessive blurs / neon cyan glows */
+body.ops-page .glass,
+body.ops-page .event-hero-banner,
+body.ops-page .profile-header-strip,
+body.ops-page .hero-banner-glass,
+body.ops-page .car-stint-card,
+body.ops-page .info-widget,
+body.ops-page .intel-hero,
+body.ops-page .filter-card,
+body.ops-page .matrix-card,
+body.ops-page .tweaker-card,
+body.ops-page .controls-panel,
+body.ops-page .kpi-card,
+body.ops-page .kpi-stat-card,
+body.ops-page .hero-card,
+body.ops-page .chat-wall {
+    background-color: var(--surface-base) !important;
+    background-image: none !important;
+    border-color: var(--border-subtle) !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+body.ops-page .event-hero-banner,
+body.ops-page .hero-banner-glass,
+body.ops-page .intel-hero {
+    border-top: 3px solid var(--brand-primary) !important;
+}
+
+body.ops-page .hero-banner-glass::before,
+body.ops-page .intel-hero::before {
+    display: none !important;
+}
+
+/* Fix black-on-purple / neon button contrast issues across all ops pages */
+body.ops-page .btn-primary,
+body.ops-page .btn-save-header {
+    background: var(--brand-primary) !important;
+    border: 1px solid var(--brand-primary) !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+body.ops-page .btn-primary:hover,
+body.ops-page .btn-save-header:hover {
+    background: var(--brand-primary-hover) !important;
+    border-color: var(--brand-primary-hover) !important;
+    color: #FFFFFF !important;
+    transform: none !important;
+}
+
+body.ops-page .btn-outline,
+body.ops-page .btn-secondary {
+    background: var(--surface-elevated) !important;
+    border: 1px solid var(--border-strong) !important;
+    color: var(--ink-primary) !important;
+    box-shadow: none !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+body.ops-page .btn-outline:hover,
+body.ops-page .btn-secondary:hover {
+    background: var(--surface-subtle) !important;
+    border-color: var(--ink-secondary) !important;
+    color: #FFFFFF !important;
+}
+
+/* Compact tabular-nums tables across all ops pages */
+body.ops-page table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+body.ops-page table th {
+    font-family: var(--font-mono) !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: var(--ink-muted) !important;
+    background-color: var(--surface-canvas) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+body.ops-page table td {
+    border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+body.ops-page table tbody tr:hover td {
+    background-color: var(--surface-elevated) !important;
+}
+
+/* Compact form inputs & selects */
+body.ops-page input[type="text"],
+body.ops-page input[type="number"],
+body.ops-page input[type="email"],
+body.ops-page input[type="url"],
+body.ops-page input[type="datetime-local"],
+body.ops-page input[type="date"],
+body.ops-page input[type="time"],
+body.ops-page select,
+body.ops-page textarea {
+    background-color: var(--surface-canvas);
+    border-color: var(--border-default);
+    color: var(--ink-primary);
+    border-radius: var(--radius-sm);
+    box-shadow: none !important;
+}
+
+body.ops-page input:focus,
+body.ops-page select:focus,
+body.ops-page textarea:focus {
+    border-color: var(--brand-accent) !important;
+    box-shadow: none !important;
+}
+
+/* ==========================================================================
+   PAGE-SPECIFIC HARMONISATION OVERRIDES
+   ========================================================================== */
+
+/* 1. Portal (portal.html) */
+body.ops-portal .portal-container {
+    padding: 2rem 1.5rem 4rem !important;
+}
+
+body.ops-portal #portal-view {
+    --team-color: var(--brand-accent);
+    --team-glow: transparent;
+    --team-border: var(--brand-border);
+    --team-bg-tint: var(--brand-tint);
+    --team-banner-grad: var(--surface-base);
+}
+
+body.ops-portal .portal-nav-tab {
+    background-color: var(--surface-base) !important;
+    border: 1px solid var(--border-default) !important;
+    border-radius: var(--radius-xs) !important;
+    color: var(--ink-secondary) !important;
+    font-family: var(--font-sans) !important;
+    font-size: 0.78rem !important;
+    padding: 0.55rem 1rem !important;
+    box-shadow: none !important;
+}
+
+body.ops-portal .portal-nav-tab:hover {
+    color: var(--ink-primary) !important;
+    border-color: var(--border-strong) !important;
+    transform: none !important;
+}
+
+body.ops-portal .portal-nav-tab.active {
+    background-color: var(--brand-primary) !important;
+    border-color: var(--brand-primary) !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+body.ops-portal .chat-messages {
+    background: var(--surface-canvas) !important;
+}
+
+/* 2. Profile (profile.html) */
+body.ops-profile .profile-container {
+    margin-top: 2rem !important;
+    max-width: 1200px !important;
+}
+
+body.ops-profile .user-avatar-compact {
+    border-color: var(--brand-primary) !important;
+    box-shadow: none !important;
+}
+
+body.ops-profile .avatar-edit-btn {
+    background-color: var(--brand-primary) !important;
+    color: #FFFFFF !important;
+    border-color: var(--surface-base) !important;
+}
+
+body.ops-profile .badge-discord {
+    color: var(--brand-accent) !important;
+    background-color: var(--brand-tint) !important;
+    border-color: var(--brand-border) !important;
+}
+
+body.ops-profile .tab-btn {
+    background-color: var(--surface-base) !important;
+    border: 1px solid var(--border-default) !important;
+    border-radius: var(--radius-xs) !important;
+    color: var(--ink-secondary) !important;
+}
+
+body.ops-profile .tab-btn.active {
+    background-color: var(--brand-primary) !important;
+    border-color: var(--brand-primary) !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+/* 3. Stints (stints.html) */
+body.ops-stints .stints-top-bar {
+    position: static !important;
+    background-color: var(--surface-base) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    backdrop-filter: none !important;
+    padding: 0.65rem 1.5rem !important;
+}
+
+body.ops-stints .stints-brand {
+    display: none !important;
+}
+
+body.ops-stints .stints-page-title-badge,
+body.ops-stints .racing-plate {
+    border-color: var(--brand-primary) !important;
+    background-color: var(--surface-canvas) !important;
+    box-shadow: none !important;
+}
+
+body.ops-stints .stints-page-title-badge,
+body.ops-stints .racing-plate-label {
+    color: var(--brand-accent) !important;
+}
+
+body.ops-stints .event-select-box {
+    font-family: var(--font-sans) !important;
+    background-color: var(--surface-canvas) !important;
+    border-color: var(--border-strong) !important;
+    box-shadow: none !important;
+}
+
+/* 4. Fuel Engineer (fuel.html) — Replace neon acid lime & royal blue with GRiD UP purple + functional live green */
+body.ops-fuel {
+    --lime: #A78BFA !important;
+    --lime-dim: rgba(124, 58, 237, 0.14) !important;
+    --lime-border: rgba(124, 58, 237, 0.42) !important;
+    --deep-blue: #161924 !important;
+    --dark-charcoal: #090A0F !important;
+    --font-orbitron: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+}
+
+body.ops-fuel .fuel-nav-bar {
+    position: static !important;
+    background-color: var(--surface-base) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    backdrop-filter: none !important;
+    gap: 1rem !important;
+    flex-wrap: wrap !important;
+}
+
+body.ops-fuel .fuel-brand-group {
+    flex-shrink: 0;
+}
+
+body.ops-fuel .fuel-controls-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+body.ops-fuel .fuel-select {
+    width: auto !important;
+    max-width: 230px;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    background-color: var(--surface-canvas) !important;
+    border: 1px solid var(--border-default) !important;
+}
+
+body.ops-fuel .fuel-banner {
+    background: var(--surface-base) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-left: 3px solid var(--brand-primary) !important;
+}
+
+body.ops-fuel .fuel-live-pill {
+    background-color: rgba(34, 197, 94, 0.12) !important;
+    border-color: rgba(34, 197, 94, 0.35) !important;
+    color: var(--status-ok) !important;
+}
+
+body.ops-fuel .live-pulse {
+    background-color: var(--status-ok) !important;
+    box-shadow: none !important;
+}
+
+body.ops-fuel .fuel-logo-text span.brand-lime {
+    color: var(--brand-accent) !important;
+    text-shadow: none !important;
+}
+
+body.ops-fuel .hero-val.val-lime,
+body.ops-fuel .hero-val.val-blue {
+    text-shadow: none !important;
+}
+
+body.ops-fuel .fuel-meter-fill {
+    background: linear-gradient(90deg, var(--brand-primary), var(--brand-accent)) !important;
+}
+
+body.ops-fuel .strategy-status-box {
+    border-width: 1px !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+body.ops-fuel .strategy-status-box.status-safe {
+    background: rgba(34, 197, 94, 0.08) !important;
+    border-color: rgba(34, 197, 94, 0.38) !important;
+    color: var(--status-ok) !important;
+}
+
+/* 5. Team Telemetry (team-telemetry.html) — Matte carbon + full responsive breakpoints */
+body.ops-team-telemetry .telemetry-top-bar {
+    position: static !important;
+    background-color: var(--surface-base) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    backdrop-filter: none !important;
+    padding: 0.65rem 1.5rem !important;
+}
+
+body.ops-team-telemetry .telemetry-brand {
+    display: none !important;
+}
+
+body.ops-team-telemetry .hero-subtitle {
+    text-align: left !important;
+    text-transform: none !important;
+    letter-spacing: normal !important;
+    font-family: var(--font-sans) !important;
+    font-size: 0.94rem !important;
+    color: var(--ink-secondary) !important;
+    max-width: 680px !important;
+    margin: 0.45rem 0 0 !important;
+}
+
+body.ops-team-telemetry .intel-badge {
+    background: var(--brand-tint) !important;
+    border-color: var(--brand-border) !important;
+    color: var(--brand-accent) !important;
+    font-family: var(--font-mono) !important;
+}
+
+body.ops-team-telemetry .preset-chip {
+    background-color: var(--surface-elevated) !important;
+    border-color: var(--border-default) !important;
+    color: var(--ink-secondary) !important;
+    border-radius: var(--radius-xs) !important;
+}
+
+body.ops-team-telemetry .preset-chip.active {
+    background-color: var(--brand-primary) !important;
+    border-color: var(--brand-primary) !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+body.ops-team-telemetry .matrix-card {
+    overflow-x: auto !important;
+}
+
+/* 6. Driver Stats (driver-stats.html) */
+body.ops-driver-stats .stats-hero {
+    background: var(--surface-base) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    padding: 2.5rem 0 2rem !important;
+}
+
+body.ops-driver-stats .stats-hero-content {
+    text-align: left !important;
+    max-width: none !important;
+}
+
+body.ops-driver-stats .stats-sync-bar {
+    justify-content: flex-start !important;
+}
+
+body.ops-driver-stats .stats-badge {
+    background: var(--brand-tint) !important;
+    border-color: var(--brand-border) !important;
+    color: var(--brand-accent) !important;
+    border-radius: var(--radius-xs) !important;
+}
+
+body.ops-driver-stats .stats-badge-pulse {
+    background: var(--status-ok) !important;
+    box-shadow: none !important;
+}
+
+body.ops-driver-stats .kpi-card::before {
+    background: var(--brand-primary) !important;
+}
+
+body.ops-driver-stats .chip.active,
+body.ops-driver-stats .view-btn.active {
+    background-color: var(--brand-primary) !important;
+    border-color: var(--brand-primary) !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+/* 7. Live Telemetry (telemetry.html) */
+body.ops-telemetry .hero.hero-small {
+    display: none !important;
+}
+
+body.ops-telemetry #btn-fuel-link {
+    background: var(--brand-tint) !important;
+    border: 1px solid var(--brand-border) !important;
+    color: var(--brand-accent) !important;
+    box-shadow: none !important;
+    border-radius: var(--radius-sm) !important;
+}
+
+body.ops-telemetry #btn-fuel-link svg,
+body.ops-telemetry #btn-fuel-link i {
+    color: var(--brand-accent) !important;
+}
+
+body.ops-telemetry .telemetry-container {
+    padding: 2rem 1.5rem 4rem !important;
+}
+
+body.ops-telemetry .team-selector-wrapper {
+    background-color: var(--surface-base) !important;
+    border-color: var(--border-default) !important;
+    border-radius: var(--radius-sm) !important;
+    backdrop-filter: none !important;
+}
+
+/* 8. Analysis 100vh Workspace (analysis.html) */
+body.ops-analysis {
+    background-color: var(--surface-canvas) !important;
+}
+
+body.ops-analysis #navbar {
+    position: relative !important;
+}
+
+body.ops-analysis .pitwall-subnav {
+    position: relative !important;
+    top: 0 !important;
+    margin-top: 0 !important;
+    flex-shrink: 0;
+}
+
+body.ops-analysis .analysis-container {
+    height: calc(100vh - var(--nav-height) - var(--ops-subnav-height)) !important;
+    background-color: var(--surface-canvas) !important;
+}
+
+body.ops-analysis .sidebar-panel {
+    background-color: var(--surface-base) !important;
+    border-right: 1px solid var(--border-subtle) !important;
+    box-shadow: none !important;
+}
+
+body.ops-analysis .map-panel {
+    background-color: var(--surface-canvas) !important;
+}
+
+/* ==========================================================================
+   RESPONSIVE BREAKPOINTS FOR ALL PITWALL OPS PAGES
+   ========================================================================== */
+@media (max-width: 1024px) {
+    body.ops-fuel .hero-stats-grid,
+    body.ops-team-telemetry .kpi-row,
+    body.ops-team-telemetry .drivers-sessions-grid,
+    body.ops-team-telemetry .setup-advisor-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    body.ops-team-telemetry .tweaker-inputs-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+@media (max-width: 720px) {
+    .pitwall-subnav-inner {
+        padding: 0 var(--space-3);
+    }
+
+    body.ops-fuel .hero-stats-grid,
+    body.ops-team-telemetry .kpi-row,
+    body.ops-team-telemetry .drivers-sessions-grid,
+    body.ops-team-telemetry .setup-advisor-grid,
+    body.ops-team-telemetry .tweaker-inputs-grid,
+    body.ops-team-telemetry .filter-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    body.ops-profile .profile-header-strip,
+    body.ops-stints .stints-top-bar,
+    body.ops-team-telemetry .telemetry-top-bar,
+    body.ops-fuel .fuel-nav-bar {
+        flex-direction: column !important;
+        align-items: flex-start !important;
+    }
+}
