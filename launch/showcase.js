@@ -41,16 +41,28 @@
                                 </div>
                             </div>
                             <div class="livery-stage-wrap js-reveal-car">
-                                <div class="livery-stage" data-tilt-stage>
+                                <div class="livery-stage" data-tilt-stage${team.turntableFrames ? ` data-turntable-team="${team.id}" data-turntable-frames='${JSON.stringify(team.turntableFrames)}'` : ''}>
                                     <div class="livery-floor-glow"></div>
                                     <picture class="livery-car-picture">
-                                        <source srcset="${team.imageWebp}" type="image/webp">
-                                        <img src="${team.imageFallback}" alt="${team.imageAlt}" class="livery-car-img" loading="lazy" decoding="async" width="1600" height="866">
+                                        <source srcset="${team.turntableFrames ? `../assets/liveries/360/${team.id}/${team.turntableFrames[0]}.webp` : team.imageWebp}" type="image/webp">
+                                        <img src="${team.turntableFrames ? `../assets/liveries/360/${team.id}/${team.turntableFrames[0]}.webp` : team.imageFallback}" alt="${team.imageAlt}" class="livery-car-img" loading="lazy" decoding="async" width="1400" height="788" draggable="false">
                                     </picture>
                                 </div>
-                                <div class="stage-controls">
-                                    <span class="stage-hint">Move pointer to tilt</span>
-                                    <button type="button" class="stage-inspect-btn" aria-pressed="false">Inspect Detail</button>
+                                <div class="stage-controls${team.turntableFrames ? ' has-turntable' : ''}">
+                                    ${team.turntableFrames ? `
+                                        <div class="turntable-nav">
+                                            <button type="button" class="turntable-btn" data-spin="-1" aria-label="Rotate left">&#9664;</button>
+                                            <span class="turntable-angle-pill" data-angle-label>360&deg; &middot; FRONT RIGHT</span>
+                                            <button type="button" class="turntable-btn" data-spin="1" aria-label="Rotate right">&#9654;</button>
+                                        </div>
+                                        <div class="stage-right-actions">
+                                            <span class="stage-hint">Drag to spin 360&deg;</span>
+                                            <button type="button" class="stage-inspect-btn" aria-pressed="false">Inspect Detail</button>
+                                        </div>
+                                    ` : `
+                                        <span class="stage-hint">Move pointer to tilt</span>
+                                        <button type="button" class="stage-inspect-btn" aria-pressed="false">Inspect Detail</button>
+                                    `}
                                 </div>
                             </div>
                         </div>
@@ -133,11 +145,24 @@
     }
 
     /* ----------------------------------------------------------------------
-       2. INTERACTIVE 2.5D PERSPECTIVE TILT & INSPECT ZOOM
+       2. INTERACTIVE 360° TURNTABLE, 2.5D PERSPECTIVE TILT & INSPECT ZOOM
        ---------------------------------------------------------------------- */
+    const ANGLE_LABELS = {
+        'front-right': 'FRONT RIGHT',
+        'right': 'RIGHT PROFILE',
+        'rear-right': 'REAR RIGHT',
+        'rear': 'REAR',
+        'rear-left': 'REAR LEFT',
+        'left': 'LEFT PROFILE',
+        'front-left': 'FRONT LEFT',
+        'front': 'FRONT'
+    };
+
     document.querySelectorAll('[data-tilt-stage]').forEach(stage => {
         const wrap = stage.closest('.livery-stage-wrap');
         const inspectBtn = wrap ? wrap.querySelector('.stage-inspect-btn') : null;
+        const teamId = stage.dataset.turntableTeam;
+        const frames = stage.dataset.turntableFrames ? JSON.parse(stage.dataset.turntableFrames) : null;
 
         if (inspectBtn) {
             inspectBtn.addEventListener('click', () => {
@@ -146,6 +171,83 @@
                 inspectBtn.setAttribute('aria-pressed', zoomed ? 'true' : 'false');
                 inspectBtn.textContent = zoomed ? 'Reset View' : 'Inspect Detail';
             });
+        }
+
+        // 360° Drag-to-Spin Turntable
+        if (teamId && frames && frames.length > 1) {
+            const pic = stage.querySelector('.livery-car-picture');
+            const sourceEl = pic ? pic.querySelector('source') : null;
+            const imgEl = pic ? pic.querySelector('img') : null;
+            const angleLabel = wrap ? wrap.querySelector('[data-angle-label]') : null;
+            let frameIdx = 0;
+            let preloaded = false;
+
+            function preloadFrames() {
+                if (preloaded) return;
+                preloaded = true;
+                frames.forEach(slug => {
+                    const pre = new Image();
+                    pre.src = `../assets/liveries/360/${teamId}/${slug}.webp`;
+                });
+            }
+
+            function setFrame(nextIdx) {
+                frameIdx = ((nextIdx % frames.length) + frames.length) % frames.length;
+                const slug = frames[frameIdx];
+                const url = `../assets/liveries/360/${teamId}/${slug}.webp`;
+                if (sourceEl) sourceEl.srcset = url;
+                if (imgEl) imgEl.src = url;
+                if (angleLabel) {
+                    angleLabel.textContent = `360° · ${ANGLE_LABELS[slug] || slug.toUpperCase()}`;
+                }
+            }
+
+            if (wrap) {
+                wrap.querySelectorAll('[data-spin]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        preloadFrames();
+                        setFrame(frameIdx + parseInt(btn.dataset.spin, 10));
+                    });
+                });
+            }
+
+            let dragging = false;
+            let startX = 0;
+            let accumX = 0;
+            const STEP_PX = 38;
+
+            stage.addEventListener('pointerenter', preloadFrames, { once: true });
+            stage.addEventListener('pointerdown', (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                preloadFrames();
+                dragging = true;
+                startX = e.clientX;
+                accumX = 0;
+                stage.classList.add('is-dragging');
+                try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+
+            stage.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const dx = e.clientX - startX;
+                startX = e.clientX;
+                accumX += dx;
+                if (Math.abs(accumX) >= STEP_PX) {
+                    const steps = Math.trunc(accumX / STEP_PX);
+                    accumX -= steps * STEP_PX;
+                    setFrame(frameIdx - steps);
+                }
+            });
+
+            const stopDrag = (e) => {
+                if (!dragging) return;
+                dragging = false;
+                stage.classList.remove('is-dragging');
+                try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+            };
+            stage.addEventListener('pointerup', stopDrag);
+            stage.addEventListener('pointercancel', stopDrag);
+            return;
         }
 
         if (prefersReducedMotion) return;

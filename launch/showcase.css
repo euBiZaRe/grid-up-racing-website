@@ -433,9 +433,11 @@ main.showcase-flow {
     transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     cursor: grab;
     user-select: none;
+    touch-action: pan-y;
 }
 
-.livery-stage:active {
+.livery-stage:active,
+.livery-stage.is-dragging {
     cursor: grabbing;
 }
 
@@ -476,6 +478,54 @@ main.showcase-flow {
     justify-content: flex-end;
     gap: 0.75rem;
     margin-top: 0.65rem;
+    flex-wrap: wrap;
+}
+
+.stage-controls.has-turntable {
+    justify-content: space-between;
+}
+
+.turntable-nav,
+.stage-right-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.turntable-btn {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--sc-ink);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--sc-border);
+    width: 30px;
+    height: 30px;
+    border-radius: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.turntable-btn:hover {
+    border-color: var(--team-accent);
+    color: var(--team-accent);
+    background: rgba(var(--team-rgb), 0.12);
+}
+
+.turntable-angle-pill {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--team-accent);
+    background: rgba(var(--team-rgb), 0.08);
+    border: 1px solid rgba(var(--team-rgb), 0.28);
+    padding: 0.34rem 0.65rem;
+    border-radius: 2px;
+    white-space: nowrap;
 }
 
 .stage-hint {
