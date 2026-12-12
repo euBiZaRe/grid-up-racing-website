@@ -23,11 +23,9 @@
     }
 
     function getCarImageUrls(carId, entry) {
-        if (carId === 'ferrari-296') {
+        if (carId === 'ferrari-296' && entry.id === 'original') {
             return {
-                webp: entry.turntableFrames
-                    ? `../assets/liveries/360/${entry.id}/${entry.turntableFrames[0]}.webp`
-                    : entry.imageWebp,
+                webp: entry.imageWebp,
                 fallback: entry.imageFallback
             };
         }
