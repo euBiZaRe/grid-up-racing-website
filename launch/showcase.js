@@ -9,6 +9,44 @@
     if (!cfg) return;
 
     const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const carsList = Array.isArray(cfg.cars) ? cfg.cars : [];
+    let activeCarId = carsList.length ? carsList[0].id : 'ferrari-296';
+
+    function getCarById(carId) {
+        return carsList.find(c => c.id === carId) || {
+            id: 'ferrari-296',
+            name: 'Ferrari 296 GT3',
+            shortName: 'Ferrari 296',
+            chassisLabel: 'Ferrari 296 GT3 · #64 GTD PRO',
+            has360: true
+        };
+    }
+
+    function getCarImageUrls(carId, entry) {
+        if (carId === 'ferrari-296') {
+            return {
+                webp: entry.turntableFrames
+                    ? `../assets/liveries/360/${entry.id}/${entry.turntableFrames[0]}.webp`
+                    : entry.imageWebp,
+                fallback: entry.imageFallback
+            };
+        }
+        const carUrl = `../assets/liveries/cars/${carId}/${entry.id}.webp`;
+        return { webp: carUrl, fallback: carUrl };
+    }
+
+    function renderCarSwitcherHtml() {
+        if (!carsList.length) return '';
+        return `
+            <div class="car-switcher" role="group" aria-label="Switch car model">
+                <span class="car-switcher-label">Chassis</span>
+                ${carsList.map(car => `
+                    <button type="button" class="car-pill${car.id === activeCarId ? ' is-active' : ''}" data-car-id="${car.id}">${car.shortName}</button>
+                `).join('')}
+            </div>
+        `;
+    }
+
     const allChapters = [
         { id: 'intro', sequence: 'INTRO', teamName: 'GRiD UP LAUNCH', accent: '#A66BDB', accentRgb: '166, 107, 219' },
         cfg.original,
@@ -64,6 +102,7 @@
                                         <button type="button" class="stage-inspect-btn" aria-pressed="false">Inspect Detail</button>
                                     `}
                                 </div>
+                                ${renderCarSwitcherHtml()}
                             </div>
                         </div>
                     </div>
@@ -72,23 +111,37 @@
         }).join('');
     }
 
-    // Build Final Lineup Grid (Original + 5 Teams)
+    // Inject Car Switcher into Original & Finale sections
+    const origStageWrap = document.querySelector('#livery-original .livery-stage-wrap');
+    if (origStageWrap && carsList.length && !origStageWrap.querySelector('.car-switcher')) {
+        origStageWrap.insertAdjacentHTML('beforeend', renderCarSwitcherHtml());
+    }
+    const finaleHeader = document.querySelector('#finale .finale-header');
+    if (finaleHeader && carsList.length && !finaleHeader.querySelector('.car-switcher')) {
+        finaleHeader.insertAdjacentHTML('beforeend', `<div style="display:flex;justify-content:center;margin-top:0.5rem;">${renderCarSwitcherHtml()}</div>`);
+    }
+
+    // Build Final Lineup Grid (Original + Teams)
     const lineupEntries = [cfg.original, ...cfg.teams];
     const lineupGrid = document.getElementById('finale-lineup-grid');
     const spotlightImg = document.getElementById('finale-spotlight-img');
     const spotlightWebp = document.getElementById('finale-spotlight-webp');
     const spotlightLabel = document.getElementById('finale-spotlight-label');
     const spotlightBox = document.getElementById('finale-spotlight');
+    let activeSpotlightId = lineupEntries[0].id;
 
     function setFinaleSpotlight(entry) {
         if (!entry) return;
-        if (spotlightWebp) spotlightWebp.srcset = entry.imageWebp;
+        activeSpotlightId = entry.id;
+        const urls = getCarImageUrls(activeCarId, entry);
+        const car = getCarById(activeCarId);
+        if (spotlightWebp) spotlightWebp.srcset = urls.webp;
         if (spotlightImg) {
-            spotlightImg.src = entry.imageFallback;
-            spotlightImg.alt = entry.imageAlt;
+            spotlightImg.src = urls.fallback;
+            spotlightImg.alt = `${car.name} — ${entry.teamName}`;
         }
         if (spotlightLabel) {
-            spotlightLabel.textContent = `${entry.sequence} — ${entry.teamName}`;
+            spotlightLabel.textContent = `${entry.sequence} — ${entry.teamName} · ${car.shortName}`;
             spotlightLabel.style.color = entry.accent;
         }
         if (spotlightBox) {
@@ -101,16 +154,19 @@
     }
 
     if (lineupGrid) {
-        lineupGrid.innerHTML = lineupEntries.map((entry, idx) => `
+        lineupGrid.innerHTML = lineupEntries.map((entry, idx) => {
+            const urls = getCarImageUrls(activeCarId, entry);
+            return `
             <button type="button" class="finale-card${idx === 0 ? ' is-selected' : ''}" data-entry-id="${entry.id}" style="--card-accent: ${entry.accent};">
                 <picture>
-                    <source srcset="${entry.imageWebp}" type="image/webp">
-                    <img src="${entry.imageFallback}" alt="${entry.imageAlt}" loading="lazy" decoding="async">
+                    <source srcset="${urls.webp}" type="image/webp">
+                    <img src="${urls.fallback}" alt="${entry.imageAlt}" loading="lazy" decoding="async">
                 </picture>
                 <div class="finale-card-seq">${entry.sequence}</div>
                 <div class="finale-card-name">${entry.teamName}</div>
             </button>
-        `).join('');
+        `;
+        }).join('');
 
         lineupGrid.querySelectorAll('.finale-card').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -120,6 +176,70 @@
         });
         setFinaleSpotlight(lineupEntries[0]);
     }
+
+    function setActiveCar(carId) {
+        const car = getCarById(carId);
+        activeCarId = car.id;
+
+        document.querySelectorAll('.car-pill').forEach(pill => {
+            pill.classList.toggle('is-active', pill.dataset.carId === activeCarId);
+        });
+
+        lineupEntries.forEach(entry => {
+            const sec = document.getElementById(`livery-${entry.id}`);
+            if (!sec) return;
+            const urls = getCarImageUrls(activeCarId, entry);
+            const chip = sec.querySelector('.spec-chip');
+            if (chip) chip.textContent = car.chassisLabel;
+
+            const stage = sec.querySelector('[data-tilt-stage]');
+            const sourceEl = sec.querySelector('.livery-car-picture source');
+            const imgEl = sec.querySelector('.livery-car-picture img');
+            if (sourceEl) sourceEl.srcset = urls.webp;
+            if (imgEl) {
+                imgEl.src = urls.fallback;
+                imgEl.alt = `${car.name} — ${entry.teamName}`;
+            }
+
+            if (stage) {
+                const use360 = Boolean(entry.turntableFrames && car.has360);
+                stage.dataset.turntableActive = use360 ? 'true' : 'false';
+                const nav = sec.querySelector('.turntable-nav');
+                const hint = sec.querySelector('.stage-hint');
+                if (nav) nav.style.display = use360 ? 'inline-flex' : 'none';
+                if (hint) hint.textContent = use360 ? 'Drag to spin 360°' : 'Move pointer to tilt';
+                const angleLabel = sec.querySelector('[data-angle-label]');
+                if (use360 && angleLabel) {
+                    angleLabel.textContent = '360° · FRONT RIGHT';
+                }
+            }
+        });
+
+        if (lineupGrid) {
+            lineupEntries.forEach(entry => {
+                const card = lineupGrid.querySelector(`.finale-card[data-entry-id="${entry.id}"]`);
+                if (!card) return;
+                const urls = getCarImageUrls(activeCarId, entry);
+                const srcEl = card.querySelector('source');
+                const imgEl = card.querySelector('img');
+                if (srcEl) srcEl.srcset = urls.webp;
+                if (imgEl) {
+                    imgEl.src = urls.fallback;
+                    imgEl.alt = `${car.name} — ${entry.teamName}`;
+                }
+            });
+        }
+
+        const spotEntry = lineupEntries.find(e => e.id === activeSpotlightId) || lineupEntries[0];
+        setFinaleSpotlight(spotEntry);
+    }
+
+    document.addEventListener('click', (e) => {
+        const pill = e.target.closest('.car-pill');
+        if (pill && pill.dataset.carId) {
+            setActiveCar(pill.dataset.carId);
+        }
+    });
 
     // Chapter Rail Dots
     const rail = document.getElementById('chapter-rail');
@@ -218,6 +338,7 @@
 
             stage.addEventListener('pointerenter', preloadFrames, { once: true });
             stage.addEventListener('pointerdown', (e) => {
+                if (stage.dataset.turntableActive === 'false') return;
                 if (e.button !== undefined && e.button !== 0) return;
                 preloadFrames();
                 dragging = true;
@@ -228,6 +349,15 @@
             });
 
             stage.addEventListener('pointermove', (e) => {
+                if (stage.dataset.turntableActive === 'false') {
+                    if (!prefersReducedMotion && e.pointerType !== 'touch') {
+                        const rect = stage.getBoundingClientRect();
+                        const nx = (e.clientX - rect.left) / rect.width - 0.5;
+                        const ny = (e.clientY - rect.top) / rect.height - 0.5;
+                        stage.style.transform = `rotateX(${(-ny * 5).toFixed(2)}deg) rotateY(${(nx * 9).toFixed(2)}deg)`;
+                    }
+                    return;
+                }
                 if (!dragging) return;
                 const dx = e.clientX - startX;
                 startX = e.clientX;

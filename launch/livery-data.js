@@ -11,6 +11,57 @@
  */
 
 window.GRIDUP_LIVERY_CONFIG = {
+    cars: [
+        {
+            id: 'ferrari-296',
+            name: 'Ferrari 296 GT3',
+            shortName: 'Ferrari 296',
+            chassisLabel: 'Ferrari 296 GT3 · #64 GTD PRO',
+            has360: true
+        },
+        {
+            id: 'aston-vantage',
+            name: 'Aston Martin Vantage GT3',
+            shortName: 'Aston Vantage',
+            chassisLabel: 'Aston Martin Vantage GT3 · #64 GTD PRO',
+            has360: false
+        },
+        {
+            id: 'audi-r8',
+            name: 'Audi R8 LMS EVO',
+            shortName: 'Audi R8',
+            chassisLabel: 'Audi R8 LMS EVO · #64 GTD PRO',
+            has360: false
+        },
+        {
+            id: 'corvette',
+            name: 'Corvette Z06 GT3.R',
+            shortName: 'Corvette Z06',
+            chassisLabel: 'Corvette Z06 GT3.R · #64 GTD PRO',
+            has360: false
+        },
+        {
+            id: 'mclaren-720s',
+            name: 'McLaren 720S GT3',
+            shortName: 'McLaren 720S',
+            chassisLabel: 'McLaren 720S GT3 · #64 GTD PRO',
+            has360: false
+        },
+        {
+            id: 'nsx',
+            name: 'Acura NSX GT3 EVO',
+            shortName: 'Acura NSX',
+            chassisLabel: 'Acura NSX GT3 EVO · #64 GTD PRO',
+            has360: false
+        },
+        {
+            id: 'p217',
+            name: 'Dallara P217 LMP2',
+            shortName: 'Dallara P217',
+            chassisLabel: 'Dallara P217 LMP2 · #64 LMP2',
+            has360: false
+        }
+    ],
     original: {
         id: 'original',
         sequence: '00',
