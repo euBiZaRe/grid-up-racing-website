@@ -1238,6 +1238,49 @@
     cursor: pointer;
     outline: none;
     padding: 0;
+    max-width: 100%;
+}
+
+.team-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.btn-rename-team {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: var(--tb-text-muted);
+    width: 22px;
+    height: 22px;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.15s ease;
+}
+
+.btn-rename-team:hover {
+    color: #ffffff;
+    border-color: var(--primary, #a66bdb);
+    background: rgba(166, 107, 219, 0.18);
+}
+
+.team-rename-input {
+    width: 100%;
+    min-width: 120px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid var(--primary, #a66bdb);
+    border-radius: 6px;
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 800;
+    padding: 4px 8px;
+    outline: none;
 }
 
 /* Status Pill */
@@ -2446,6 +2489,20 @@ body.meeting-mode-active .team-name-wrap {
     min-width: 0 !important;
     flex: 1 1 auto !important;
     overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+}
+
+body.meeting-mode-active .team-name-row {
+    order: 2;
+    flex-shrink: 0;
+}
+
+body.meeting-mode-active .studio-team-select-mini {
+    order: 1;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
 }
 
 /* In Meeting Mode, hide duplicate h4 text & style the select cleanly as the team title */
@@ -8711,11 +8768,11 @@ body.meeting-mode-active .btn-summary-confirm {
                 `).join('');
 
                 // Team Options
-                let teamList = [...DEFAULT_GRIDUP_TEAMS];
+                let teamList = [...new Set([...DEFAULT_GRIDUP_TEAMS, ...DYNAMIC_GRIDUP_TEAMS])];
                 if (!teamList.includes(currentTeamName)) teamList.push(currentTeamName);
                 const teamOptionsHtml = teamList.map(t => `
-                    <option value="${t}" ${t === currentTeamName ? 'selected' : ''}>${t}</option>
-                `).join('') + `<option value="__custom__">+ Custom Team...</option>`;
+                    <option value="${escapeHtml(t)}" ${t === currentTeamName ? 'selected' : ''}>${escapeHtml(t)}</option>
+                `).join('') + `<option value="__custom__">+ Custom Team Name...</option>`;
 
                 // Captain Options
                 let captainOptionsHtml = `<option value="">-- Not Set --</option>`;
@@ -8799,9 +8856,14 @@ body.meeting-mode-active .btn-summary-confirm {
                                     <span class="number-plate-label" style="color: ${theme.color};">CAR #</span>
                                     <input type="text" class="number-plate-input" value="${car.carNumber || theme.number}" oninput="updateAdminCarField(${cIdx}, 'carNumber', this.value)">
                                 </div>
-                                <div class="team-name-wrap">
-                                    <h4 class="team-title-text" style="color: #fff;">${currentTeamName}</h4>
-                                    <select class="studio-team-select-mini" onchange="onAdminCarTeamSelect(${cIdx}, this.value)" title="Change squad name">
+                                <div class="team-name-wrap" id="team-name-wrap-${cIdx}">
+                                    <div class="team-name-row">
+                                        <h4 class="team-title-text" style="color: #fff;">${escapeHtml(currentTeamName)}</h4>
+                                        <button type="button" class="btn-rename-team" onclick="startAdminTeamRename(${cIdx})" title="Rename team">
+                                            <i class="fas fa-pen"></i>
+                                        </button>
+                                    </div>
+                                    <select class="studio-team-select-mini" onchange="onAdminCarTeamSelect(${cIdx}, this.value)" title="Choose preset or rename squad">
                                         ${teamOptionsHtml}
                                     </select>
                                 </div>
@@ -9053,18 +9115,83 @@ body.meeting-mode-active .btn-summary-confirm {
             }
         };
 
+        window.startAdminTeamRename = function(carIdx) {
+            const car = window._adminBuilderCars && window._adminBuilderCars[carIdx];
+            const wrap = document.getElementById(`team-name-wrap-${carIdx}`);
+            if (!car || !wrap) return;
+
+            const currentName = car.name || car.teamName || '';
+            wrap.innerHTML = `
+                <div class="team-name-row">
+                    <input type="text"
+                           id="team-rename-input-${carIdx}"
+                           class="team-rename-input"
+                           value="${escapeHtml(currentName)}"
+                           maxlength="48"
+                           placeholder="Enter team name...">
+                    <button type="button" class="btn-rename-team" id="team-rename-save-${carIdx}" title="Save team name" style="color:#4ade80; border-color:rgba(74,222,128,0.4);">
+                        <i class="fas fa-check"></i>
+                    </button>
+                </div>
+            `;
+
+            const input = document.getElementById(`team-rename-input-${carIdx}`);
+            const saveBtn = document.getElementById(`team-rename-save-${carIdx}`);
+            if (!input) return;
+
+            let committed = false;
+            const commit = () => {
+                if (committed) return;
+                committed = true;
+                commitAdminTeamRename(carIdx, input.value);
+            };
+            const cancel = () => {
+                if (committed) return;
+                committed = true;
+                refreshAdminBuilderUI();
+            };
+
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    commit();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    cancel();
+                }
+            });
+            if (saveBtn) {
+                saveBtn.addEventListener('mousedown', (e) => {
+                    e.preventDefault();
+                    commit();
+                });
+            }
+            input.addEventListener('blur', commit);
+            input.focus();
+            input.select();
+        };
+
+        window.commitAdminTeamRename = function(carIdx, rawName) {
+            const car = window._adminBuilderCars && window._adminBuilderCars[carIdx];
+            if (!car) return;
+            const trimmed = String(rawName || '').trim();
+            if (!trimmed || trimmed === (car.name || car.teamName)) {
+                refreshAdminBuilderUI();
+                return;
+            }
+            saveBuilderHistoryState();
+            if (!DYNAMIC_GRIDUP_TEAMS.includes(trimmed)) {
+                DYNAMIC_GRIDUP_TEAMS.push(trimmed);
+            }
+            car.name = trimmed;
+            car.teamName = trimmed;
+            refreshAdminBuilderUI();
+        };
+
         window.onAdminCarTeamSelect = function(carIdx, val) {
             if (val === '__custom__') {
-                const custom = prompt("Enter Custom Team / Entry Name:", "GRiD UP ");
-                if (custom && custom.trim()) {
-                    val = custom.trim();
-                    if (!DYNAMIC_GRIDUP_TEAMS.includes(val)) {
-                        DYNAMIC_GRIDUP_TEAMS.push(val);
-                    }
-                } else {
-                    refreshAdminBuilderUI();
-                    return;
-                }
+                startAdminTeamRename(carIdx);
+                return;
             }
             if (window._adminBuilderCars && window._adminBuilderCars[carIdx]) {
                 saveBuilderHistoryState();
