@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow, noarchive">
+    <meta name="googlebot" content="noindex, nofollow">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>GRiD UP — Driver Performance &amp; Statistics</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/tokens.css?v=20261211v1">
+    <link rel="stylesheet" href="../css/core.css?v=20261211v5">
+    <link rel="stylesheet" href="../css/driver-data.css?v=20261214v1">
+    <link rel="icon" type="image/png" href="../assets/G_2.png">
+</head>
+<body class="driver-data-page">
+
+    <!-- Auth Gate (Visible until verified driver/admin session confirmed) -->
+    <div id="dd-auth-gate" class="dd-gate-card">
+        <img src="../assets/G_2.png" alt="GRiD UP" width="44" height="44" style="margin-bottom:0.85rem;">
+        <span class="dd-eyebrow">Restricted Telemetry Platform</span>
+        <h1 id="dd-gate-title" class="dd-title" style="margin:0.35rem 0 0.75rem;">Verifying Session...</h1>
+        <p id="dd-gate-msg" style="color:var(--ink-secondary);font-size:0.9rem;margin-bottom:1.25rem;">
+            Checking GRiD UP driver &amp; administrator credentials.
+        </p>
+        <div id="dd-gate-actions"></div>
+    </div>
+
+    <!-- Main Driver Analytics Dashboard -->
+    <main id="dd-app" class="dd-shell" style="display:none;">
+        <header class="dd-topbar">
+            <div class="dd-brand-block">
+                <img src="../assets/G_2.png" alt="GRiD UP" width="34" height="34">
+                <div>
+                    <span class="dd-eyebrow">GRiD UP Motorsports Analytics</span>
+                    <h1 class="dd-title">Driver Performance Index</h1>
+                </div>
+            </div>
+            <div class="dd-topbar-meta">
+                <span class="dd-pill dd-pill--accent" id="dd-season-pill">All Seasons</span>
+                <span class="dd-pill" id="dd-version-pill">dpr-v1.0 · k=5</span>
+                <button type="button" id="dd-backfill-btn" class="gu-btn gu-btn--secondary gu-btn--sm" style="display:none;" onclick="backfillAnalyticsFromEventResults()">
+                    Sync Legacy Results
+                </button>
+            </div>
+        </header>
+
+        <!-- Summary KPI Strip -->
+        <section class="dd-kpi-grid" aria-label="Organisation KPIs">
+            <div class="dd-kpi-card">
+                <span class="dd-kpi-label">Registered Drivers</span>
+                <div class="dd-kpi-val" id="dd-kpi-drivers">0</div>
+                <span class="dd-kpi-sub">Unique iRacing cust_id</span>
+            </div>
+            <div class="dd-kpi-card">
+                <span class="dd-kpi-label">Events Analysed</span>
+                <div class="dd-kpi-val" id="dd-kpi-events">0</div>
+                <span class="dd-kpi-sub">Deduplicated subsessions</span>
+            </div>
+            <div class="dd-kpi-card">
+                <span class="dd-kpi-label">Total Laps</span>
+                <div class="dd-kpi-val" id="dd-kpi-laps">0</div>
+                <span class="dd-kpi-sub">Individual race laps</span>
+            </div>
+            <div class="dd-kpi-card">
+                <span class="dd-kpi-label">Total Incidents</span>
+                <div class="dd-kpi-val" id="dd-kpi-incidents">0</div>
+                <span class="dd-kpi-sub">All imported appearances</span>
+            </div>
+            <div class="dd-kpi-card">
+                <span class="dd-kpi-label">GRiD UP Team Avg DPR</span>
+                <div class="dd-kpi-val" id="dd-kpi-team-avg">—</div>
+                <span class="dd-kpi-sub">Shrinkage baseline</span>
+            </div>
+        </section>
+
+        <!-- Search & Filter Controls -->
+        <section class="dd-filters" aria-label="Leaderboard filters">
+            <div class="dd-filter-group dd-filter-group--grow">
+                <label for="dd-search">Search Driver or cust_id</label>
+                <input type="text" id="dd-search" class="dd-input" placeholder="Search driver name, cust_id, or team...">
+            </div>
+            <div class="dd-filter-group">
+                <label for="dd-filter-season">Season</label>
+                <select id="dd-filter-season" class="dd-select"><option value="all">All Seasons</option></select>
+            </div>
+            <div class="dd-filter-group">
+                <label for="dd-filter-team">GRiD UP Team</label>
+                <select id="dd-filter-team" class="dd-select"><option value="all">All GRiD UP Teams</option></select>
+            </div>
+            <div class="dd-filter-group">
+                <label for="dd-filter-discipline">Discipline</label>
+                <select id="dd-filter-discipline" class="dd-select"><option value="all">All Disciplines</option></select>
+            </div>
+            <div class="dd-filter-group">
+                <label for="dd-filter-class">Car Class</label>
+                <select id="dd-filter-class" class="dd-select"><option value="all">All Car Classes</option></select>
+            </div>
+            <div class="dd-filter-group">
+                <label for="dd-config-k">Confidence Weight (k)</label>
+                <select id="dd-config-k" class="dd-select">
+                    <option value="5" selected>k = 5 (Default)</option>
+                    <option value="3">k = 3 (Light)</option>
+                    <option value="8">k = 8 (Strict)</option>
+                    <option value="0">k = 0 (Raw DPR)</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- Season Driver Leaderboard -->
+        <section class="dd-panel" aria-label="Driver performance leaderboard">
+            <div class="dd-panel-head">
+                <h2 class="dd-panel-title">Season Driver Performance Leaderboard</h2>
+                <span class="dd-cust-id">Click any driver name for full telemetry profile &middot; Click column headers to sort</span>
+            </div>
+            <div class="dd-table-wrap">
+                <table class="dd-table">
+                    <thead>
+                        <tr>
+                            <th data-sort="rank">Pos</th>
+                            <th data-sort="displayName">Driver</th>
+                            <th data-sort="currentTeam">Team</th>
+                            <th data-sort="adjustedDpr" class="is-sorted">Overall DPR</th>
+                            <th data-sort="paceScore">Pace (30%)</th>
+                            <th data-sort="consistencyScore" title="Estimated from best vs. average lap">Consistency Est. (15%)</th>
+                            <th data-sort="incidentScore">Incidents (20%)</th>
+                            <th data-sort="teamScore">Team Perf (20%)</th>
+                            <th data-sort="iratingScore">iRating Prog (15%)</th>
+                            <th data-sort="eventsEntered">Events</th>
+                            <th data-sort="eventsEntered">Confidence</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dd-leaderboard-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Individual Team Comparison -->
+        <section class="dd-panel" aria-label="Team comparison">
+            <div class="dd-panel-head">
+                <h2 class="dd-panel-title">GRiD UP Team Comparison</h2>
+                <span class="dd-cust-id">Team finishing positions are shared across car crews &amp; tracked separately from individual DPR</span>
+            </div>
+            <div id="dd-teams-grid" class="dd-teams-grid"></div>
+        </section>
+
+        <!-- Methodology & Limitations -->
+        <section class="dd-panel" aria-label="Scoring methodology and data limitations">
+            <div class="dd-panel-head">
+                <h2 class="dd-panel-title">Methodology &amp; Data Limitations (dpr-v1.0)</h2>
+            </div>
+            <div class="dd-method-note">
+                <strong>Scoring Formula:</strong> Raw DPR combines Individual Pace (30%, within same car class &amp; event), Estimated Consistency (15%), Incident Management (20%, Incidents per 100 laps), Shared Team Race Performance (20%), and SoF-adjusted iRating Progression (15%). Confidence adjustment applies <code>Adjusted DPR = (n / (n + k)) × Raw DPR + (k / (n + k)) × Team Avg DPR</code> (default <code>k = 5</code>).<br>
+                <strong>Known JSON Limitations:</strong> iRacing event-result JSONs contain aggregate driver statistics rather than lap-by-lap timing. Consistency is therefore an <em>estimated</em> metric derived from best vs. average lap spread with stint-length tolerance. Endurance finishing positions are shared team results, and zero-lap drivers are recorded separately without affecting DPR averages.
+            </div>
+        </section>
+    </main>
+
+    <!-- Driver Profile Modal -->
+    <div id="dd-profile-modal" class="dd-modal-backdrop" onclick="if(event.target===this)closeDriverProfileModal()">
+        <div class="dd-modal" role="dialog" aria-modal="true" aria-label="Driver telemetry profile">
+            <button type="button" class="dd-modal-close" onclick="closeDriverProfileModal()" aria-label="Close profile">&times;</button>
+            <div id="dd-profile-body"></div>
+        </div>
+    </div>
+
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
+    <script defer src="../script.js?v=20261126v2"></script>
+    <script defer src="../js/auth.js?v=20261211v5"></script>
+    <script defer src="../js/driver-performance-engine.js?v=20261214v1"></script>
+    <script defer src="../js/driver-data.js?v=20261214v1"></script>
+</body>
+</html>

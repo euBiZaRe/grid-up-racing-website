@@ -10583,8 +10583,13 @@ body.meeting-mode-active .btn-summary-confirm {
                             targetDocId: docId,
                             carNumber: carNum,
                             teamName: squadMatch.resolvedTeamName || entry.teamName,
+                            teamId: entry.teamId || null,
                             car: entry.car,
                             carClass: entry.carClass,
+                            carClassId: entry.carClassId || null,
+                            classFastestLapRaw: entry.classFastestLapRaw || 0,
+                            classFieldSize: entry.classFieldSize || parsedRace.numParticipants || 0,
+                            driverPerformances: Array.isArray(entry.driverPerformances) ? entry.driverPerformances : [],
                             drivers: (squadMatch.resolvedDrivers && squadMatch.resolvedDrivers.length > 0) ? [...squadMatch.resolvedDrivers] : [...entry.drivers],
                             customerIds: [...entry.customerIds],
                             qualy: entry.qualy || '-',
@@ -10996,6 +11001,54 @@ body.meeting-mode-active .btn-summary-confirm {
                 // Primary write: commit event_results
                 await batch.commit();
 
+                // Secondary write: persist granular driver & team analytics for /driver-data
+                try {
+                    const analyticsBatch = db.batch();
+                    const eventDateStr = (CURRENT_PARSED_RACE && CURRENT_PARSED_RACE.startTime)
+                        || (CURRENT_MATCHED_EVENT && (CURRENT_MATCHED_EVENT.startDate || CURRENT_MATCHED_EVENT.date))
+                        || new Date().toISOString();
+                    const seasonVal = (CURRENT_PARSED_RACE && CURRENT_PARSED_RACE.seasonYear)
+                        ? String(CURRENT_PARSED_RACE.seasonYear)
+                        : String(new Date(eventDateStr).getUTCFullYear() || new Date().getUTCFullYear());
+
+                    entriesToSave.forEach(entry => {
+                        const analyticsRef = db.collection("driver_analytics_events").doc(entry.targetDocId);
+                        analyticsBatch.set(analyticsRef, {
+                            eventId: targetEventId,
+                            eventName: targetEventName,
+                            seriesName: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.seriesName || '') : '',
+                            trackName: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.trackName || '') : '',
+                            trackConfig: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.trackConfig || '') : '',
+                            eventDate: eventDateStr,
+                            eventType: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.eventType || 'Race') : 'Race',
+                            discipline: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.discipline || 'Sports Car') : 'Sports Car',
+                            season: seasonVal,
+                            subsessionId: subsessionId || null,
+                            sessionId: CURRENT_PARSED_RACE ? (CURRENT_PARSED_RACE.sessionId || null) : null,
+                            teamName: entry.teamName || 'GRiD UP',
+                            teamId: entry.teamId || null,
+                            carNumber: entry.carNumber || '',
+                            car: entry.car || 'Race Car',
+                            carClass: entry.carClass || 'All',
+                            carClassId: entry.carClassId || null,
+                            sof: Number(entry.sof) || 0,
+                            numParticipants: CURRENT_PARSED_RACE ? (Number(CURRENT_PARSED_RACE.numParticipants) || 0) : 0,
+                            classFieldSize: Number(entry.classFieldSize) || 0,
+                            classFastestLapRaw: Number(entry.classFastestLapRaw) || 0,
+                            finishPositionOverall: entry.finishPositionOverall || null,
+                            finishPositionInClass: entry.finishPositionInClass || null,
+                            startingPosition: entry.startingPosition || null,
+                            driverPerformances: Array.isArray(entry.driverPerformances) ? entry.driverPerformances : [],
+                            scoringVersion: 'dpr-v1.0',
+                            importedAt: nowTimestamp,
+                            importedBy: adminUid
+                        }, { merge: true });
+                    });
+                    await analyticsBatch.commit();
+                } catch (analyticsErr) {
+                    console.warn("Driver analytics write warning:", analyticsErr);
+                }
+
                 // Non-blocking secondary write: record audit history if rules allow
                 try {
                     const historyRef = db.collection("results_import_history").doc();
@@ -11140,6 +11193,20 @@ body.meeting-mode-active .btn-summary-confirm {
                 // Delete history record
                 if (historyDocId) {
                     batch.delete(db.collection("results_import_history").doc(historyDocId));
+                }
+
+                // Also clean up matching driver_analytics_events records
+                try {
+                    let aQuery = db.collection("driver_analytics_events");
+                    if (subsessionId && subsessionId !== 'N/A') {
+                        aQuery = aQuery.where("subsessionId", "==", subsessionId);
+                    } else if (eventId) {
+                        aQuery = aQuery.where("eventId", "==", eventId);
+                    }
+                    const aSnap = await aQuery.get();
+                    aSnap.forEach(doc => batch.delete(doc.ref));
+                } catch (aErr) {
+                    console.warn("Driver analytics rollback warning:", aErr);
                 }
 
                 await batch.commit();

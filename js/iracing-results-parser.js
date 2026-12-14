@@ -336,6 +336,10 @@
 
             const split = data.split || 1;
             const sof = data.event_strength_of_field || data.strength_of_field || data.sof || 0;
+            const discipline = (data.track && data.track.category) || data.category || data.discipline || 'Sports Car';
+            const eventType = data.event_type_name || data.event_type || 'Race';
+            const seasonYear = data.season_year || (startTime ? new Date(startTime).getUTCFullYear() : new Date().getUTCFullYear());
+            const seasonQuarter = data.season_quarter || null;
 
             // Locate race session results
             let sessionResultsArray = null;
@@ -366,6 +370,23 @@
             }, 9999);
             const isZeroIndexed = minFinishPos === 0 || sessionResultsArray.some(r => r.finish_position !== undefined);
 
+            const classFastestLaps = {};
+            const classParticipantCounts = {};
+            sessionResultsArray.forEach(r => {
+                const cls = r.car_class_short_name || r.car_class_name || r.carClassName || (r.car_class && r.car_class.short_name) || 'All';
+                classParticipantCounts[cls] = (classParticipantCounts[cls] || 0) + 1;
+                const checkLap = (rawVal) => {
+                    const n = Number(rawVal);
+                    if (Number.isFinite(n) && n > 0 && (!classFastestLaps[cls] || n < classFastestLaps[cls])) {
+                        classFastestLaps[cls] = n;
+                    }
+                };
+                checkLap(r.best_lap_time ?? r.bestLapTime ?? r.fastest_lap);
+                if (Array.isArray(r.driver_results)) {
+                    r.driver_results.forEach(d => checkLap(d.best_lap_time ?? d.bestLapTime ?? d.fastest_lap));
+                }
+            });
+
             const entries = [];
 
             sessionResultsArray.forEach((r, idx) => {
@@ -383,6 +404,7 @@
                 // Car info
                 const carModel = r.car_name || r.carName || (r.car && r.car.name ? r.car.name : 'Race Car');
                 const carClass = r.car_class_short_name || r.car_class_name || r.carClassName || (r.car_class && r.car_class.short_name) || 'All';
+                const carClassId = r.car_class_id || r.carClassId || (r.car_class && r.car_class.id) || null;
                 let carNum = '';
                 if (r.livery && r.livery.car_number !== undefined) {
                     carNum = String(r.livery.car_number);
@@ -394,10 +416,48 @@
 
                 // Drivers & Team identification
                 let teamName = r.team_name || r.teamName || null;
+                const isTeamEntry = Array.isArray(r.driver_results) && r.driver_results.length > 0;
+                const teamId = r.team_id || r.teamId || (isTeamEntry ? (r.cust_id || r.custId || null) : null);
                 const drivers = [];
                 const customerIds = [];
+                const driverPerformances = [];
 
-                if (Array.isArray(r.driver_results) && r.driver_results.length > 0) {
+                const extractDriverPerf = (d, fallbackRow) => {
+                    const name = d.display_name || d.driver_name || d.name || '';
+                    const cId = d.cust_id || d.custId || d.customerId || '';
+                    const dLaps = Number(d.laps_complete ?? d.laps_completed ?? d.laps ?? 0) || 0;
+                    const dInc = Number(d.incidents ?? d.incident_count ?? 0) || 0;
+                    const dBestRaw = Number(d.best_lap_time ?? d.bestLapTime ?? d.fastest_lap ?? 0) || 0;
+                    const dAvgRaw = Number(d.average_lap ?? d.avg_lap_time ?? 0) || 0;
+                    const oldIR = Number(d.oldi_rating ?? d.old_irating ?? d.oldIRating ?? 0) || 0;
+                    const newIR = Number(d.newi_rating ?? d.new_irating ?? d.newIRating ?? 0) || 0;
+                    const dReason = d.reason_out || d.status || fallbackRow.reason_out || fallbackRow.status || 'Running';
+                    const dRawStart = d.starting_position !== undefined ? d.starting_position : (d.start_position !== undefined ? d.start_position : null);
+                    const dStartPos = dRawStart !== null ? (isZeroIndexed ? dRawStart + 1 : dRawStart) : startPos;
+                    const lowerReason = String(dReason).toLowerCase();
+
+                    return {
+                        custId: cId ? String(cId) : '',
+                        displayName: name,
+                        lapsComplete: dLaps,
+                        incidents: dInc,
+                        bestLapTimeRaw: dBestRaw > 0 ? dBestRaw : 0,
+                        bestLap: this.formatLapTime(dBestRaw),
+                        avgLapTimeRaw: dAvgRaw > 0 ? dAvgRaw : 0,
+                        averageLap: this.formatLapTime(dAvgRaw),
+                        oldIRating: oldIR > 0 ? oldIR : 0,
+                        newIRating: newIR > 0 ? newIR : 0,
+                        iRatingDelta: (oldIR > 0 && newIR > 0) ? (newIR - oldIR) : null,
+                        reasonOut: dReason,
+                        zeroLapDriver: dLaps <= 0,
+                        disconnectedOrRetired: lowerReason !== 'running' && lowerReason !== 'finished',
+                        startingPosition: dStartPos,
+                        teamFinishOverall: finishPos,
+                        teamFinishInClass: classPos
+                    };
+                };
+
+                if (isTeamEntry) {
                     // Multi-driver team endurance structure
                     // Official iRacing team exports store the team name in r.display_name
                     if (!teamName && r.display_name) {
@@ -408,6 +468,7 @@
                         if (name && !drivers.includes(name)) drivers.push(name);
                         const cId = d.cust_id || d.custId || d.customerId;
                         if (cId && !customerIds.includes(cId)) customerIds.push(cId);
+                        driverPerformances.push(extractDriverPerf(d, r));
                     });
                 } else {
                     // Solo sprint entry
@@ -415,6 +476,7 @@
                     if (name) drivers.push(name);
                     const cId = r.cust_id || r.custId || r.customerId;
                     if (cId) customerIds.push(cId);
+                    driverPerformances.push(extractDriverPerf(r, r));
                 }
 
                 if (!teamName) {
@@ -438,8 +500,12 @@
                     qualy: startPos !== null ? `P${startPos}` : '-',
                     carNumber: carNum,
                     teamName,
+                    teamId: teamId ? String(teamId) : null,
                     car: carModel,
                     carClass,
+                    carClassId,
+                    classFastestLapRaw: classFastestLaps[carClass] || 0,
+                    classFieldSize: classParticipantCounts[carClass] || sessionResultsArray.length,
                     lapsCompleted,
                     lapsLead,
                     incidents,
@@ -447,7 +513,8 @@
                     averageLap: this.formatLapTime(avgLapRaw),
                     reasonOut: status,
                     drivers,
-                    customerIds
+                    customerIds,
+                    driverPerformances
                 });
             });
 
@@ -462,6 +529,13 @@
                 trackName,
                 trackConfig,
                 seriesName,
+                discipline,
+                eventType,
+                seasonYear,
+                seasonQuarter,
+                numParticipants: sessionResultsArray.length,
+                classFastestLaps,
+                classParticipantCounts,
                 split,
                 sof,
                 entries

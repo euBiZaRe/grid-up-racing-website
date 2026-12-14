@@ -139,6 +139,11 @@ rules_version = '2';
 // Collection: results_import_history/{docId}
 //   - Audit history logs for iRacing race results imports
 //   - Read/write strictly restricted to admins
+//
+// Collection: driver_analytics_events/{docId}
+//   - Private /driver-data analytics platform event records
+//   - Read: verified GRiD UP drivers (isVerifiedDriver) or admins (isAdmin)
+//   - Create/Update/Delete: strictly restricted to admins (isAdmin)
 // ===============================================================
 
 service cloud.firestore {
@@ -1007,6 +1012,15 @@ service cloud.firestore {
     match /suggestions/{docId} {
       allow create: if isAuthenticated() && isValidSuggestionCreate(request.resource.data);
       allow read, update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Private Driver Data Analytics Platform
+    // ===============================================================
+
+    match /driver_analytics_events/{docId} {
+      allow read: if isAdmin() || isVerifiedDriver();
+      allow create, update, delete: if isAdmin();
     }
 
     // ===============================================================
