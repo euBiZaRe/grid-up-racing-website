@@ -42,7 +42,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
     <link rel="stylesheet" href="css/core.css?v=20261211v5">
-    <link rel="stylesheet" href="css/public-pages.css?v=20261212v1">
+    <link rel="stylesheet" href="css/public-pages.css?v=20261214v1">
     <link rel="icon" type="image/png" href="assets/G_2.png">
 </head>
 <body class="events-page">
@@ -140,6 +140,17 @@
 
         <!-- TEAM EVENTS TAB -->
         <div class="tab-content" id="content-team">
+            <div class="year-tabs" role="tablist" aria-label="Team events year">
+                <button type="button" class="year-tab active" data-sched-year="2026" onclick="switchScheduleYear('2026')">
+                    <span>2026 Season</span>
+                    <span class="year-tab-badge">Archive</span>
+                </button>
+                <button type="button" class="year-tab" data-sched-year="2027" onclick="switchScheduleYear('2027')">
+                    <span>2027 Season</span>
+                    <span class="year-tab-badge" id="sched-2027-badge">Pending</span>
+                </button>
+            </div>
+
             <div class="filter-panel">
                 <div class="filter-row">
                     <div class="filter-group" style="flex: 1; min-width: 240px; max-width: 420px;">
@@ -202,6 +213,17 @@
 
         <!-- SEASON SCHEDULE TAB -->
         <div class="tab-content" id="content-season">
+            <div class="year-tabs" role="tablist" aria-label="Season schedule year">
+                <button type="button" class="year-tab active" data-season-year="2026" onclick="switchSeasonYear('2026')">
+                    <span>2026 Season 4</span>
+                    <span class="year-tab-badge">Complete</span>
+                </button>
+                <button type="button" class="year-tab" data-season-year="2027" onclick="switchSeasonYear('2027')">
+                    <span>2027 Season 1</span>
+                    <span class="year-tab-badge" id="season-2027-badge">Pending</span>
+                </button>
+            </div>
+
             <div class="filter-panel">
                 <div class="filter-row" style="justify-content: space-between;">
                     <div class="filter-group" style="flex: 1; min-width: 240px; max-width: 440px;">
@@ -278,7 +300,7 @@
 
             <div class="filter-bar-inline">
                 <span id="season-series-count" class="mono" style="font-size: 0.78rem; color: var(--ink-secondary);">Showing 0 series</span>
-                <span class="mono" style="font-size: 0.72rem; color: var(--brand-accent);">iRacing 2026 Season 4</span>
+                <span id="season-era-label" class="mono" style="font-size: 0.72rem; color: var(--brand-accent);">iRacing 2026 Season 4</span>
             </div>
 
             <div id="season-schedule-container" class="season-schedule-list">
@@ -351,7 +373,9 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="assets/data/special_events.js?v=20261126v2"></script>
     <script defer src="assets/data/schedule_events.js?v=20261126v2"></script>
+    <script defer src="assets/data/schedule_events_2027.js?v=20261214v1"></script>
     <script defer src="assets/data/season4_schedule.js?v=20261126v2"></script>
+    <script defer src="assets/data/season_2027_schedule.js?v=20261214v1"></script>
     <script defer src="script.js?v=20261126v2"></script>
     <script defer src="js/auth.js?v=20261211v5"></script>
     <script>
@@ -414,14 +438,33 @@
 
         // ═══ Team Events (Schedule) Logic ═══
         let allScheduleEvents = [];
+        let scheduleEvents2026 = [];
+        let scheduleEvents2027 = [];
+        let activeScheduleYear = "2026";
         let activeLicense = "all";
         let activeMulticlass = "all";
         let activeMonth = "all";
         let showPastScheduleEvents = false;
 
+        function switchScheduleYear(yr) {
+            activeScheduleYear = yr === '2027' ? '2027' : '2026';
+            document.querySelectorAll('[data-sched-year]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-sched-year') === activeScheduleYear);
+            });
+            allScheduleEvents = activeScheduleYear === '2027' ? scheduleEvents2027 : scheduleEvents2026;
+            renderSchedule();
+        }
+
         function loadScheduleData() {
+            scheduleEvents2027 = Array.isArray(window.__SCHEDULE_EVENTS_2027_DATA__) ? window.__SCHEDULE_EVENTS_2027_DATA__ : [];
+            const badge2027 = document.getElementById('sched-2027-badge');
+            if (badge2027 && scheduleEvents2027.length > 0) {
+                badge2027.textContent = `${scheduleEvents2027.length} Events`;
+            }
+
             if (window.__SCHEDULE_EVENTS_DATA__ && Array.isArray(window.__SCHEDULE_EVENTS_DATA__)) {
-                allScheduleEvents = window.__SCHEDULE_EVENTS_DATA__;
+                scheduleEvents2026 = window.__SCHEDULE_EVENTS_DATA__;
+                allScheduleEvents = activeScheduleYear === '2027' ? scheduleEvents2027 : scheduleEvents2026;
                 window.scheduleLoaded = true;
                 renderSchedule();
                 return;
@@ -535,6 +578,16 @@
                 return matchesLic && matchesMulticlass && matchesMonth && matchesSearch;
             });
 
+            if (allScheduleEvents.length === 0 && activeScheduleYear === '2027') {
+                grid.innerHTML = `
+                    <div class="no-events" style="padding: 2.5rem 1.5rem;">
+                        <h3 style="color: var(--ink-primary); margin-bottom: 0.4rem;">2027 Team Events Schedule Pending</h3>
+                        <p style="margin: 0; color: var(--ink-secondary);">Ready for the 2027 iRacing season schedule. Once sourced, add entries to <code>assets/data/schedule_events_2027.js</code>.</p>
+                    </div>
+                `;
+                return;
+            }
+
             if (filtered.length === 0) {
                 grid.innerHTML = '<div class="no-events"><p style="margin:0;">No matching race events found.</p></div>';
                 return;
@@ -584,14 +637,37 @@
 
         // ═══ Season Schedule Logic ═══
         let allSeasonSeries = [];
+        let seasonSeries2026 = [];
+        let seasonSeries2027 = [];
+        let activeSeasonYear = "2026";
         let activeSeasonCategory = "all";
         let activeSeasonLicense = "all";
         let activeSeasonSetup = "all";
         let activeSeasonWeek = "all";
 
+        function switchSeasonYear(yr) {
+            activeSeasonYear = yr === '2027' ? '2027' : '2026';
+            document.querySelectorAll('[data-season-year]').forEach(btn => {
+                btn.classList.toggle('active', btn.getAttribute('data-season-year') === activeSeasonYear);
+            });
+            const eraLabel = document.getElementById('season-era-label');
+            if (eraLabel) {
+                eraLabel.textContent = activeSeasonYear === '2027' ? 'iRacing 2027 Season 1' : 'iRacing 2026 Season 4';
+            }
+            allSeasonSeries = activeSeasonYear === '2027' ? seasonSeries2027 : seasonSeries2026;
+            renderSeasonSchedule();
+        }
+
         function loadSeasonScheduleData() {
+            seasonSeries2027 = Array.isArray(window.__SEASON_2027_SCHEDULE_DATA__) ? window.__SEASON_2027_SCHEDULE_DATA__ : [];
+            const sBadge2027 = document.getElementById('season-2027-badge');
+            if (sBadge2027 && seasonSeries2027.length > 0) {
+                sBadge2027.textContent = `${seasonSeries2027.length} Series`;
+            }
+
             if (window.__SEASON4_SCHEDULE_DATA__ && Array.isArray(window.__SEASON4_SCHEDULE_DATA__)) {
-                allSeasonSeries = window.__SEASON4_SCHEDULE_DATA__;
+                seasonSeries2026 = window.__SEASON4_SCHEDULE_DATA__;
+                allSeasonSeries = activeSeasonYear === '2027' ? seasonSeries2027 : seasonSeries2026;
                 window.seasonScheduleLoaded = true;
                 renderSeasonSchedule();
                 return;
@@ -719,6 +795,16 @@
 
             if (countLabel) {
                 countLabel.innerText = `Showing ${filtered.length} of ${allSeasonSeries.length} series`;
+            }
+
+            if (allSeasonSeries.length === 0 && activeSeasonYear === '2027') {
+                container.innerHTML = `
+                    <div class="no-events" style="padding: 2.5rem 1.5rem;">
+                        <h3 style="color: #fff; margin-bottom: 0.5rem;">2027 Season 1 Schedule Pending</h3>
+                        <p style="margin: 0; color: var(--ink-secondary);">Ready for the 2027 iRacing Season 1 PDF. Once sourced, add series data to <code>assets/data/season_2027_schedule.js</code>.</p>
+                    </div>
+                `;
+                return;
             }
 
             if (filtered.length === 0) {
