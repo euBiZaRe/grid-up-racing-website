@@ -21,7 +21,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 import ipaddress
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import HTTPServer, ThreadingHTTPServer, BaseHTTPRequestHandler
 
 try:
     import pystray
@@ -41,6 +41,8 @@ CONFIG_FILE = os.path.join(APP_DATA_DIR, "config.json")
 LEGACY_CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
 PENDING_UPLOADS_FILE = os.path.join(APP_DATA_DIR, "pending_uploads.json")
 UPLOADED_SESSIONS_FILE = os.path.join(APP_DATA_DIR, "uploaded_sessions.json")
+RACE_LOGS_DIR = os.path.join(APP_DATA_DIR, "race_logs")
+LEGACY_RACE_LOGS_DIR = os.path.join(BASE_DIR, "race_logs")
 PAIRING_PIN_TTL_SECONDS = 120
 PAIRING_MAX_FAILURES = 3
 PAIRING_COOLDOWN_SECONDS = 60
@@ -268,11 +270,16 @@ class TelemetryBridge:
             "machineId": self.get_machine_id()
         }
         self._pairing_lock = threading.Lock()
+        self._approval_lock = threading.Lock()
+        self._approval_in_progress = False
         self.pairing_nonce = secrets.token_urlsafe(24)
         self.pairing_pin = f"{secrets.randbelow(1000000):06d}"
         self.pairing_pin_expiry = time.time() + PAIRING_PIN_TTL_SECONDS
         self.pairing_failed_attempts = 0
         self.pairing_cooldown_until = 0.0
+        self.pairing_last_ui_notify_ts = 0.0
+        self.pairing_nonce_req_window_start = 0.0
+        self.pairing_nonce_req_count = 0
         self.auth_state = "OK"
         self.auth_error_msg = ""
         self.pending_race_logs = {}
@@ -399,55 +406,98 @@ class TelemetryBridge:
         except Exception:
             pass
 
-    def recover_pending_race_logs_from_disk(self):
-        """Scans race_logs/session_*.json to reconstruct unuploaded pending queue entries safely."""
-        logs_dir = os.path.join(BASE_DIR, "race_logs")
-        if not os.path.isdir(logs_dir):
+    def migrate_legacy_race_logs(self):
+        """Migrates legacy BASE_DIR/race_logs/session_*.json into RACE_LOGS_DIR without overwriting."""
+        try:
+            os.makedirs(RACE_LOGS_DIR, exist_ok=True)
+        except Exception as e:
+            self.log(f"[Sync] Could not create race_logs directory: {type(e).__name__}")
             return 0
-        recovered = 0
-        for fname in sorted(os.listdir(logs_dir)):
+        if not os.path.isdir(LEGACY_RACE_LOGS_DIR) or os.path.abspath(LEGACY_RACE_LOGS_DIR) == os.path.abspath(RACE_LOGS_DIR):
+            return 0
+        migrated = 0
+        queue_updated = False
+        try:
+            entries = sorted(os.listdir(LEGACY_RACE_LOGS_DIR))
+        except Exception:
+            return 0
+        for fname in entries:
             if not (fname.startswith("session_") and fname.endswith(".json")):
                 continue
-            fpath = os.path.join(logs_dir, fname)
+            src = os.path.join(LEGACY_RACE_LOGS_DIR, fname)
+            dst = os.path.join(RACE_LOGS_DIR, fname)
+            if os.path.exists(dst):
+                continue
             try:
-                with open(fpath, "r", encoding="utf-8") as rf:
-                    doc = json.load(rf)
-                if not isinstance(doc, dict):
-                    continue
-                sinfo = doc.get("session_info")
-                laps = doc.get("laps")
-                if not isinstance(sinfo, dict) or not isinstance(laps, list) or len(laps) == 0:
-                    continue
-                sid = str(sinfo.get("sid", "")).strip()
-                if not sid or sid == "-1":
-                    continue
-                if sid in self.uploaded_sessions or sid in self.pending_race_logs:
-                    continue
-                self.pending_race_logs[sid] = {
-                    "file": fpath,
-                    "attempts": 0,
-                    "status": "pending",
-                    "last_status": 0,
-                    "next_retry_ts": 0,
-                }
-                recovered += 1
+                with open(src, "r", encoding="utf-8") as rf:
+                    data = json.load(rf)
+                self._atomic_write_json(dst, data, indent=4)
+                migrated += 1
+                for q_entry in self.pending_race_logs.values():
+                    if isinstance(q_entry, dict) and os.path.abspath(str(q_entry.get("file", ""))) == os.path.abspath(src):
+                        q_entry["file"] = dst
+                        queue_updated = True
             except Exception as e:
-                self.log(f"[Sync] Preserving unreadable local session file {fname} ({type(e).__name__}).")
+                self.log(f"[Sync] Preserving unreadable legacy session file {fname} ({type(e).__name__}).")
+        if queue_updated:
+            self._save_pending_uploads()
+        if migrated > 0:
+            self.log(f"[Sync] Migrated {migrated} legacy race log(s) to {RACE_LOGS_DIR}.")
+        return migrated
+
+    def recover_pending_race_logs_from_disk(self):
+        """Unconditionally scans RACE_LOGS_DIR (and legacy dir if readable) for unuploaded sessions."""
+        dirs_to_scan = [RACE_LOGS_DIR]
+        if os.path.isdir(LEGACY_RACE_LOGS_DIR) and os.path.abspath(LEGACY_RACE_LOGS_DIR) != os.path.abspath(RACE_LOGS_DIR):
+            dirs_to_scan.append(LEGACY_RACE_LOGS_DIR)
+        recovered = 0
+        for scan_dir in dirs_to_scan:
+            if not os.path.isdir(scan_dir):
+                continue
+            try:
+                fnames = sorted(os.listdir(scan_dir))
+            except Exception:
+                continue
+            for fname in fnames:
+                if not (fname.startswith("session_") and fname.endswith(".json")):
+                    continue
+                fpath = os.path.join(scan_dir, fname)
+                try:
+                    with open(fpath, "r", encoding="utf-8") as rf:
+                        doc = json.load(rf)
+                    if not isinstance(doc, dict):
+                        continue
+                    sinfo = doc.get("session_info")
+                    laps = doc.get("laps")
+                    if not isinstance(sinfo, dict) or not isinstance(laps, list) or len(laps) == 0:
+                        continue
+                    sid = str(sinfo.get("sid", "")).strip()
+                    if not sid or sid == "-1":
+                        continue
+                    if sid in self.uploaded_sessions or sid in self.pending_race_logs:
+                        continue
+                    self.pending_race_logs[sid] = {
+                        "file": fpath,
+                        "attempts": 0,
+                        "status": "pending",
+                        "last_status": 0,
+                        "next_retry_ts": 0,
+                    }
+                    recovered += 1
+                except Exception as e:
+                    self.log(f"[Sync] Preserving unreadable local session file {fname} ({type(e).__name__}).")
         if recovered > 0:
             self._save_pending_uploads()
             self.log(f"[Sync] Recovered {recovered} unuploaded race session(s) from disk.")
         return recovered
 
     def _load_pending_uploads(self):
-        needs_scan = not os.path.exists(PENDING_UPLOADS_FILE)
         if os.path.exists(PENDING_UPLOADS_FILE):
             try:
                 with open(PENDING_UPLOADS_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     if isinstance(data, dict):
                         self.pending_race_logs = data
-                    else:
-                        needs_scan = True
             except Exception as e:
                 self.log(f"[Sync] Pending uploads file corrupted ({type(e).__name__}); preserving backup and scanning local race_logs.")
                 try:
@@ -455,9 +505,8 @@ class TelemetryBridge:
                 except Exception:
                     pass
                 self.pending_race_logs = {}
-                needs_scan = True
-        if needs_scan:
-            self.recover_pending_race_logs_from_disk()
+        self.migrate_legacy_race_logs()
+        self.recover_pending_race_logs_from_disk()
 
     def _save_pending_uploads(self):
         try:
@@ -934,23 +983,34 @@ class TelemetryBridge:
         except Exception:
             pass
 
-    def generate_new_pairing_session(self, notify_ui=True):
-        """Generates a fresh 6-digit Pairing PIN and one-time nonce with 2-minute TTL. Never logged."""
+    def generate_new_pairing_session(self, notify_ui=True, force_rotate=False):
+        """Generates or coalesces an active 6-digit Pairing PIN and one-time nonce with 2-minute TTL. Never logged."""
+        now_ts = time.time()
+        should_notify = False
         with self._pairing_lock:
-            self.pairing_nonce = secrets.token_urlsafe(24)
-            self.pairing_pin = f"{secrets.randbelow(1000000):06d}"
-            self.pairing_pin_expiry = time.time() + PAIRING_PIN_TTL_SECONDS
+            has_active = (
+                not force_rotate
+                and bool(self.pairing_pin)
+                and bool(self.pairing_nonce)
+                and now_ts < self.pairing_pin_expiry
+            )
+            if not has_active:
+                self.pairing_nonce = secrets.token_urlsafe(24)
+                self.pairing_pin = f"{secrets.randbelow(1000000):06d}"
+                self.pairing_pin_expiry = now_ts + PAIRING_PIN_TTL_SECONDS
             pin_val = self.pairing_pin
             nonce_val = self.pairing_nonce
-        if notify_ui and getattr(self, 'status_callback', None):
+            if notify_ui and (force_rotate or (now_ts - getattr(self, 'pairing_last_ui_notify_ts', 0.0)) >= 15.0):
+                self.pairing_last_ui_notify_ts = now_ts
+                should_notify = True
+        if should_notify and getattr(self, 'status_callback', None):
             try:
                 self.status_callback("pairing_pin", {"pin": pin_val, "ttl": PAIRING_PIN_TTL_SECONDS})
             except Exception:
                 pass
         return nonce_val, pin_val
 
-    def confirm_account_replacement(self, current_uid, current_name, new_uid, new_name):
-        """Requires explicit desktop user approval before replacing an already-paired driverUid."""
+    def _prompt_account_replacement_dialog(self, current_uid, current_name, new_uid, new_name):
         if sys.platform == "win32":
             try:
                 msg = (
@@ -960,12 +1020,28 @@ class TelemetryBridge:
                     f"  {new_name or 'Driver'} ({new_uid})\n\n"
                     f"Do you approve replacing the existing paired account?"
                 )
-                # MB_YESNO (0x04) | MB_ICONWARNING (0x30) | MB_TOPMOST (0x40000) | MB_DEFBUTTON2 (0x100)
                 res = ctypes.windll.user32.MessageBoxW(0, msg, "GRiD UP - Confirm Account Replacement", 0x04 | 0x30 | 0x40000 | 0x100)
                 return res == 6  # IDYES
             except Exception:
                 return False
         return False
+
+    def confirm_account_replacement(self, current_uid, current_name, new_uid, new_name, timeout=45.0):
+        """Bounded, non-blocking-to-other-clients explicit user approval for account replacement."""
+        result = {"approved": False}
+        done = threading.Event()
+
+        def _ask():
+            try:
+                result["approved"] = bool(self._prompt_account_replacement_dialog(current_uid, current_name, new_uid, new_name))
+            finally:
+                done.set()
+
+        threading.Thread(target=_ask, daemon=True).start()
+        if not done.wait(timeout=timeout):
+            self.log("[Pairing] Account replacement approval timed out; existing credentials preserved.")
+            return False
+        return result["approved"]
 
     # --- Local Pairing Listener (1-Click Web Pairing) ---
     def start_pairing_listener(self):
@@ -1019,7 +1095,18 @@ class TelemetryBridge:
                             self.end_headers()
                             self.wfile.write(json.dumps({'error': 'Pairing temporarily locked due to failed attempts'}).encode('utf-8'))
                             return
-                    nonce_val, _ = bridge_self.generate_new_pairing_session(notify_ui=True)
+                        if now_ts - bridge_self.pairing_nonce_req_window_start > 30.0:
+                            bridge_self.pairing_nonce_req_window_start = now_ts
+                            bridge_self.pairing_nonce_req_count = 0
+                        bridge_self.pairing_nonce_req_count += 1
+                        if bridge_self.pairing_nonce_req_count > 5:
+                            self.send_response(429)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({'error': 'Too many pairing session requests. Please wait.'}).encode('utf-8'))
+                            return
+                    nonce_val, _ = bridge_self.generate_new_pairing_session(notify_ui=True, force_rotate=False)
                     self.send_response(200)
                     self._send_cors_headers(allowed)
                     self.send_header('Content-Type', 'application/json')
@@ -1126,22 +1213,34 @@ class TelemetryBridge:
                             bridge_self.pairing_failed_attempts = 0
                             bridge_self.pairing_cooldown_until = 0.0
 
-                        existing_uid = str(bridge_self.config.get('driverUid', '')).strip()
-                        if existing_uid and existing_uid != driver_uid:
-                            approved = bridge_self.confirm_account_replacement(
-                                existing_uid,
-                                bridge_self.config.get('driverName', 'Current Driver'),
-                                driver_uid,
-                                driver_name or 'New Driver',
-                            )
-                            if not approved:
-                                bridge_self.log("[Pairing] Account replacement declined by user.")
-                                self.send_response(403)
+                        with bridge_self._approval_lock:
+                            if bridge_self._approval_in_progress:
+                                self.send_response(409)
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'error': 'Account replacement declined by user'}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'error': 'Account replacement approval already in progress'}).encode('utf-8'))
                                 return
+                            existing_uid = str(bridge_self.config.get('driverUid', '')).strip()
+                            if existing_uid and existing_uid != driver_uid:
+                                bridge_self._approval_in_progress = True
+                                try:
+                                    approved = bridge_self.confirm_account_replacement(
+                                        existing_uid,
+                                        bridge_self.config.get('driverName', 'Current Driver'),
+                                        driver_uid,
+                                        driver_name or 'New Driver',
+                                    )
+                                finally:
+                                    bridge_self._approval_in_progress = False
+                                if not approved:
+                                    bridge_self.log("[Pairing] Account replacement declined or timed out.")
+                                    self.send_response(403)
+                                    self._send_cors_headers(allowed)
+                                    self.send_header('Content-Type', 'application/json')
+                                    self.end_headers()
+                                    self.wfile.write(json.dumps({'error': 'Account replacement declined by user'}).encode('utf-8'))
+                                    return
 
                         if driver_name:
                             bridge_self.config['driverName'] = driver_name
@@ -1188,7 +1287,7 @@ class TelemetryBridge:
 
         def run_server():
             try:
-                server = HTTPServer(('127.0.0.1', 9099), PairingHandler)
+                server = ThreadingHTTPServer(('127.0.0.1', 9099), PairingHandler)
                 bridge_self.log("Local pairing listener active on http://127.0.0.1:9099 (PIN protected)")
                 server.serve_forever()
             except Exception as e:
@@ -1466,7 +1565,7 @@ class TelemetryBridge:
     def get_setup_engineer_sync_payload(self, force_refresh=False):
         saved_sessions = []
         try:
-            logs_dir = os.path.join(BASE_DIR, "race_logs")
+            logs_dir = RACE_LOGS_DIR
             if os.path.exists(logs_dir):
                 files = [
                     os.path.join(logs_dir, f)
@@ -2702,12 +2801,11 @@ class TelemetryBridge:
         # Persist incremental race_log checkpoint so Setup Engineer always sees completed laps
         try:
             sid = self.race_log['session_info']['sid']
-            logs_dir = os.path.join(BASE_DIR, "race_logs")
+            logs_dir = RACE_LOGS_DIR
             if not os.path.exists(logs_dir):
                 os.makedirs(logs_dir)
             log_file = os.path.join(logs_dir, f"session_{sid}.json")
-            with open(log_file, "w", encoding="utf-8") as f:
-                json.dump(self.race_log, f, indent=4)
+            self._atomic_write_json(log_file, self.race_log, indent=4)
         except Exception:
             pass
 
@@ -2812,9 +2910,11 @@ class TelemetryBridge:
         }
         
         # Make directories if not exist
-        logs_dir = os.path.join(BASE_DIR, "race_logs")
-        if not os.path.exists(logs_dir):
-            os.makedirs(logs_dir)
+        logs_dir = RACE_LOGS_DIR
+        try:
+            os.makedirs(logs_dir, exist_ok=True)
+        except Exception as e:
+            self.log(f"[Sync] Failed to create {logs_dir}: {type(e).__name__}")
             
         log_file = os.path.join(logs_dir, f"session_{sid}.json")
         try:
@@ -3325,7 +3425,7 @@ class GridUpTelemetryTray:
         )
 
     def show_pairing_pin(self):
-        _, pin = self.bridge.generate_new_pairing_session(notify_ui=False)
+        _, pin = self.bridge.generate_new_pairing_session(notify_ui=False, force_rotate=True)
         if sys.platform == "win32":
             try:
                 msg = f"Your 6-digit GRiD UP Pairing PIN is:\n\n    {pin}\n\nValid for 2 minutes (single-use)."
