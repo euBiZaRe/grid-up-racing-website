@@ -21,13 +21,16 @@ Create separate test accounts (never reuse production credentials) and record ea
 - `<SOLO_UID>` (Optional Solo Driver)
 
 ## 3. Deploy Staging-Only Security Rules (CLI / Console)
-In a temporary copy of `staging/`:
-1. Replace `<STAGING_ADMIN_UID>` in `firestore.rules`, `database.rules.json`, and `storage.rules` with the actual `<STAGING_ADMIN_UID>`.
-2. Replace `<STAGING_PROJECT_ID>` in `database.rules.json` with the actual `<STAGING_PROJECT_ID>`.
-3. Verify the active CLI project is staging (**not** `grid-up`):
+> **IMPORTANT:** Never deploy from the repository root `firebase.json` (which points to production rules) and never run without explicitly targeting `<STAGING_PROJECT_ID>`.
+
+1. Copy the `staging/` folder to a temporary directory outside the repository (or substitute placeholders in a temporary copy so committed files remain clean).
+2. In the temporary copy, replace `<STAGING_ADMIN_UID>` in `firestore.rules`, `database.rules.json`, and `storage.rules` with the actual `<STAGING_ADMIN_UID>`.
+3. In the temporary copy, replace `<STAGING_PROJECT_ID>` in `firestore.rules` and `database.rules.json` with the actual `<STAGING_PROJECT_ID>`.
+4. Note that `staging/firebase.staging.json` specifies `firestore.rules`, `database.rules.json`, and `storage.rules` **relative to `staging/`**, so running from the parent directory with `--config staging/firebase.staging.json` resolves strictly to the staging rules files (never production root rules).
+5. Verify the active CLI project is staging (**never** `grid-up`) and deploy explicitly:
    ```bash
    firebase use <STAGING_PROJECT_ID>
-   firebase deploy --only firestore:rules,database,storage --config firebase.staging.json
+   firebase deploy --only firestore:rules,database,storage --config staging/firebase.staging.json --project <STAGING_PROJECT_ID>
    ```
 
 ## 4. Seed Required Firestore & RTDB Records (Console)
@@ -58,5 +61,9 @@ In a temporary copy of `staging/`:
    ```
 
 ## 6. Verification & Rollback
-- **Verify:** Pair Driver A via `staging-pairing.html`; confirm `127.0.0.1:9099/status` shows `firebaseProject: "<STAGING_PROJECT_ID>"`; confirm Driver A can access `team_red` and cannot access `team_blue` or self-promote.
+- **Verify Staging Connection & Production Isolation:**
+  1. Launch `GridUpTelemetryRecorder_TEST.exe` with `staging_config.json` beside it and confirm `%LOCALAPPDATA%\GRiD UP Staging\telemetry_recorder.log` logs `[Env] Running in STAGING mode | Project: <STAGING_PROJECT_ID>`.
+  2. Pair Driver A via `staging-pairing.html`; confirm `GET http://127.0.0.1:9099/status` returns `buildMode: "staging"` and `firebaseProject: "<STAGING_PROJECT_ID>"`.
+  3. Confirm pairing from production `profile.html` (`grid-up`) is rejected with HTTP `403` (`PROJECT_MISMATCH`), and `%LOCALAPPDATA%\GRiD UP` is never modified by staging runs.
+  4. Confirm Driver A can access `team_red` records and cannot access `team_blue` or self-promote.
 - **Rollback:** In Firebase Console for `<STAGING_PROJECT_ID>`, restore previous rules versions under *Rules -> History* or delete the staging project entirely (`grid-up` production is never touched).

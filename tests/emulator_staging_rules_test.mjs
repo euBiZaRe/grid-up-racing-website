@@ -60,7 +60,8 @@ async function checkStorage(name, promise, shouldSucceed) {
 
 async function run() {
   const fsRules = fs.readFileSync(path.join(ROOT, 'staging', 'firestore.rules'), 'utf8')
-    .replaceAll('<STAGING_ADMIN_UID>', STAGING_ADMIN_UID);
+    .replaceAll('<STAGING_ADMIN_UID>', STAGING_ADMIN_UID)
+    .replaceAll('<STAGING_PROJECT_ID>', STAGING_PROJECT_ID);
   const rtdbRules = fs.readFileSync(path.join(ROOT, 'staging', 'database.rules.json'), 'utf8')
     .replaceAll('<STAGING_ADMIN_UID>', STAGING_ADMIN_UID)
     .replaceAll('<STAGING_PROJECT_ID>', STAGING_PROJECT_ID);
@@ -123,6 +124,23 @@ async function run() {
     await checkFs('Driver A cannot set isAdmin on own user profile', updateDoc(doc(ctxA.firestore(), 'users', DRIVER_A), { isAdmin: true }), false);
     await checkFs('Staging admin can manage team_rosters', setDoc(doc(ctxStageAdmin.firestore(), 'team_rosters', 'team_red', 'members', DRIVER_C), { active: true }), true);
     await checkFs('Prod admin UID has NO admin power in staging', setDoc(doc(ctxProdAdmin.firestore(), 'team_rosters', 'team_red', 'members', UNVERIFIED), { active: true }), false);
+
+    // Firestore setup_jobs Storage URL validation (7 required cases)
+    const validSetupJob = (url) => ({
+      uid: DRIVER_A,
+      jobId: 'job_fs_1',
+      status: 'pending',
+      downloadUrl: url,
+      fileName: 'Spa_v1.sto',
+      checksum: 'a'.repeat(64),
+    });
+    await checkFs('FS setup_jobs accepts valid staging bucket URL', setDoc(doc(ctxA.firestore(), 'setup_jobs', 'job_fs_valid'), validSetupJob(`https://firebasestorage.googleapis.com/v0/b/${STAGING_PROJECT_ID}.firebasestorage.app/o/setups%2Fspa.sto?alt=media`)), true);
+    await checkFs('FS setup_jobs accepts encoded staging object path', setDoc(doc(ctxA.firestore(), 'setup_jobs', 'job_fs_enc'), validSetupJob(`https://firebasestorage.googleapis.com/v0/b/${STAGING_PROJECT_ID}.firebasestorage.app/o/folder%2Fsub%2FSpa_v1.sto?alt=media&token=abc`)), true);
+    await checkFs('FS setup_jobs rejects production grid-up bucket URL', setDoc(doc(ctxA.firestore(), 'setup_jobs', 'job_fs_prod'), validSetupJob('https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setups%2Fspa.sto')), false);
+    await checkFs('FS setup_jobs rejects unrelated Firebase bucket URL', setDoc(doc(ctxA.firestore(), 'setup_jobs', 'job_fs_other'), validSetupJob('https://firebasestorage.googleapis.com/v0/b/other-project.firebasestorage.app/o/setups%2Fspa.sto')), false);
+    await checkFs('FS setup_jobs rejects substring-spoofed staging bucket', setDoc(doc(ctxA.firestore(), 'setup_jobs', 'job_fs_spoof'), validSetupJob(`https://firebasestorage.googleapis.com/v0/b/evil-bucket/o/${STAGING_PROJECT_ID}.firebasestorage.app%2Fspa.sto`)), false);
+    await checkFs('FS setup_jobs rejects malformed URL (port/fragment)', setDoc(doc(ctxA.firestore(), 'setup_jobs', 'job_fs_malformed'), validSetupJob(`https://firebasestorage.googleapis.com:8443/v0/b/${STAGING_PROJECT_ID}.firebasestorage.app/o/spa.sto#frag`)), false);
+    await checkFs('FS setup_jobs rejects unauthorised driver modifying setup job', updateDoc(doc(ctxB.firestore(), 'setup_jobs', 'job_fs_valid'), { fileName: 'Hijacked.sto' }), false);
 
     // RTDB checks
     await checkRtdb('Unauth denied RTDB stream read', rtdbGet(rtdbRef(unauth.database(), 'teams/team_red/streams')), false);

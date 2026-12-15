@@ -278,14 +278,20 @@ service cloud.firestore {
       );
     }
 
-    // Restricts setup download URLs to official Firebase/Google Cloud Storage HTTPS URLs (<= 2048 chars)
-    // or portal.html's direct base64 .sto fallback payload (<= 500KB) while blocking javascript:/HTML/external URLs.
+    // Staging-only: restricts setup download URLs strictly to the configured staging Firebase Storage bucket
+    // (rejects production grid-up, unrelated buckets, substring spoofs, ports, credentials, fragments, and traversal)
+    // or portal.html's direct base64 .sto fallback payload (<= 500KB).
     function isValidSetupDownloadUrl(url) {
       return url is string && (
         (
           url.size() > 0 &&
           url.size() <= 2048 &&
-          url.matches('^https://(firebasestorage|storage)\\.googleapis\\.com/.*')
+          !url.matches('.*\\.\\..*') &&
+          !url.matches('.*%2[eE]%2[eE].*') &&
+          (
+            url.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/<STAGING_PROJECT_ID>\\.(firebasestorage\\.app|appspot\\.com)/o/[^?#\\s]+(\\?[^#\\s]*)?$') ||
+            url.matches('^https://storage\\.googleapis\\.com/<STAGING_PROJECT_ID>\\.(firebasestorage\\.app|appspot\\.com)/[^?#\\s]+(\\?[^#\\s]*)?$')
+          )
         ) ||
         (
           url.size() > 0 &&
