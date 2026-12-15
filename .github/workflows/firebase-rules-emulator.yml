@@ -6,11 +6,13 @@ on:
     paths:
       - 'firestore.rules'
       - 'database.rules.json'
+      - 'tests/emulator_rules_test.mjs'
       - '.github/workflows/firebase-rules-emulator.yml'
   pull_request:
     paths:
       - 'firestore.rules'
       - 'database.rules.json'
+      - 'tests/emulator_rules_test.mjs'
 
 jobs:
   emulator-rules-check:
@@ -24,10 +26,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Install Firebase CLI
-        run: npm install -g firebase-tools
+      - name: Install Project & Firebase Dependencies
+        run: npm install --no-audit --no-fund && npm install -g firebase-tools
       - name: Run Master Rules & Website Test Suite
         run: node tests/run_all_tests.js
-      - name: Validate Firestore & RTDB Rules in Firebase Emulator
+      - name: Run Firestore & RTDB Security Tests in Firebase Emulator
         run: |
-          firebase emulators:exec --project demo-grid-up --only auth,firestore,database "node -e 'console.log(\"Firebase Emulator booted cleanly with firestore.rules and database.rules.json\")'"
+          firebase emulators:exec --project demo-grid-up --only auth,firestore,database "node tests/emulator_rules_test.mjs"

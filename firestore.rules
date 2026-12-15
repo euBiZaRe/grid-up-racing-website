@@ -145,12 +145,20 @@ rules_version = '2';
 //   - Read: verified GRiD UP drivers (isVerifiedDriver) or admins (isAdmin)
 //   - Create/Update/Delete: strictly restricted to admins (isAdmin)
 //
+// Collection: team_rosters/{teamId}/members/{uid}
+//   - Trusted, admin-managed team roster membership records for race_logs team sharing
+//   - Read: admin (isAdmin) or the member themselves (isOwner(uid))
+//   - Write (create/update/delete): admin only (isAdmin)
+//
 // Collection: race_logs/{docId}
 //   - Session race logs written by telemetry-app/bridge_logic.py and read by race-report.html
 //   - Document ID: session ID (sid)
-//   - Read: owner (isVerifiedDriver() && resource.data.uid == auth.uid) or admin (isAdmin())
-//   - Create: isTeamMember; non-admin verified drivers must set uid == auth.uid
-//   - Update: admin, or verified driver owning the doc (resource.data.uid == auth.uid) with immutable uid, machineId
+//   - Read: admin (isAdmin), or verified driver (isVerifiedDriver) when doc owner (resource.data.uid == auth.uid)
+//           or when session_info.teamId is set (!= 'solo') and caller is in team_rosters/{teamId}/members/{auth.uid}
+//   - Create: admin with valid schema, or verified driver setting uid == auth.uid with valid schema and
+//             session_info.teamId omitted, 'solo', or verified via team_rosters/{teamId}/members/{auth.uid}
+//   - Update: admin with valid schema, or verified driver owning the doc (resource.data.uid == auth.uid) with
+//             immutable uid, machineId, valid schema, and session_info.teamId omitted, 'solo', or verified via team_rosters
 //   - Delete: admin only
 //   - Fields: uid (string 1..128, immutable for non-admins), machineId (optional nullable string 1..128, immutable for non-admins),
 //             session_info (map <= 32 keys), car_setup (optional nullable map <= 100 keys),
@@ -211,6 +219,15 @@ service cloud.firestore {
 
     function isTeamMember() {
       return isAdmin() || isVerifiedDriver();
+    }
+
+    function isTeamRosterMember(teamId) {
+      return isVerifiedDriver() &&
+        teamId is string &&
+        teamId.size() > 0 &&
+        teamId.size() <= 64 &&
+        !teamId.matches('.*/.*') &&
+        exists(/databases/$(database)/documents/team_rosters/$(teamId)/members/$(request.auth.uid));
     }
 
     function isOwner(userId) {
@@ -1050,15 +1067,37 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // Team Rosters (Admin Managed)
+    // ===============================================================
+
+    match /team_rosters/{teamId}/members/{uid} {
+      allow read: if isAdmin() || isOwner(uid);
+      allow write: if isAdmin();
+    }
+
+    // ===============================================================
     // Telemetry Bridge Race Logs
     // ===============================================================
 
     match /race_logs/{docId} {
-      allow read: if isAdmin() || (isVerifiedDriver() && resource.data.uid == request.auth.uid);
-      allow create: if isTeamMember() && (
-        (isAdmin() && isValidRaceLog(request.resource.data)) || (
-          request.resource.data.uid == request.auth.uid &&
-          isValidRaceLog(request.resource.data)
+      allow read: if isAdmin() || (
+        isVerifiedDriver() && (
+          resource.data.uid == request.auth.uid || (
+            'teamId' in resource.data.session_info &&
+            resource.data.session_info.teamId != 'solo' &&
+            isTeamRosterMember(resource.data.session_info.teamId)
+          )
+        )
+      );
+      allow create: if (
+        isAdmin() && isValidRaceLog(request.resource.data)
+      ) || (
+        isVerifiedDriver() &&
+        request.resource.data.uid == request.auth.uid &&
+        isValidRaceLog(request.resource.data) && (
+          !('teamId' in request.resource.data.session_info) ||
+          request.resource.data.session_info.teamId == 'solo' ||
+          isTeamRosterMember(request.resource.data.session_info.teamId)
         )
       );
       allow update: if (
@@ -1067,7 +1106,11 @@ service cloud.firestore {
         isVerifiedDriver() &&
         resource.data.uid == request.auth.uid &&
         areImmutableFieldsUnchanged(['uid', 'machineId']) &&
-        isValidRaceLog(request.resource.data)
+        isValidRaceLog(request.resource.data) && (
+          !('teamId' in request.resource.data.session_info) ||
+          request.resource.data.session_info.teamId == 'solo' ||
+          isTeamRosterMember(request.resource.data.session_info.teamId)
+        )
       );
       allow delete: if isAdmin();
     }

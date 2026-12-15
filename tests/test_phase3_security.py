@@ -5,9 +5,9 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
-from http.server import HTTPServer
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'telemetry-app'))
@@ -20,10 +20,16 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
         b = object.__new__(bridge_logic.TelemetryBridge)
         b.has_firebase = False
         b.db_fs = None
+        b._pairing_lock = threading.Lock()
         b.pairing_nonce = 'initial-test-nonce-123456'
+        b.pairing_pin = '123456'
+        b.pairing_pin_expiry = time.time() + 120
+        b.pairing_failed_attempts = 0
+        b.pairing_cooldown_until = 0.0
         b.auth_state = 'OK'
         b.auth_error_msg = ''
         b.pending_race_logs = {}
+        b.uploaded_sessions = set()
         b.status_callback = MagicMock()
         b.log_messages = []
         b.log = lambda msg: b.log_messages.append(str(msg))
@@ -47,8 +53,7 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
         enc = bridge_logic.dpapi_encrypt(secret)
         self.assertTrue(enc.startswith('dpapi:'))
         self.assertNotIn(secret, enc)
-        dec = bridge_logic.dpapi_decrypt(enc)
-        self.assertEqual(dec, secret)
+        self.assertEqual(bridge_logic.dpapi_decrypt(enc), secret)
 
     @unittest.skipUnless(os.name == 'nt', 'Windows DPAPI test requires Windows')
     def test_04_legacy_config_migration_and_scrubbing(self):
@@ -111,164 +116,193 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 self.assertEqual(b.config['driverName'], 'Test Driver')
                 self.assertEqual(b.config['teamId'], 'solo')
                 b.status_callback.assert_called()
-                joined_logs = '\n'.join(b.log_messages)
-                self.assertNotIn('revoked-refresh-tok', joined_logs)
+                self.assertNotIn('revoked-refresh-tok', '\n'.join(b.log_messages))
 
-    def test_06_07_08_pairing_nonce_origin_and_get_protection(self):
-        b = self._make_bare_bridge('.')
-        b.save_config = MagicMock()
-        b.sync_telemetry_routing = MagicMock()
+    def test_06_07_08_real_pairing_pin_expiry_ratelimit_and_replacement(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            b = self._make_bare_bridge(tmpdir)
+            b.save_config = MagicMock()
+            b.sync_telemetry_routing = MagicMock()
+            b.retry_pending_uploads = MagicMock()
 
-        # Spin up an ephemeral PairingHandler on port 0
-        from http.server import BaseHTTPRequestHandler
-        import secrets
+            # Capture the actual PairingHandler created inside start_pairing_listener
+            captured_server = {}
 
-        bridge_self = b
+            class CapturingHTTPServer:
+                def __init__(self, addr, handler_cls):
+                    from http.server import HTTPServer
+                    self._srv = HTTPServer(('127.0.0.1', 0), handler_cls)
+                    captured_server['srv'] = self._srv
+                    captured_server['port'] = self._srv.server_address[1]
+                def serve_forever(self):
+                    self._srv.serve_forever()
 
-        class TestHandler(BaseHTTPRequestHandler):
-            MAX_BODY_BYTES = 4096
-            def log_message(self, *args): pass
-            def _get_allowed_origin(self):
-                origin = (self.headers.get('Origin') or '').strip()
-                if origin and bridge_self.is_safe_websocket_origin(origin):
-                    return origin
-                return None
-            def _send_cors_headers(self, allowed_origin):
-                if allowed_origin:
-                    self.send_header('Access-Control-Allow-Origin', allowed_origin)
-                    self.send_header('Vary', 'Origin')
-            def do_GET(self):
-                allowed = self._get_allowed_origin()
-                if not allowed:
-                    self.send_response(403)
-                    self.end_headers()
-                    return
-                if self.path == '/nonce':
-                    self.send_response(200)
-                    self._send_cors_headers(allowed)
-                    self.end_headers()
-                    self.wfile.write(json.dumps({'nonce': bridge_self.pairing_nonce}).encode('utf-8'))
-                    return
-                if self.path in ('/', '/status'):
-                    self.send_response(200)
-                    self._send_cors_headers(allowed)
-                    self.end_headers()
-                    self.wfile.write(json.dumps({
-                        'status': 'online',
-                        'version': bridge_logic.BRIDGE_VERSION,
-                        'paired': bool(bridge_self.config.get('driverUid')),
-                        'authState': bridge_self.auth_state
-                    }).encode('utf-8'))
-                    return
-                self.send_response(404)
-                self.end_headers()
+            with patch.object(bridge_logic, 'HTTPServer', CapturingHTTPServer):
+                b.start_pairing_listener()
+                for _ in range(50):
+                    if 'port' in captured_server:
+                        break
+                    time.sleep(0.02)
 
-            def do_POST(self):
-                if self.path != '/pair':
-                    self.send_response(404)
-                    self.end_headers()
-                    return
-                allowed = self._get_allowed_origin()
-                if not allowed:
-                    self.send_response(403)
-                    self.end_headers()
-                    return
-                length = int(self.headers.get('Content-Length', 0))
-                data = json.loads(self.rfile.read(length).decode('utf-8'))
-                req_nonce = str(data.get('nonce', '')).strip()
-                if not req_nonce or not secrets.compare_digest(req_nonce, bridge_self.pairing_nonce):
-                    self.send_response(403)
-                    self.end_headers()
-                    return
-                bridge_self.pairing_nonce = secrets.token_urlsafe(24)
-                self.send_response(200)
-                self.end_headers()
-                self.wfile.write(json.dumps({'status': 'ok'}).encode('utf-8'))
+            port = captured_server['port']
+            try:
+                c = http.client.HTTPConnection('127.0.0.1', port)
 
-        srv = HTTPServer(('127.0.0.1', 0), TestHandler)
-        port = srv.server_address[1]
-        t = threading.Thread(target=srv.serve_forever, daemon=True)
-        t.start()
-        try:
-            # 8. Unauthenticated GET without Origin -> 403
-            c = http.client.HTTPConnection('127.0.0.1', port)
-            c.request('GET', '/')
-            self.assertEqual(c.getresponse().status, 403)
+                # 1. Unauthenticated GET without Origin -> 403
+                c.request('GET', '/')
+                self.assertEqual(c.getresponse().status, 403)
 
-            # 7. Spoofed / untrusted Origin -> 403
-            c.request('GET', '/nonce', headers={'Origin': 'https://evil.example'})
-            self.assertEqual(c.getresponse().status, 403)
+                # 2. Spoofed/untrusted Origin -> 403
+                c.request('GET', '/nonce', headers={'Origin': 'https://evil.example'})
+                self.assertEqual(c.getresponse().status, 403)
 
-            # Trusted Origin GET /status does not expose streamKey
-            c.request('GET', '/status', headers={'Origin': 'https://gridup.online'})
-            r_status = c.getresponse()
-            self.assertEqual(r_status.status, 200)
-            status_json = json.loads(r_status.read().decode('utf-8'))
-            self.assertNotIn('streamKey', status_json)
-            self.assertNotIn('firebaseRefreshToken', status_json)
+                # 3. Trusted Origin GET /status does not leak streamKey or PIN
+                c.request('GET', '/status', headers={'Origin': 'https://gridup.online'})
+                r_st = c.getresponse()
+                self.assertEqual(r_st.status, 200)
+                st_json = json.loads(r_st.read().decode())
+                self.assertNotIn('streamKey', st_json)
+                self.assertNotIn('pin', st_json)
 
-            # Trusted Origin GET /nonce succeeds
-            c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
-            r_nonce = c.getresponse()
-            self.assertEqual(r_nonce.status, 200)
-            nonce = json.loads(r_nonce.read().decode('utf-8'))['nonce']
+                # 4. Trusted Origin GET /nonce issues nonce and notifies UI with PIN (never logged)
+                c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+                r_n = c.getresponse()
+                self.assertEqual(r_n.status, 200)
+                nonce = json.loads(r_n.read().decode())['nonce']
+                pin = b.pairing_pin
+                self.assertEqual(len(pin), 6)
+                self.assertNotIn(pin, '\n'.join(b.log_messages))
 
-            # 6. POST /pair without nonce -> 403
-            c.request('POST', '/pair', body=json.dumps({'uid': 'u1'}), headers={
-                'Origin': 'https://gridup.online', 'Content-Type': 'application/json'
-            })
-            self.assertEqual(c.getresponse().status, 403)
+                # 5. Simulated local process spoofs Origin and brute-forces wrong PINs -> locked out at 3rd attempt (429)
+                for attempt in range(3):
+                    c.request('POST', '/pair', body=json.dumps({
+                        'uid': 'attacker', 'nonce': nonce, 'pin': f'00000{attempt}'
+                    }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+                    resp = c.getresponse()
+                    resp.read()
+                    expected_code = 429 if attempt == 2 else 403
+                    self.assertEqual(resp.status, expected_code)
 
-            # Valid POST /pair with nonce -> 200
-            c.request('POST', '/pair', body=json.dumps({'uid': 'u1', 'nonce': nonce}), headers={
-                'Origin': 'https://gridup.online', 'Content-Type': 'application/json'
-            })
-            self.assertEqual(c.getresponse().status, 200)
+                # Cooldown blocks subsequent /nonce and /pair
+                c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+                self.assertEqual(c.getresponse().status, 429)
 
-            # Replay with same nonce -> 403
-            c.request('POST', '/pair', body=json.dumps({'uid': 'u1', 'nonce': nonce}), headers={
-                'Origin': 'https://gridup.online', 'Content-Type': 'application/json'
-            })
-            self.assertEqual(c.getresponse().status, 403)
-        finally:
-            srv.shutdown()
-            srv.server_close()
+                # 6. Clear cooldown and test PIN expiry (2-min TTL)
+                b.pairing_cooldown_until = 0.0
+                b.pairing_failed_attempts = 0
+                c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+                nonce2 = json.loads(c.getresponse().read().decode())['nonce']
+                pin2 = b.pairing_pin
+                b.pairing_pin_expiry = time.time() - 1
+                c.request('POST', '/pair', body=json.dumps({
+                    'uid': 'uid-driver-1', 'nonce': nonce2, 'pin': pin2
+                }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+                self.assertEqual(c.getresponse().status, 403)
+
+                # 7. Account replacement protection: declined -> 403 and preserves existing uid
+                c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+                nonce3 = json.loads(c.getresponse().read().decode())['nonce']
+                pin3 = b.pairing_pin
+                b.confirm_account_replacement = MagicMock(return_value=False)
+                b.config['firebaseRefreshToken'] = 'existing-refresh'
+                c.request('POST', '/pair', body=json.dumps({
+                    'uid': 'uid-NEW-USER', 'driverName': 'New', 'nonce': nonce3, 'pin': pin3, 'refreshToken': 'new-ref'
+                }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+                self.assertEqual(c.getresponse().status, 403)
+                b.confirm_account_replacement.assert_called_once()
+                self.assertEqual(b.config['driverUid'], 'uid-driver-1')
+                self.assertEqual(b.config['firebaseRefreshToken'], 'existing-refresh')
+
+                # 8. Approved account replacement -> 200, single-use replay -> 403
+                c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+                nonce4 = json.loads(c.getresponse().read().decode())['nonce']
+                pin4 = b.pairing_pin
+                b.confirm_account_replacement = MagicMock(return_value=True)
+                c.request('POST', '/pair', body=json.dumps({
+                    'uid': 'uid-NEW-USER', 'driverName': 'New', 'nonce': nonce4, 'pin': pin4, 'refreshToken': 'new-ref'
+                }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+                self.assertEqual(c.getresponse().status, 200)
+                self.assertEqual(b.config['driverUid'], 'uid-NEW-USER')
+
+                # Replay same nonce4+pin4 -> 403
+                c.request('POST', '/pair', body=json.dumps({
+                    'uid': 'uid-NEW-USER', 'nonce': nonce4, 'pin': pin4
+                }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+                self.assertEqual(c.getresponse().status, 403)
+                self.assertNotIn(pin2, '\n'.join(b.log_messages))
+                self.assertNotIn(pin3, '\n'.join(b.log_messages))
+                self.assertNotIn(pin4, '\n'.join(b.log_messages))
+            finally:
+                captured_server['srv'].shutdown()
+                captured_server['srv'].server_close()
 
     def test_11_driver_registration_ownership_protection(self):
         b = self._make_bare_bridge('.')
         b.rtdb_patch = MagicMock(return_value=True)
 
-        # First-time registration (node does not exist)
         b.rtdb_get = MagicMock(return_value=None)
         self.assertTrue(b.register_driver_machine('MID-1', 'Driver One', 'uid-A'))
-        b.rtdb_patch.assert_called_once()
         self.assertEqual(b.rtdb_patch.call_args[0][1]['ownerUid'], 'uid-A')
 
-        # Existing machine owned by another user -> rejected
         b.rtdb_patch.reset_mock()
         b.rtdb_get = MagicMock(return_value={'ownerUid': 'uid-OTHER', 'name': 'Someone Else'})
         self.assertFalse(b.register_driver_machine('MID-1', 'Hijacker', 'uid-A'))
         b.rtdb_patch.assert_not_called()
 
-    def test_12_13_network_disconnect_retry_limit_and_restart_recovery(self):
+    def test_12_13_disk_recovery_corrupt_queue_and_403_manual_retry(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            app_dir = os.path.join(tmpdir, 'GRiD UP')
+            app_dir = os.path.join(tmpdir, 'AppData')
+            logs_dir = os.path.join(tmpdir, 'race_logs')
+            os.makedirs(logs_dir, exist_ok=True)
             cfg_file = os.path.join(app_dir, 'config.json')
             pending_file = os.path.join(app_dir, 'pending_uploads.json')
-            log_file = os.path.join(tmpdir, 'session_777.json')
-            with open(log_file, 'w', encoding='utf-8') as f:
-                json.dump({'uid': 'uid-driver-1', 'session_info': {'sid': 777}}, f)
+            uploaded_file = os.path.join(app_dir, 'uploaded_sessions.json')
 
-            with patch.object(bridge_logic, 'APP_DATA_DIR', app_dir), \
+            # Create 2 valid session files + 1 already uploaded + 1 unreadable corrupt file
+            s_valid = os.path.join(logs_dir, 'session_501.json')
+            with open(s_valid, 'w', encoding='utf-8') as f:
+                json.dump({'uid': 'u1', 'session_info': {'sid': 501}, 'laps': [{'lap_num': 1}]}, f)
+            s_done = os.path.join(logs_dir, 'session_500.json')
+            with open(s_done, 'w', encoding='utf-8') as f:
+                json.dump({'uid': 'u1', 'session_info': {'sid': 500}, 'laps': [{'lap_num': 1}]}, f)
+            s_corrupt = os.path.join(logs_dir, 'session_bad.json')
+            with open(s_corrupt, 'w', encoding='utf-8') as f:
+                f.write('{broken json')
+
+            # Write corrupt pending_uploads.json and pre-mark 500 as uploaded
+            os.makedirs(app_dir, exist_ok=True)
+            with open(pending_file, 'w', encoding='utf-8') as f:
+                f.write('{corrupt queue')
+            with open(uploaded_file, 'w', encoding='utf-8') as f:
+                json.dump(['500'], f)
+
+            with patch.object(bridge_logic, 'BASE_DIR', tmpdir), \
+                 patch.object(bridge_logic, 'APP_DATA_DIR', app_dir), \
                  patch.object(bridge_logic, 'CONFIG_FILE', cfg_file), \
                  patch.object(bridge_logic, 'PENDING_UPLOADS_FILE', pending_file), \
-                 patch('time.sleep', return_value=None):
+                 patch.object(bridge_logic, 'UPLOADED_SESSIONS_FILE', uploaded_file):
                 b = self._make_bare_bridge(tmpdir)
+                b._load_uploaded_sessions()
+                b._load_pending_uploads()
+
+                # Corrupt queue backed up; 501 recovered; 500 skipped; corrupt file preserved
+                self.assertTrue(os.path.exists(pending_file + '.corrupt'))
+                self.assertTrue(os.path.exists(s_corrupt))
+                self.assertIn('501', b.pending_race_logs)
+                self.assertNotIn('500', b.pending_race_logs)
+
+                # Simulate 403 -> requires_action, then manual retry -> pending
+                b.pending_race_logs['501']['status'] = 'requires_action'
+                b.pending_race_logs['501']['last_status'] = 403
+                b._save_pending_uploads()
+                b.retry_pending_uploads(include_action_required=True)
+                self.assertEqual(b.pending_race_logs['501']['status'], 'pending')
+
+                # Bounded retry on URLError
                 b._firebase_id_token = 'tok'
                 b._firebase_token_expiry = 9999999999
-
-                # Bounded retry on URLError (max_retries=2 -> 3 attempts total)
-                with patch('urllib.request.urlopen', side_effect=urllib.error.URLError('offline')) as m_open:
+                with patch('time.sleep', return_value=None), \
+                     patch('urllib.request.urlopen', side_effect=urllib.error.URLError('offline')) as m_open:
                     ok, status, _ = b._http_request_with_retry(
                         lambda _t: 'https://example.com/test?auth=secret-tok',
                         method='PATCH',
@@ -279,34 +313,6 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 self.assertEqual(status, 0)
                 self.assertEqual(m_open.call_count, 3)
                 self.assertNotIn('secret-tok', '\n'.join(b.log_messages))
-
-                # Persist pending upload and verify restart reload
-                b.pending_race_logs['777'] = {'file': log_file, 'attempts': 0}
-                b._save_pending_uploads()
-
-                b2 = self._make_bare_bridge(tmpdir)
-                b2._load_pending_uploads()
-                self.assertIn('777', b2.pending_race_logs)
-
-    def test_01_02_09_10_rules_static_assertions(self):
-        root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-        with open(os.path.join(root, 'firestore.rules'), 'r', encoding='utf-8') as f:
-            fs_rules = f.read()
-        self.assertIn('match /race_logs/{docId}', fs_rules)
-        self.assertIn('function isValidRaceLog(data)', fs_rules)
-        self.assertIn('request.resource.data.uid == request.auth.uid', fs_rules)
-        self.assertIn("areImmutableFieldsUnchanged(['uid', 'machineId'])", fs_rules)
-        self.assertIn('allow read: if isAdmin() || (isVerifiedDriver() && resource.data.uid == request.auth.uid);', fs_rules)
-
-        with open(os.path.join(root, 'database.rules.json'), 'r', encoding='utf-8') as f:
-            rtdb_rules = json.load(f)
-        team_node = rtdb_rules['rules']['teams']['$teamId']
-        self.assertIn('members', team_node)
-        self.assertNotEqual(team_node['streams']['$streamKey']['.read'], True)
-        self.assertNotEqual(team_node['drivers']['$streamKey']['.read'], True)
-        self.assertNotEqual(team_node['laps_analysis']['.read'], True)
-        self.assertIn("root.child('teams').child($teamId).child('members').child(auth.uid).val() === true", team_node['streams']['.read'])
-        self.assertIn("root.child('teams').child($teamId).child('members').child(auth.uid).val() === true", team_node['laps_analysis']['.read'])
 
 
 if __name__ == '__main__':
