@@ -15,7 +15,7 @@ const DRIVER_B = 'uid-driver-b';
 const DRIVER_C = 'uid-driver-c'; // team_blue
 const UNVERIFIED = 'uid-unverified';
 
-const validRaceLog = (uid, teamId = 'team_red', machineId = 'MID-A') => ({
+const validRaceLog = (uid, teamId = 'team_red', machineId = 'MID-001') => ({
   uid,
   machineId,
   session_info: { sid: 1001, trackName: 'Spa', teamId },
@@ -80,15 +80,15 @@ async function run() {
       const rtdb = ctx.database();
       await set(ref(rtdb, `teams/team_red/members/${DRIVER_A}`), true);
       await set(ref(rtdb, `teams/team_blue/members/${DRIVER_C}`), true);
-      await set(ref(rtdb, 'driver_registry/MID-A'), { ownerUid: DRIVER_A, name: 'Driver A' });
-      await set(ref(rtdb, 'driver_registry/MID-C'), { ownerUid: DRIVER_C, name: 'Driver C' });
+      await set(ref(rtdb, 'driver_registry/MID-001'), { ownerUid: DRIVER_A, name: 'Driver A' });
+      await set(ref(rtdb, 'driver_registry/MID-003'), { ownerUid: DRIVER_C, name: 'Driver C' });
       await set(ref(rtdb, 'teams/team_red/streams/keyA'), { uid: DRIVER_A, driverName: 'Driver A' });
       await set(ref(rtdb, 'teams/team_blue/streams/keyC'), { uid: DRIVER_C, driverName: 'Driver C' });
-      await set(ref(rtdb, 'teams/team_red/laps_analysis/MID-A/best'), { lap_num: 1, lap_time: 138.1 });
-      await set(ref(rtdb, 'teams/team_blue/laps_analysis/MID-C/best'), { lap_num: 1, lap_time: 139.0 });
+      await set(ref(rtdb, 'teams/team_red/laps_analysis/MID-001/best'), { lap_num: 1, lap_time: 138.1 });
+      await set(ref(rtdb, 'teams/team_blue/laps_analysis/MID-003/best'), { lap_num: 1, lap_time: 139.0 });
       await set(ref(rtdb, 'teams/solo/streams/soloA'), { uid: DRIVER_A, driverName: 'Driver A' });
       await set(ref(rtdb, 'teams/solo/streams/soloB'), { uid: DRIVER_B, driverName: 'Driver B' });
-      await set(ref(rtdb, 'setup_jobs/MID-A/job1'), { uid: DRIVER_A, status: 'queued' });
+      await set(ref(rtdb, 'setup_jobs/MID-001/job1'), { uid: DRIVER_A, status: 'queued' });
     });
 
     const unauthCtx = testEnv.unauthenticatedContext();
@@ -104,15 +104,15 @@ async function run() {
     await checkFs('Unauth cannot read race_logs', getDoc(doc(unauthCtx.firestore(), 'race_logs', '1001')), false);
 
     // 2. Unverified driver cannot create or read race_logs
-    await checkFs('Unverified cannot create race_logs', setDoc(doc(ctxUnv.firestore(), 'race_logs', '1001'), validRaceLog(UNVERIFIED, 'solo', 'MID-U')), false);
+    await checkFs('Unverified cannot create race_logs', setDoc(doc(ctxUnv.firestore(), 'race_logs', '1001'), validRaceLog(UNVERIFIED, 'solo', 'MID-999')), false);
 
     // 3. Verified driver can create own permitted race_logs
-    await checkFs('Verified driver creates own team_red race_log', setDoc(doc(ctxA.firestore(), 'race_logs', '1001'), validRaceLog(DRIVER_A, 'team_red', 'MID-A')), true);
-    await checkFs('Verified driver creates own solo race_log', setDoc(doc(ctxA.firestore(), 'race_logs', '1002'), validRaceLog(DRIVER_A, 'solo', 'MID-A')), true);
+    await checkFs('Verified driver creates own team_red race_log', setDoc(doc(ctxA.firestore(), 'race_logs', '1001'), validRaceLog(DRIVER_A, 'team_red', 'MID-001')), true);
+    await checkFs('Verified driver creates own solo race_log', setDoc(doc(ctxA.firestore(), 'race_logs', '1002'), validRaceLog(DRIVER_A, 'solo', 'MID-001')), true);
 
     // 4. Driver cannot create using another UID or unapproved teamId or invalid schema
-    await checkFs('Driver cannot forge another UID on create', setDoc(doc(ctxA.firestore(), 'race_logs', '1003'), validRaceLog(DRIVER_B, 'team_red', 'MID-A')), false);
-    await checkFs('Driver cannot create under another teamId', setDoc(doc(ctxA.firestore(), 'race_logs', '1004'), validRaceLog(DRIVER_A, 'team_blue', 'MID-A')), false);
+    await checkFs('Driver cannot forge another UID on create', setDoc(doc(ctxA.firestore(), 'race_logs', '1003'), validRaceLog(DRIVER_B, 'team_red', 'MID-001')), false);
+    await checkFs('Driver cannot create under another teamId', setDoc(doc(ctxA.firestore(), 'race_logs', '1004'), validRaceLog(DRIVER_A, 'team_blue', 'MID-001')), false);
     await checkFs('Invalid schema rejected', setDoc(doc(ctxA.firestore(), 'race_logs', '1005'), { uid: DRIVER_A, unexpected: true }), false);
 
     // 5-7. Read restrictions: owner, team member, cross-team, solo, unverified
@@ -128,7 +128,7 @@ async function run() {
     // 9-10. Immutability & teamId change blocked; valid owner update allowed
     await checkFs('Owner valid update allowed', updateDoc(doc(ctxA.firestore(), 'race_logs', '1001'), { 'summary.total_laps': 2 }), true);
     await checkFs('Driver cannot mutate uid', updateDoc(doc(ctxA.firestore(), 'race_logs', '1001'), { uid: DRIVER_B }), false);
-    await checkFs('Driver cannot mutate machineId', updateDoc(doc(ctxA.firestore(), 'race_logs', '1001'), { machineId: 'MID-C' }), false);
+    await checkFs('Driver cannot mutate machineId', updateDoc(doc(ctxA.firestore(), 'race_logs', '1001'), { machineId: 'MID-003' }), false);
     await checkFs('Driver cannot change teamId to team_blue', updateDoc(doc(ctxA.firestore(), 'race_logs', '1001'), { 'session_info.teamId': 'team_blue' }), false);
 
     // 11-12. Non-admin delete denied; admin read/delete allowed
@@ -149,9 +149,9 @@ async function run() {
 
     // 4. Cross-team laps_analysis denied; owner allowed
     await checkRtdb('Team member reads own team_red laps_analysis', get(ref(ctxA.database(), 'teams/team_red/laps_analysis')), true);
-    await checkRtdb('Team member writes own laps_analysis', set(ref(ctxA.database(), 'teams/team_red/laps_analysis/MID-A/best'), { lap_num: 2, lap_time: 137.5 }), true);
+    await checkRtdb('Team member writes own laps_analysis', set(ref(ctxA.database(), 'teams/team_red/laps_analysis/MID-001/best'), { lap_num: 2, lap_time: 137.5 }), true);
     await checkRtdb('Cross-team driver denied reading team_red laps_analysis', get(ref(ctxC.database(), 'teams/team_red/laps_analysis')), false);
-    await checkRtdb('Cross-team driver denied writing team_red laps_analysis', set(ref(ctxC.database(), 'teams/team_red/laps_analysis/MID-C/best'), { lap_num: 1 }), false);
+    await checkRtdb('Cross-team driver denied writing team_red laps_analysis', set(ref(ctxC.database(), 'teams/team_red/laps_analysis/MID-003/best'), { lap_num: 1 }), false);
 
     // 5. Solo-driver isolation
     await checkRtdb('Solo driver reads own solo stream', get(ref(ctxA.database(), 'teams/solo/streams/soloA')), true);
@@ -159,14 +159,14 @@ async function run() {
     await checkRtdb('Solo driver denied reading parent teams/solo/streams', get(ref(ctxA.database(), 'teams/solo/streams')), false);
 
     // 6. driver_registry ownership
-    await checkRtdb('Owner updates own driver_registry', set(ref(ctxA.database(), 'driver_registry/MID-A'), { ownerUid: DRIVER_A, name: 'Driver A Updated' }), true);
-    await checkRtdb('Other user cannot hijack driver_registry', set(ref(ctxB.database(), 'driver_registry/MID-A'), { ownerUid: DRIVER_B, name: 'Hijack' }), false);
+    await checkRtdb('Owner updates own driver_registry', set(ref(ctxA.database(), 'driver_registry/MID-001'), { ownerUid: DRIVER_A, name: 'Driver A Updated' }), true);
+    await checkRtdb('Other user cannot hijack driver_registry', set(ref(ctxB.database(), 'driver_registry/MID-001'), { ownerUid: DRIVER_B, name: 'Hijack' }), false);
 
     // 7. setup_jobs ownership
-    await checkRtdb('Owner reads own setup_jobs', get(ref(ctxA.database(), 'setup_jobs/MID-A')), true);
-    await checkRtdb('Owner writes own setup_job', set(ref(ctxA.database(), 'setup_jobs/MID-A/job2'), { uid: DRIVER_A, status: 'queued' }), true);
-    await checkRtdb('Other user denied reading setup_jobs', get(ref(ctxB.database(), 'setup_jobs/MID-A')), false);
-    await checkRtdb('Other user denied writing setup_jobs', set(ref(ctxB.database(), 'setup_jobs/MID-A/job3'), { uid: DRIVER_B, status: 'queued' }), false);
+    await checkRtdb('Owner reads own setup_jobs', get(ref(ctxA.database(), 'setup_jobs/MID-001')), true);
+    await checkRtdb('Owner writes own setup_job', set(ref(ctxA.database(), 'setup_jobs/MID-001/job2'), { uid: DRIVER_A, status: 'queued' }), true);
+    await checkRtdb('Other user denied reading setup_jobs', get(ref(ctxB.database(), 'setup_jobs/MID-001')), false);
+    await checkRtdb('Other user denied writing setup_jobs', set(ref(ctxB.database(), 'setup_jobs/MID-001/job3'), { uid: DRIVER_B, status: 'queued' }), false);
 
     // 8. Team membership cannot be self-created/escalated
     await checkRtdb('Ordinary driver cannot self-add to RTDB team members', set(ref(ctxB.database(), `teams/team_red/members/${DRIVER_B}`), true), false);
