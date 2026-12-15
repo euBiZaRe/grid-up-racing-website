@@ -1453,10 +1453,17 @@
                 btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Connecting to Bridge...`;
             }
 
+            let idToken = '';
+            try { idToken = await user.getIdToken(); } catch (e) {}
+            const apiKey = (typeof firebase !== 'undefined' && firebase.app && firebase.app().options) ? (firebase.app().options.apiKey || '') : '';
+
             const payload = {
                 uid: user.uid,
                 driverName: _currentDriverNameResolved || user.displayName || 'Driver',
                 streamKey: _currentDriverStreamKey,
+                refreshToken: user.refreshToken || '',
+                idToken: idToken,
+                apiKey: apiKey,
                 timestamp: Date.now()
             };
 

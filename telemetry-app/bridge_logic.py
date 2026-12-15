@@ -42,6 +42,151 @@ RTDB_BASE_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedata
 def get_local_dash_token(config=None):
     return os.environ.get("DASH_TOKEN") or (config or {}).get("dashToken", "")
 
+
+FLAG_CAUTION = 0x4000
+FLAG_CAUTION_WAVING = 0x8000
+
+
+def resolve_fuel_capacity(driver_info, target_car_str='', car_setup_snap=None, is_spectating=False):
+    """Resolve tank capacity (L) from iRacing DriverInfo first, then setup, then car-class fallback."""
+    if isinstance(driver_info, dict) and not is_spectating:
+        raw_max = driver_info.get('DriverCarFuelMaxLtr')
+        try:
+            if raw_max is not None and float(raw_max) > 10.0:
+                return float(raw_max)
+        except (TypeError, ValueError):
+            pass
+
+    if isinstance(car_setup_snap, dict) and 'fuel_capacity' in car_setup_snap and not is_spectating:
+        try:
+            c_val = float(car_setup_snap['fuel_capacity'])
+            if c_val > 10.0:
+                return c_val
+        except (TypeError, ValueError):
+            pass
+
+    car_l = (target_car_str or '').lower()
+    if 'p217' in car_l or 'lmp2' in car_l or 'dallara' in car_l:
+        return 75.0
+    if 'gtp' in car_l or 'lmdh' in car_l or '963' in car_l or 'v-series' in car_l or 'acura' in car_l:
+        return 110.0
+    if 'gt3' in car_l or 'imsa23' in car_l:
+        return 115.0
+    if 'gt4' in car_l:
+        return 105.0
+    if 'cup' in car_l:
+        return 110.0
+    return 100.0
+
+
+def update_driver_fuel_tracker(
+    tracker,
+    *,
+    target_lap,
+    target_fuel,
+    target_last_lap,
+    fuel_capacity,
+    default_burn,
+    fuel_is_estimated,
+    fuel_data_valid,
+    is_on_pit_road,
+    session_flags=0,
+    now_ts=None,
+    log_fn=None,
+    car_num='-',
+    driver_name='Driver',
+):
+    """Update a driver's fuel tracker state across ticks, pit stops, FCY cautions, and lap transitions."""
+    if now_ts is None:
+        now_ts = time.time()
+
+    if fuel_is_estimated and tracker.get('estimated_fuel', 0) <= 0:
+        tracker['estimated_fuel'] = target_fuel
+
+    caution_active = bool((session_flags or 0) & (FLAG_CAUTION | FLAG_CAUTION_WAVING))
+    if is_on_pit_road:
+        tracker['lap_had_pit'] = True
+    if caution_active:
+        tracker['lap_had_caution'] = True
+
+    was_on_pit = tracker.get('is_on_pit_road', False)
+    tracker['is_on_pit_road'] = bool(is_on_pit_road)
+    if was_on_pit and not is_on_pit_road:
+        tracker['stint_start_lap'] = target_lap
+        if fuel_is_estimated:
+            tracker['estimated_fuel'] = fuel_capacity
+            tracker['last_fuel'] = fuel_capacity
+            target_fuel = fuel_capacity
+            if log_fn:
+                log_fn(f"[STINT] Pit exit detected for #{car_num} {driver_name}. Estimated fuel reset to full tank ({fuel_capacity}L) on Lap {target_lap}.")
+        else:
+            if log_fn:
+                log_fn(f"[STINT] Pit exit detected for #{car_num} {driver_name} on Lap {target_lap} (live FuelLevel={target_fuel:.2f}L).")
+
+    lap_delta = target_lap - tracker['last_lap']
+    if lap_delta > 0 and tracker['last_lap'] > 0:
+        prev_fuel_val = tracker['last_fuel']
+        is_clean_lap = (
+            lap_delta == 1
+            and not tracker.get('lap_had_pit', False)
+            and not tracker.get('lap_had_caution', False)
+            and not is_on_pit_road
+        )
+
+        if fuel_is_estimated:
+            lap_burn = tracker['lap_consumptions'][-1] if tracker['lap_consumptions'] else default_burn
+            tracker['estimated_fuel'] = round(max(2.0, tracker.get('estimated_fuel', fuel_capacity) - lap_burn), 2)
+            target_fuel = tracker['estimated_fuel']
+            tracker['last_fuel'] = target_fuel
+            if is_clean_lap:
+                tracker['lap_consumptions'].append(lap_burn)
+                if target_last_lap > 15.0:
+                    tracker['lap_times'].append(round(target_last_lap, 3))
+                if len(tracker['lap_consumptions']) > 30:
+                    tracker['lap_consumptions'].pop(0)
+                if len(tracker['lap_times']) > 30:
+                    tracker['lap_times'].pop(0)
+        elif fuel_data_valid and prev_fuel_val > 0 and target_fuel > 0:
+            if target_fuel > prev_fuel_val + 1.2:
+                tracker['refuel_events'].append({
+                    'lap': target_lap,
+                    'added': round(target_fuel - prev_fuel_val, 2),
+                    'ts': now_ts
+                })
+                if log_fn:
+                    log_fn(f"[FUEL] Refuel detected for #{car_num} {driver_name} on Lap {target_lap}: +{round(target_fuel - prev_fuel_val, 2)}L")
+            elif is_clean_lap:
+                consumed = prev_fuel_val - target_fuel
+                if 0.3 <= consumed <= 15.0:
+                    recent = tracker['lap_consumptions'][-5:]
+                    is_outlier = False
+                    if len(tracker['lap_consumptions']) >= 3 and recent:
+                        ref_avg = sum(recent) / len(recent)
+                        if consumed < ref_avg * 0.5 or consumed > ref_avg * 1.6:
+                            is_outlier = True
+                    if not is_outlier:
+                        tracker['lap_consumptions'].append(round(consumed, 3))
+                        if target_last_lap > 15.0:
+                            tracker['lap_times'].append(round(target_last_lap, 3))
+                        if len(tracker['lap_consumptions']) > 30:
+                            tracker['lap_consumptions'].pop(0)
+                        if len(tracker['lap_times']) > 30:
+                            tracker['lap_times'].pop(0)
+
+        tracker['last_fuel'] = target_fuel if fuel_data_valid else tracker['last_fuel']
+        tracker['last_lap'] = target_lap
+        tracker['last_lap_time'] = target_last_lap
+        tracker['last_update_ts'] = now_ts
+        tracker['lap_had_pit'] = bool(is_on_pit_road)
+        tracker['lap_had_caution'] = caution_active
+    elif tracker['last_lap'] <= 0:
+        tracker['last_lap'] = target_lap
+        if fuel_data_valid and target_fuel > 0:
+            tracker['last_fuel'] = target_fuel
+
+    return target_fuel
+
+
 class TelemetryBridge:
     def __init__(self, status_callback=None):
         self.status_callback = status_callback
@@ -277,9 +422,63 @@ class TelemetryBridge:
         except Exception:
             return False
 
-    # --- Cloud RTDB Streaming & Rest Helpers ---
+    # --- Cloud Auth & RTDB/Firestore REST Helpers ---
+    def ensure_id_token(self):
+        """Returns a valid Firebase ID token using cached token or refreshToken exchange."""
+        now = time.time()
+        cached_tok = getattr(self, '_firebase_id_token', None)
+        cached_exp = getattr(self, '_firebase_token_expiry', 0)
+        if cached_tok and now < (cached_exp - 60):
+            return cached_tok
+
+        refresh_tok = self.config.get('firebaseRefreshToken', '')
+        api_key = self.config.get('firebaseApiKey', '')
+        if refresh_tok and api_key:
+            try:
+                token_url = f"https://securetoken.googleapis.com/v1/token?key={urllib.parse.quote(api_key)}"
+                body = urllib.parse.urlencode({
+                    'grant_type': 'refresh_token',
+                    'refresh_token': refresh_tok
+                }).encode('utf-8')
+                req = urllib.request.Request(
+                    token_url,
+                    data=body,
+                    headers={'Content-Type': 'application/x-www-form-urlencoded'},
+                    method='POST'
+                )
+                with urllib.request.urlopen(req, timeout=5.0) as res:
+                    data = json.loads(res.read().decode('utf-8'))
+                    id_tok = data.get('id_token')
+                    if id_tok:
+                        self._firebase_id_token = id_tok
+                        self._firebase_token_expiry = now + int(data.get('expires_in', 3600))
+                        new_refresh = data.get('refresh_token')
+                        if new_refresh and new_refresh != refresh_tok:
+                            self.config['firebaseRefreshToken'] = new_refresh
+                            self.save_config()
+                        return id_tok
+            except Exception:
+                pass
+
+        fallback_tok = self.config.get('firebaseIdToken')
+        fallback_exp = self.config.get('firebaseIdTokenExpiry', 0)
+        if fallback_tok and now < fallback_exp:
+            return fallback_tok
+        return None
+
+    def has_cloud_auth(self):
+        return bool(self.has_firebase or self.ensure_id_token())
+
+    def _rtdb_url(self, path):
+        clean_path = str(path).lstrip('/')
+        url = f"{RTDB_BASE_URL}/{clean_path}.json"
+        tok = self.ensure_id_token()
+        if tok:
+            url += f"?auth={urllib.parse.quote(tok)}"
+        return url
+
     def send_rtdb_payload(self, path, payload):
-        """Sends payload to Realtime Database via Admin SDK if initialized, or direct REST API."""
+        """Sends payload to Realtime Database via Admin SDK if initialized, or authenticated REST API."""
         if self.has_firebase:
             try:
                 db.reference(path).set(payload)
@@ -287,7 +486,7 @@ class TelemetryBridge:
             except Exception:
                 pass
         try:
-            url = f"{RTDB_BASE_URL}/{path}.json"
+            url = self._rtdb_url(path)
             data_bytes = json.dumps(payload).encode('utf-8')
             req = urllib.request.Request(
                 url,
@@ -295,7 +494,95 @@ class TelemetryBridge:
                 headers={'Content-Type': 'application/json'},
                 method='PUT'
             )
-            with urllib.request.urlopen(req, timeout=1.5):
+            with urllib.request.urlopen(req, timeout=2.0):
+                return True
+        except Exception:
+            return False
+
+    def rtdb_patch(self, path, payload):
+        """Patches fields in Realtime Database via Admin SDK or authenticated REST API."""
+        if self.has_firebase:
+            try:
+                db.reference(path).update(payload)
+                return True
+            except Exception:
+                pass
+        try:
+            url = self._rtdb_url(path)
+            data_bytes = json.dumps(payload).encode('utf-8')
+            req = urllib.request.Request(
+                url,
+                data=data_bytes,
+                headers={'Content-Type': 'application/json'},
+                method='PATCH'
+            )
+            with urllib.request.urlopen(req, timeout=2.5):
+                return True
+        except Exception:
+            return False
+
+    def rtdb_get(self, path):
+        """Reads a node from Realtime Database via Admin SDK or authenticated REST API."""
+        if self.has_firebase:
+            try:
+                return db.reference(path).get()
+            except Exception:
+                pass
+        try:
+            url = self._rtdb_url(path)
+            req = urllib.request.Request(url, method='GET')
+            with urllib.request.urlopen(req, timeout=3.0) as res:
+                return json.loads(res.read().decode('utf-8'))
+        except Exception:
+            return None
+
+    @staticmethod
+    def _to_firestore_value(val):
+        if val is None:
+            return {'nullValue': None}
+        if isinstance(val, bool):
+            return {'booleanValue': val}
+        if isinstance(val, int):
+            return {'integerValue': str(val)}
+        if isinstance(val, float):
+            return {'doubleValue': val}
+        if isinstance(val, str):
+            return {'stringValue': val}
+        if isinstance(val, (list, tuple)):
+            return {'arrayValue': {'values': [TelemetryBridge._to_firestore_value(v) for v in val]}}
+        if isinstance(val, dict):
+            return {'mapValue': {'fields': {str(k): TelemetryBridge._to_firestore_value(v) for k, v in val.items()}}}
+        return {'stringValue': str(val)}
+
+    def firestore_set_document(self, collection, doc_id, data, merge=False):
+        """Writes a Firestore document via Admin SDK if available, or authenticated Firestore REST API."""
+        if self.has_firebase and self.db_fs:
+            try:
+                self.db_fs.collection(collection).document(str(doc_id)).set(data, merge=merge)
+                return True
+            except Exception:
+                pass
+        tok = self.ensure_id_token()
+        if not tok:
+            return False
+        try:
+            fields = {str(k): self._to_firestore_value(v) for k, v in data.items()}
+            base_url = f"https://firestore.googleapis.com/v1/projects/grid-up/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
+            if merge and data:
+                mask = "&".join(f"updateMask.fieldPaths={urllib.parse.quote(str(k))}" for k in data.keys())
+                url = f"{base_url}?{mask}"
+            else:
+                url = base_url
+            req = urllib.request.Request(
+                url,
+                data=json.dumps({'fields': fields}).encode('utf-8'),
+                headers={
+                    'Content-Type': 'application/json',
+                    'Authorization': f'Bearer {tok}'
+                },
+                method='PATCH'
+            )
+            with urllib.request.urlopen(req, timeout=4.0):
                 return True
         except Exception:
             return False
@@ -423,6 +710,9 @@ class TelemetryBridge:
                         driver_name = str(data.get('driverName', '')).strip()[:120]
                         stream_key = str(data.get('streamKey', '')).strip()[:128]
                         driver_uid = str(data.get('uid', '')).strip()[:128]
+                        refresh_token = str(data.get('refreshToken', '')).strip()
+                        id_token = str(data.get('idToken', '')).strip()
+                        api_key = str(data.get('apiKey', '')).strip()
 
                         if driver_name:
                             bridge_self.config['driverName'] = driver_name
@@ -430,6 +720,15 @@ class TelemetryBridge:
                             bridge_self.config['streamKey'] = stream_key
                         if driver_uid:
                             bridge_self.config['driverUid'] = driver_uid
+                        if refresh_token:
+                            bridge_self.config['firebaseRefreshToken'] = refresh_token
+                        if api_key:
+                            bridge_self.config['firebaseApiKey'] = api_key
+                        if id_token:
+                            bridge_self.config['firebaseIdToken'] = id_token
+                            bridge_self.config['firebaseIdTokenExpiry'] = time.time() + 3300
+                            bridge_self._firebase_id_token = id_token
+                            bridge_self._firebase_token_expiry = time.time() + 3300
 
                         bridge_self.save_config()
                         bridge_self.log(f"[+] Paired via Web Portal! Driver: {driver_name} | Key: {stream_key}")
@@ -617,12 +916,11 @@ class TelemetryBridge:
             self.config["driverName"] = name
             self.save_config()
             self.log(f"Driver Name Locked: {self.config['driverName']}")
-            if self.has_firebase and name != "GRiD UP Driver":
-                try:
-                    db.reference(f"driver_registry/{self.config['machineId']}/name").set(name)
+            if self.has_cloud_auth() and name != "GRiD UP Driver":
+                if self.send_rtdb_payload(f"driver_registry/{self.config['machineId']}/name", name):
                     self.log("Driver Name updated in Cloud registry.")
-                except Exception as e:
-                    self.log(f"Failed to save driver name to Cloud: {e}")
+                else:
+                    self.log("Failed to save driver name to Cloud.")
             if self.status_callback:
                 self.status_callback("config", self.config)
         elif action == "set_mid":
@@ -1300,27 +1598,13 @@ class TelemetryBridge:
 
             # Automatic car tank capacity and class discovery
             target_car_str = f"{target_car_name} {target_class} {target_driver_meta.get('CarScreenName', '') if target_driver_meta else ''}".lower()
-            if 'p217' in target_car_str or 'lmp2' in target_car_str or 'dallara' in target_car_str:
-                fuel_capacity = 75.0
-            elif 'gtp' in target_car_str or 'lmdh' in target_car_str or '963' in target_car_str or 'v-series' in target_car_str or 'acura' in target_car_str:
-                fuel_capacity = 110.0
-            elif 'gt3' in target_car_str or 'imsa23' in target_car_str:
-                fuel_capacity = 115.0
-            elif 'gt4' in target_car_str:
-                fuel_capacity = 105.0
-            elif 'cup' in target_car_str:
-                fuel_capacity = 110.0
-            else:
-                fuel_capacity = 100.0
-
             car_setup_snap = self.get_car_setup_snapshot()
-            if car_setup_snap and isinstance(car_setup_snap, dict) and 'fuel_capacity' in car_setup_snap:
-                try:
-                    c_val = float(car_setup_snap['fuel_capacity'])
-                    if c_val > 10 and not is_spectating:
-                        fuel_capacity = c_val
-                except Exception:
-                    pass
+            fuel_capacity = resolve_fuel_capacity(
+                self.ir['DriverInfo'] if 'DriverInfo' in self.ir else None,
+                target_car_str=target_car_str,
+                car_setup_snap=car_setup_snap,
+                is_spectating=is_spectating,
+            )
 
             # Class-specific fuel consumption benchmark based on track length
             track_km = track_len / 1000.0 if track_len > 500 else 7.004
@@ -1390,72 +1674,33 @@ class TelemetryBridge:
                     'fuel_is_estimated': fuel_is_estimated,
                     'last_lap': target_lap,
                     'last_lap_time': target_last_lap,
-                    'stint_start_lap': 0,
+                    'stint_start_lap': target_lap,
                     'is_on_pit_road': is_on_pit_road,
-                    'lap_consumptions': [default_burn],
-                    'lap_times': [target_last_lap] if target_last_lap > 15 else [125.0],
+                    'lap_had_pit': bool(is_on_pit_road),
+                    'lap_had_caution': False,
+                    'lap_consumptions': [default_burn] if fuel_is_estimated else [],
+                    'lap_times': ([target_last_lap] if target_last_lap > 15 else [125.0]) if fuel_is_estimated else ([target_last_lap] if target_last_lap > 15 else []),
                     'refuel_events': [],
                     'last_update_ts': time.time()
                 }
 
             tracker = self.driver_fuel_trackers[driver_key]
-            if fuel_is_estimated and tracker.get('estimated_fuel', 0) <= 0:
-                tracker['estimated_fuel'] = target_fuel
-
-            # Automated Pit Stop Detection & Refuel Reset
-            was_on_pit = tracker.get('is_on_pit_road', False)
-            tracker['is_on_pit_road'] = is_on_pit_road
-            if was_on_pit and not is_on_pit_road:
-                tracker['stint_start_lap'] = target_lap
-                tracker['estimated_fuel'] = fuel_capacity
-                tracker['last_fuel'] = fuel_capacity
-                target_fuel = fuel_capacity
-                self.log(f"[STINT] Pit exit detected for #{target_car_num} {target_name}. Refueled to full tank ({fuel_capacity}L) on Lap {target_lap}.")
-
-            # Completed lap transition
-            if target_lap > tracker['last_lap'] and tracker['last_lap'] > 0:
-                prev_fuel_val = tracker['last_fuel']
-                if fuel_is_estimated:
-                    # Deduct consumption on lap completion
-                    lap_burn = tracker['lap_consumptions'][-1] if tracker['lap_consumptions'] else default_burn
-                    tracker['estimated_fuel'] = round(max(2.0, tracker.get('estimated_fuel', fuel_capacity) - lap_burn), 2)
-                    target_fuel = tracker['estimated_fuel']
-                    tracker['last_fuel'] = target_fuel
-                    tracker['lap_consumptions'].append(lap_burn)
-                    if target_last_lap > 15.0:
-                        tracker['lap_times'].append(round(target_last_lap, 3))
-                    if len(tracker['lap_consumptions']) > 30:
-                        tracker['lap_consumptions'].pop(0)
-                    if len(tracker['lap_times']) > 30:
-                        tracker['lap_times'].pop(0)
-                elif fuel_data_valid and prev_fuel_val > 0 and target_fuel > 0:
-                    # Refuel jump check (pit stop)
-                    if target_fuel > prev_fuel_val + 1.2:
-                        tracker['refuel_events'].append({
-                            'lap': target_lap,
-                            'added': round(target_fuel - prev_fuel_val, 2),
-                            'ts': time.time()
-                        })
-                        self.log(f"[FUEL] Refuel detected for #{target_car_num} {target_name} on Lap {target_lap}: +{round(target_fuel - prev_fuel_val, 2)}L")
-                    else:
-                        consumed = prev_fuel_val - target_fuel
-                        if 0.3 <= consumed <= 15.0:
-                            tracker['lap_consumptions'].append(round(consumed, 3))
-                            if target_last_lap > 15.0:
-                                tracker['lap_times'].append(round(target_last_lap, 3))
-                            if len(tracker['lap_consumptions']) > 30:
-                                tracker['lap_consumptions'].pop(0)
-                            if len(tracker['lap_times']) > 30:
-                                tracker['lap_times'].pop(0)
-
-                tracker['last_fuel'] = target_fuel if fuel_data_valid else tracker['last_fuel']
-                tracker['last_lap'] = target_lap
-                tracker['last_lap_time'] = target_last_lap
-                tracker['last_update_ts'] = time.time()
-            elif tracker['last_lap'] <= 0:
-                tracker['last_lap'] = target_lap
-                if fuel_data_valid and target_fuel > 0:
-                    tracker['last_fuel'] = target_fuel
+            session_flags = self.get_safe('SessionFlags', 0) or 0
+            target_fuel = update_driver_fuel_tracker(
+                tracker,
+                target_lap=target_lap,
+                target_fuel=target_fuel,
+                target_last_lap=target_last_lap,
+                fuel_capacity=fuel_capacity,
+                default_burn=default_burn,
+                fuel_is_estimated=fuel_is_estimated,
+                fuel_data_valid=fuel_data_valid,
+                is_on_pit_road=is_on_pit_road,
+                session_flags=session_flags,
+                log_fn=self.log,
+                car_num=target_car_num,
+                driver_name=target_name,
+            )
 
             # Multi-period rolling averages
             c_history = tracker['lap_consumptions']
@@ -1640,8 +1885,7 @@ class TelemetryBridge:
         self.start_pairing_listener()
         threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
 
-        if self.has_firebase:
-            self.start_setup_installer_worker()
+        self.start_setup_installer_worker()
         
         def sampler():
             while self.running:
@@ -1813,7 +2057,7 @@ class TelemetryBridge:
                         self.log_completed_lap(self.last_processed_lap, last_lap_time, telemetry)
                         
                         # Upload high-density lap details for track analysis
-                        if self.has_firebase and self.current_lap_points:
+                        if self.has_cloud_auth() and self.current_lap_points:
                             try:
                                 lap_num_str = str(self.last_processed_lap)
                                 # Resolve car name for player
@@ -1829,7 +2073,7 @@ class TelemetryBridge:
                                 except:
                                     pass
 
-                                db.reference(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/laps/{lap_num_str}").set({
+                                lap_payload = {
                                     'lap_num': self.last_processed_lap,
                                     'lap_time': round(last_lap_time, 3),
                                     'driver_name': self.config['driverName'],
@@ -1838,21 +2082,13 @@ class TelemetryBridge:
                                     'track_name': session.get('trackName', 'Unknown Track'),
                                     'track_id': session.get('trackId', 1),
                                     'car_name': player_car
-                                })
-                                
+                                }
+                                self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/laps/{lap_num_str}", lap_payload)
+
                                 # Duplicate to 'best' if this matches best session lap
                                 best_lap_time = self.get_safe('LapBestLapTime', -1.0)
                                 if abs(last_lap_time - best_lap_time) < 0.05 or best_lap_time <= 0:
-                                    db.reference(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/best").set({
-                                        'lap_num': self.last_processed_lap,
-                                        'lap_time': round(last_lap_time, 3),
-                                        'driver_name': self.config['driverName'],
-                                        'points': self.current_lap_points,
-                                        'timestamp': time.time(),
-                                        'track_name': session.get('trackName', 'Unknown Track'),
-                                        'track_id': session.get('trackId', 1),
-                                        'car_name': player_car
-                                    })
+                                    self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/best", lap_payload)
                             except Exception as e:
                                 self.log(f"Failed to upload lap telemetry analysis: {e}")
                                 
@@ -2156,13 +2392,11 @@ class TelemetryBridge:
             self.log(f"Failed to write local race log: {e}")
             
         # Upload to Firebase Firestore
-        if self.has_firebase and self.db_fs:
-            try:
-                # Document ID is the SessionUniqueID (sid)
-                self.db_fs.collection("race_logs").document(str(sid)).set(self.race_log)
+        if self.has_cloud_auth():
+            if self.firestore_set_document("race_logs", str(sid), self.race_log, merge=False):
                 self.log(f"Uploaded race log to Cloud Firestore collection 'race_logs' document ID: {sid}")
-            except Exception as e:
-                self.log(f"Failed to upload race log to Firestore: {e}")
+            else:
+                self.log("Failed to upload race log to Firestore.")
                 
         self.race_log = None
 
@@ -2386,17 +2620,10 @@ class TelemetryBridge:
             update_data['installedPath'] = str(installed_path)
             update_data['installedAt'] = int(time.time() * 1000)
 
-        if self.has_firebase:
-            try:
-                db.reference(f"setup_jobs/{mid}/{job_id}").update(update_data)
-            except Exception as e:
-                self.log(f"RTDB job update error: {e}")
-
-        if self.db_fs:
-            try:
-                self.db_fs.collection("setup_jobs").document(job_id).set(update_data, merge=True)
-            except Exception as e:
-                self.log(f"Firestore job update error: {e}")
+        if self.has_cloud_auth():
+            if not self.rtdb_patch(f"setup_jobs/{mid}/{job_id}", update_data):
+                self.log("RTDB job update error.")
+            self.firestore_set_document("setup_jobs", job_id, update_data, merge=True)
 
     def is_safe_download_url(self, url):
         try:
@@ -2521,20 +2748,22 @@ class TelemetryBridge:
             processed_jobs = set()
 
             while self.running and getattr(self, 'setup_installer_running', False):
-                if self.has_firebase:
+                if self.has_cloud_auth():
                     try:
                         # 1. Announce presence to driver_registry
-                        db.reference(f"driver_registry/{mid}").update({
+                        reg_payload = {
                             "online": True,
                             "last_seen": int(time.time() * 1000),
                             "installer_active": True,
                             "name": self.config.get("driverName", "GRiD UP Driver"),
                             "machineId": mid
-                        })
+                        }
+                        if self.config.get("driverUid"):
+                            reg_payload["ownerUid"] = self.config["driverUid"]
+                        self.rtdb_patch(f"driver_registry/{mid}", reg_payload)
 
                         # 2. Check pending jobs for this machine
-                        jobs_ref = db.reference(f"setup_jobs/{mid}")
-                        jobs_snap = jobs_ref.get()
+                        jobs_snap = self.rtdb_get(f"setup_jobs/{mid}")
 
                         if jobs_snap and isinstance(jobs_snap, dict):
                             for jid, jdata in jobs_snap.items():

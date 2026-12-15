@@ -1206,13 +1206,14 @@
             else if (averagingWindow === 10 && typeof tel.fuel_avg_10 === 'number' && tel.fuel_avg_10 > 0.1) fuelPerLap = tel.fuel_avg_10;
             else if (typeof tel.fuel_avg_5 === 'number' && tel.fuel_avg_5 > 0.1) fuelPerLap = tel.fuel_avg_5;
 
-            const fuelPerHour = tel.fuel_per_hour || (fuelPerLap > 0 ? (fuelPerLap / 90) * 3600 : 115.0);
-            const lapsRem = fuelPerLap > 0 ? (fuelCurrent / fuelPerLap) : 0;
-            const timeRemSec = fuelPerHour > 0 ? (fuelCurrent / fuelPerHour) * 3600 : (lapsRem * 90);
-
             // Lap times
             const lastLap = targetDriver?.lastLap > 15 ? targetDriver.lastLap : (tel.lastLap || 0);
             const avgLapTime = tel.avg_lap_time || (lastLap > 15 ? lastLap : 95.0);
+            const currentLap = Number(tel.lap ?? targetDriver?.lap ?? session.current_lap ?? 0) || 0;
+
+            const fuelPerHour = tel.fuel_per_hour || (fuelPerLap > 0 && avgLapTime > 0 ? (fuelPerLap / avgLapTime) * 3600 : 0);
+            const lapsRem = fuelPerLap > 0 ? (fuelCurrent / fuelPerLap) : 0;
+            const timeRemSec = fuelPerHour > 0 ? (fuelCurrent / fuelPerHour) * 3600 : (lapsRem * avgLapTime);
 
             // Session remaining
             const sessionTimeRemain = tel.session_time_remain || session.session_time_remain || 2700; // default 45m
@@ -1227,8 +1228,9 @@
                 timeRemSec,
                 lastLap,
                 avgLapTime,
+                currentLap,
                 sessionTimeRemain,
-                lapHistory: tel.fuel_history || [3.18, 3.12, 3.15, 3.09, 3.14],
+                lapHistory: Array.isArray(tel.fuel_history) ? tel.fuel_history : [],
                 isLimited
             });
         }
@@ -1320,7 +1322,7 @@
             document.getElementById('rate-avg-lap-time').textContent = formatLapTime(d.avgLapTime);
 
             // 3. Race Strategy & Fuel to Finish Calculations
-            const lapsToFinish = d.avgLapTime > 0 ? (d.sessionTimeRemain / d.avgLapTime) : 0;
+            const lapsToFinish = d.avgLapTime > 0 ? Math.ceil(d.sessionTimeRemain / d.avgLapTime) : 0;
             const marginVal = parseFloat(document.getElementById('safety-margin-val')?.value) || 2.0;
             const marginInLitres = safetyMarginMode === 'laps' ? (marginVal * d.fuelPerLap) : marginVal;
 
@@ -1348,10 +1350,15 @@
             const stintMins = Math.round((stintLaps * d.avgLapTime) / 60);
             document.getElementById('strat-stint-duration').textContent = `~${stintMins}m (${stintLaps} Laps)`;
 
-            const currentLap = 18; // or actual session lap
-            const earliestPit = Math.max(1, currentLap + Math.floor(d.lapsRem) - 3);
-            const latestPit = currentLap + Math.floor(d.lapsRem);
-            document.getElementById('strat-pit-window').textContent = `Laps ${earliestPit} - ${latestPit}`;
+            const currentLap = Number(d.currentLap || 0);
+            const lapsRemInt = Math.floor(d.lapsRem);
+            if (currentLap > 0) {
+                const earliestPit = Math.max(1, currentLap + lapsRemInt - 3);
+                const latestPit = Math.max(earliestPit, currentLap + lapsRemInt);
+                document.getElementById('strat-pit-window').textContent = `Laps ${earliestPit} - ${latestPit}`;
+            } else {
+                document.getElementById('strat-pit-window').textContent = `In ${Math.max(0, lapsRemInt - 3)}-${lapsRemInt} Laps`;
+            }
 
             // Recommended Stop Volume
             const recStopEl = document.getElementById('strat-recommended-stop');

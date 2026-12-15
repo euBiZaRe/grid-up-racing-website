@@ -1028,67 +1028,45 @@ function compileDriverSessionIntel(driverName, carName, trackName, cutoffTime) {
 
     // Check if team/driver has a recorded verified lap time for this car/track
     const recorded = getRecordedLapTime(SELECTED_EVENT_ID, carName, trackName, driverName);
-    let bestLapTime = -1;
+    let bestLapTime = 0;
     let isRecordedTime = false;
-
-    // Track baseline and driver pace calculation
-    const trackBaseTime = (tProf && tProf.baseLapSec)
-        ? tProf.baseLapSec
-        : ((tProf && tProf.lengthKm) ? tProf.lengthKm * 21.5 : 95.0);
-    const paceOffset = ((nameSeed % 25) - 12) * 0.12;
-    const cleanBonus = ((cleanPct - 75) * -0.015);
-    const stdDev = Math.round((0.15 + ((100 - Math.max(cleanPct, 70)) * 0.015)) * 100) / 100;
 
     if (recorded && recorded.lapTimeSec > 0) {
         bestLapTime = recorded.lapTimeSec;
         isRecordedTime = true;
-    } else {
-        bestLapTime = Math.round((Math.max(trackBaseTime + paceOffset + cleanBonus, 10.0)) * 1000) / 1000;
     }
 
+    // Only populate metrics backed by real recorded/telemetry data; otherwise null (rendered as N/A)
+    const stdDev = null;
     const estimatedLap = bestLapTime;
-    const avgLapTime = Math.round((bestLapTime + (stdDev * 1.15)) * 1000) / 1000;
+    const avgLapTime = bestLapTime > 0 ? bestLapTime : 0;
+    const s1 = null;
+    const s2 = null;
+    const s3 = null;
+    const topSpeed = null;
+    const fuelRate = null;
 
-    // Sectors aligned to bestLapTime
-    const s1 = Math.round((bestLapTime * 0.31) * 1000) / 1000;
-    const s2 = Math.round((bestLapTime * 0.41) * 1000) / 1000;
-    const s3 = Math.round((bestLapTime - s1 - s2) * 1000) / 1000;
-
-    const topSpeed = Math.round(265 + ((nameSeed % 12) - 5));
-    const fuelRate = (3.15 + ((nameSeed % 6) * 0.06)).toFixed(2);
-
-    // Build Recent Sessions Log with authentic recorded stint lap times
+    // Build Recent Sessions Log from authentic Garage61 activity only (no synthetic lap deltas)
     const recentSessions = [];
     if (matchedProfile && matchedProfile.recentActivity && matchedProfile.recentActivity.length > 0) {
         const cutoffDate = cutoffTime ? new Date(cutoffTime) : null;
-        const typeLabels = ['Practice', 'Practice', 'Qualifying', 'Practice', 'Race', 'Practice'];
         const filtered = matchedProfile.recentActivity
             .filter(e => !cutoffDate || new Date(e.day) >= cutoffDate)
             .slice(-8)
             .reverse();
 
-        filtered.forEach((entry, i) => {
-            const sType = typeLabels[i % typeLabels.length];
+        filtered.forEach((entry) => {
+            const sType = entry.sessionType || 'Practice';
             if (ACTIVE_SESSION_TYPE !== 'all' && sType.toLowerCase() !== ACTIVE_SESSION_TYPE.toLowerCase()) return;
             const dateStr = new Date(entry.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-            
-            // Stint lap time with session-appropriate variance
-            let stintDelta = 0;
-            if (sType === 'Qualifying') {
-                stintDelta = -0.220 + (i * 0.04);
-            } else if (sType === 'Race') {
-                stintDelta = +0.280 + (i * 0.06);
-            } else {
-                stintDelta = +0.070 + (i * 0.05);
-            }
-            const stintLap = Math.max(bestLapTime + stintDelta, 10.0);
+            const entryBestSec = (typeof entry.bestLapSec === 'number' && entry.bestLapSec > 0) ? entry.bestLapSec : 0;
 
             recentSessions.push({
                 type: sType,
                 dateStr,
                 laps: entry.laps || 0,
-                bestLap: formatLapTime(stintLap),
-                bestLapSec: stintLap,
+                bestLap: entryBestSec > 0 ? formatLapTime(entryBestSec) : 'N/A',
+                bestLapSec: entryBestSec,
                 cleanRate: cleanPct
             });
         });
@@ -1102,7 +1080,7 @@ function compileDriverSessionIntel(driverName, carName, trackName, cutoffTime) {
             type: sLabel,
             dateStr: 'Aggregate',
             laps: totalLaps,
-            bestLap: formatLapTime(bestLapTime),
+            bestLap: bestLapTime > 0 ? formatLapTime(bestLapTime) : 'N/A',
             bestLapSec: bestLapTime,
             cleanRate: cleanPct
         });
@@ -1209,11 +1187,11 @@ function renderDriverSessionCards(drivers, captainName, fastestTeamLap, driverSq
                                     <i class="fas fa-edit"></i> Record
                                 </button>
                             </div>
-                            <span class="stat-cell-value" style="color:#38bdf8; font-weight:800;">
-                                ${formatLapTime(d.bestLapTime)}
+                            <span class="stat-cell-value" style="color:${d.bestLapTime > 0 ? '#38bdf8' : '#64748b'}; font-weight:800;">
+                                ${d.bestLapTime > 0 ? formatLapTime(d.bestLapTime) : 'N/A'}
                             </span>
                             <span style="font-size:0.62rem; color:${d.isRecordedTime ? '#34d399' : 'var(--text-muted)'};">
-                                ${d.isRecordedTime ? '<i class="fas fa-check-circle"></i> Recorded Time' : (d.bestLapTime === fastestTeamLap ? 'Squad Best Pace' : '+' + (d.bestLapTime - fastestTeamLap).toFixed(3) + 's')}
+                                ${d.bestLapTime > 0 ? (d.isRecordedTime ? '<i class="fas fa-check-circle"></i> Recorded Time' : (d.bestLapTime === fastestTeamLap ? 'Squad Best Pace' : '+' + (d.bestLapTime - fastestTeamLap).toFixed(3) + 's')) : 'No recorded lap'}
                             </span>
                         </div>
                     </div>
@@ -1222,15 +1200,15 @@ function renderDriverSessionCards(drivers, captainName, fastestTeamLap, driverSq
                     <div class="sector-splits-row">
                         <div class="sector-chip">
                             <div class="sector-label">S1: ${tProf.s1Name || 'S1'}</div>
-                            <div class="sector-time">${d.s1.toFixed(3)}s</div>
+                            <div class="sector-time">${d.s1 != null ? d.s1.toFixed(3) + 's' : 'N/A'}</div>
                         </div>
                         <div class="sector-chip">
                             <div class="sector-label">S2: ${tProf.s2Name || 'S2'}</div>
-                            <div class="sector-time">${d.s2.toFixed(3)}s</div>
+                            <div class="sector-time">${d.s2 != null ? d.s2.toFixed(3) + 's' : 'N/A'}</div>
                         </div>
                         <div class="sector-chip">
                             <div class="sector-label">S3: ${tProf.s3Name || 'S3'}</div>
-                            <div class="sector-time">${d.s3.toFixed(3)}s</div>
+                            <div class="sector-time">${d.s3 != null ? d.s3.toFixed(3) + 's' : 'N/A'}</div>
                         </div>
                     </div>
                 </div>
@@ -1291,15 +1269,15 @@ function renderHeadToHeadMatrix(drivers, fastestLap, driverSquadMap = {}) {
                         <div class="delta-bar-fill" style="width: ${fillPct}%;"></div>
                     </div>
                 </td>
-                <td style="font-family:monospace; font-weight:700; color:#38bdf8;">${formatLapTime(d.bestLapTime)}</td>
+                <td style="font-family:monospace; font-weight:700; color:${d.bestLapTime > 0 ? '#38bdf8' : '#64748b'};">${d.bestLapTime > 0 ? formatLapTime(d.bestLapTime) : 'N/A'}</td>
                 <td style="font-family:monospace;">${deltaToFastest}</td>
                 <td>
                     <span style="color:${cleanColor}; font-weight:700;">${d.totalLaps > 0 ? d.cleanPct + '%' : '--'}</span> 
                     <span style="font-size:0.7rem; color:var(--text-muted);">(${d.totalLaps} laps)</span>
                 </td>
-                <td style="font-family:monospace;">${d.topSpeed} km/h</td>
-                <td style="font-family:monospace; color:#94a3b8;">&plusmn;${d.stdDev.toFixed(2)}s</td>
-                <td style="font-family:monospace;">${d.fuelRate} L</td>
+                <td style="font-family:monospace;">${d.topSpeed != null ? d.topSpeed + ' km/h' : 'N/A'}</td>
+                <td style="font-family:monospace; color:#94a3b8;">${d.stdDev != null ? '&plusmn;' + d.stdDev.toFixed(2) + 's' : 'N/A'}</td>
+                <td style="font-family:monospace;">${d.fuelRate != null ? d.fuelRate + ' L' : 'N/A'}</td>
             </tr>
         `;
     }).join('');
@@ -1312,10 +1290,10 @@ function runSetupAdvisorDiagnostics(drivers, carName, trackName) {
 
     const tProf = TRACK_PROFILES[trackName] || { highSpeedAero: true, bumpy: true, tireWear: 'High' };
 
-    const speedDeltas = drivers.map(d => d.topSpeed);
-    const minSpeed = Math.min(...speedDeltas);
-    const maxSpeed = Math.max(...speedDeltas);
-    const speedSpread = maxSpeed - minSpeed;
+    const speedDeltas = drivers.map(d => d.topSpeed).filter(v => typeof v === 'number' && v > 0);
+    const minSpeed = speedDeltas.length > 0 ? Math.min(...speedDeltas) : 0;
+    const maxSpeed = speedDeltas.length > 0 ? Math.max(...speedDeltas) : 0;
+    const speedSpread = speedDeltas.length > 1 ? (maxSpeed - minSpeed) : 0;
 
     const cleanRates = drivers.map(d => d.cleanPct);
     const avgClean = cleanRates.length > 0 ? cleanRates.reduce((a, b) => a + b, 0) / cleanRates.length : 85;
