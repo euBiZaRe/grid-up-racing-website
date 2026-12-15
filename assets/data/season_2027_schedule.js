@@ -3776,79 +3776,79 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
     "licenseReq": "Rookie (4.0) --> Pro/WC (4.0)",
     "isFixed": false,
     "raceTimes": "Races Friday at 19 GMT, Saturday at 7 GMT, Sunday at 18 GMT",
-    "duration": "",
+    "duration": "120 mins",
     "weeks": [
       {
         "week": 1,
         "date": "2026-12-18",
         "track": "Tsukuba Circuit - 2000 Full",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 2,
         "date": "2026-12-25",
         "track": "Circuit Paul Ricard - East",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 3,
         "date": "2027-01-01",
         "track": "Virginia International Raceway - Full Course",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 4,
         "date": "2027-01-08",
         "track": "Autódromo Hermanos Rodríguez - Grand Prix",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 5,
         "date": "2027-01-15",
         "track": "Autodromo Internazionale del Mugello - Short",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 6,
         "date": "2027-01-22",
         "track": "[Legacy] Phoenix Raceway - 2008 - Road",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 7,
         "date": "2027-01-29",
         "track": "New Hampshire Motor Speedway - Road Course",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 8,
         "date": "2027-02-05",
         "track": "Okayama International Circuit - Full Course",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 9,
         "date": "2027-02-12",
         "track": "Circuit de Barcelona Catalunya - Historic",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 10,
         "date": "2027-02-19",
         "track": "Road America - Full Course",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 11,
         "date": "2027-02-26",
         "track": "Charlotte Motor Speedway - Roval 2025",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 12,
         "date": "2027-03-05",
         "track": "Sebring International Raceway - International",
-        "duration": ""
+        "duration": "120 mins"
       }
     ],
     "cars": [
@@ -4678,79 +4678,79 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
     "licenseReq": "Class D (4.0) --> Pro/WC (4.0)",
     "isFixed": false,
     "raceTimes": "Races Saturdays 9 and 19 GMT and Sundays 17 GMT",
-    "duration": "",
+    "duration": "180 mins",
     "weeks": [
       {
         "week": 1,
         "date": "2026-12-19",
         "track": "Autodromo Nazionale Monza - Grand Prix",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 2,
         "date": "2026-12-26",
         "track": "Road America - Full Course",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 3,
         "date": "2027-01-02",
         "track": "Circuit Paul Ricard - Grand Prix",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 4,
         "date": "2027-01-09",
         "track": "Watkins Glen International - Boot",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 5,
         "date": "2027-01-16",
         "track": "Nürburgring Grand-Prix-Strecke - Grand Prix",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 6,
         "date": "2027-01-23",
         "track": "Daytona International Speedway - Road Course",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 7,
         "date": "2027-01-30",
         "track": "Silverstone Circuit - Grand Prix",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 8,
         "date": "2027-02-06",
         "track": "Circuit de Spa-Francorchamps - Grand Prix Pits",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 9,
         "date": "2027-02-13",
         "track": "St. Petersburg Grand Prix - Grand Prix",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 10,
         "date": "2027-02-20",
         "track": "Red Bull Ring - Grand Prix",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 11,
         "date": "2027-02-27",
         "track": "Mount Panorama Circuit",
-        "duration": ""
+        "duration": "180 mins"
       },
       {
         "week": 12,
         "date": "2027-03-06",
         "track": "Circuit des 24 Heures du Mans - 24 Heures du",
-        "duration": ""
+        "duration": "180 mins"
       }
     ],
     "cars": [
@@ -4869,43 +4869,43 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
     "licenseReq": "Class D (4.0) --> Pro/WC (4.0)",
     "isFixed": false,
     "raceTimes": "Races every other Saturday at 4 & 15 GMT and Sunday at 0 GMT, 20 GMT",
-    "duration": "",
+    "duration": "120 mins",
     "weeks": [
       {
         "week": 1,
         "date": "2026-12-26",
         "track": "Okayama International Circuit - Full Course",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 2,
         "date": "2027-01-09",
         "track": "Mount Panorama Circuit",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 3,
         "date": "2027-01-23",
         "track": "Autódromo José Carlos Pace - Grand Prix",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 4,
         "date": "2027-02-06",
         "track": "Donington Park Racing Circuit - National",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 5,
         "date": "2027-02-20",
         "track": "Red Bull Ring - Grand Prix",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 6,
         "date": "2027-03-06",
         "track": "Nürburgring Grand-Prix-Strecke - BES/WEC",
-        "duration": ""
+        "duration": "120 mins"
       }
     ],
     "cars": [
@@ -4930,43 +4930,43 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
     "licenseReq": "Class D (4.0) --> Pro/WC (4.0)",
     "isFixed": false,
     "raceTimes": "Races every other Saturday at 4 & 15 GMT and Sunday at 0 GMT, 20 GMT",
-    "duration": "",
+    "duration": "120 mins",
     "weeks": [
       {
         "week": 1,
         "date": "2026-12-19",
         "track": "Hockenheimring Baden-Württemberg - Grand",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 2,
         "date": "2027-01-02",
         "track": "Miami International Autodrome - Grand Prix",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 3,
         "date": "2027-01-16",
         "track": "Daytona International Speedway - Road Course",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 4,
         "date": "2027-01-30",
         "track": "Circuit Paul Ricard - Grand Prix",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 5,
         "date": "2027-02-13",
         "track": "Oulton Park Circuit - Intl w/out Brittens",
-        "duration": ""
+        "duration": "120 mins"
       },
       {
         "week": 6,
         "date": "2027-02-27",
         "track": "Sebring International Raceway - International",
-        "duration": ""
+        "duration": "120 mins"
       }
     ],
     "cars": [
@@ -5969,43 +5969,43 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
     "licenseReq": "Class C (4.0) --> Pro/WC (4.0)",
     "isFixed": false,
     "raceTimes": "Races every other Saturday at 7, 18 GMT and Sunday at 14 GMT",
-    "duration": "",
+    "duration": "360 mins",
     "weeks": [
       {
         "week": 1,
         "date": "2026-12-26",
         "track": "Circuit Paul Ricard - Grand Prix",
-        "duration": ""
+        "duration": "360 mins"
       },
       {
         "week": 2,
         "date": "2027-01-09",
         "track": "Canadian Tire Motorsports Park",
-        "duration": ""
+        "duration": "360 mins"
       },
       {
         "week": 3,
         "date": "2027-01-23",
         "track": "MotorLand Aragón - Outer",
-        "duration": ""
+        "duration": "360 mins"
       },
       {
         "week": 4,
         "date": "2027-02-06",
         "track": "Autodromo Internazionale Enzo e Dino Ferrari -",
-        "duration": ""
+        "duration": "360 mins"
       },
       {
         "week": 5,
         "date": "2027-02-20",
         "track": "Autódromo José Carlos Pace - Grand Prix",
-        "duration": ""
+        "duration": "360 mins"
       },
       {
         "week": 6,
         "date": "2027-03-06",
         "track": "Circuit de Spa-Francorchamps - Grand Prix Pits",
-        "duration": ""
+        "duration": "360 mins"
       }
     ],
     "cars": [
@@ -6619,43 +6619,43 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
     "licenseReq": "Class C (4.0) --> Pro/WC (4.0)",
     "isFixed": false,
     "raceTimes": "Races every other Saturday at 2, 7, 18 GMT and Sunday at 14 GMT",
-    "duration": "",
+    "duration": "160 mins",
     "weeks": [
       {
         "week": 1,
         "date": "2026-12-19",
         "track": "Watkins Glen International - Classic Boot",
-        "duration": ""
+        "duration": "160 mins"
       },
       {
         "week": 2,
         "date": "2027-01-02",
         "track": "Mobility Resort Motegi - Grand Prix",
-        "duration": ""
+        "duration": "160 mins"
       },
       {
         "week": 3,
         "date": "2027-01-16",
         "track": "Daytona International Speedway - Road Course",
-        "duration": ""
+        "duration": "160 mins"
       },
       {
         "week": 4,
         "date": "2027-01-30",
         "track": "Hockenheimring Baden-Württemberg - Grand",
-        "duration": ""
+        "duration": "160 mins"
       },
       {
         "week": 5,
         "date": "2027-02-13",
         "track": "Autodromo Internazionale del Mugello - Grand",
-        "duration": ""
+        "duration": "160 mins"
       },
       {
         "week": 6,
         "date": "2027-02-27",
         "track": "Road America - Full Course",
-        "duration": ""
+        "duration": "160 mins"
       }
     ],
     "cars": [

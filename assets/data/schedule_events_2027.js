@@ -8,7 +8,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2026-12-18",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -22,7 +22,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2026-12-19",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -36,7 +36,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2026-12-19",
     "cars": "Dallara P217, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "160 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -50,7 +50,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2026-12-25",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -64,7 +64,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2026-12-26",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -78,7 +78,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2026-12-26",
     "cars": "BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, Dallara P217",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "360 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -92,7 +92,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-01",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -106,7 +106,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-02",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -120,7 +120,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-02",
     "cars": "Dallara P217, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "160 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -134,7 +134,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-08",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -148,7 +148,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-09",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -162,7 +162,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-09",
     "cars": "BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, Dallara P217",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "360 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -176,7 +176,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-15",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -190,7 +190,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-16",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -204,7 +204,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-16",
     "cars": "Dallara P217, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "160 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -218,7 +218,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-22",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -232,7 +232,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-23",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -246,7 +246,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-23",
     "cars": "BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, Dallara P217",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "360 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -260,7 +260,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-29",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -274,7 +274,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-30",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -288,7 +288,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-01-30",
     "cars": "Dallara P217, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "160 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -302,7 +302,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-05",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -316,7 +316,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-06",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -330,7 +330,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-06",
     "cars": "BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, Dallara P217",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "360 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -344,7 +344,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-12",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -358,7 +358,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-13",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -372,7 +372,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-13",
     "cars": "Dallara P217, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "160 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -386,7 +386,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-19",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -400,7 +400,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-20",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -414,7 +414,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-20",
     "cars": "BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, Dallara P217",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "360 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -428,7 +428,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-26",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -442,7 +442,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-27",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -456,7 +456,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-02-27",
     "cars": "Dallara P217, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "160 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -470,7 +470,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-03-05",
     "cars": "Renault Clio, Toyota GR86, BMW M2 Racing (G87), Global Mazda MX-5 Cup",
     "license": "Class D",
-    "length": "Endurance",
+    "length": "120 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -484,7 +484,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-03-06",
     "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3",
     "license": "Class C",
-    "length": "Endurance",
+    "length": "180 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
@@ -498,7 +498,7 @@ window.__SCHEDULE_EVENTS_2027_DATA__ = [
     "isoDate": "2027-03-06",
     "cars": "BMW M Hybrid V8 (Evo), Cadillac V-Series.R GTP, Acura ARX-06 GTP, Porsche 963 GTP, Ferrari 499P, Aston Martin Valkyrie AMR-LMH, BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3, Dallara P217",
     "license": "Class B",
-    "length": "Endurance",
+    "length": "360 mins",
     "multiclass": true,
     "team": true,
     "category": "Sports Car"
