@@ -100,19 +100,50 @@ BRIDGE_VERSION = "2.1.6"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
-RTDB_BASE_URL = PROD_RTDB_URL
+PROD_RTDB_HOSTS = {
+    "grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app",
+    "grid-up-racedash-default-rtdb.firebaseio.com",
+    "grid-up-default-rtdb.firebaseio.com",
+    "grid-up.firebaseio.com",
+    "grid-up-racedash.firebaseio.com",
+}
+_PROJECT_ID_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+_RTDB_HOST_RE = re.compile(r"^([a-z0-9-]+)\.(?:[a-z0-9-]+\.firebasedatabase\.app|firebaseio\.com)$")
+_BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$")
+
+try:
+    import build_environment as _build_environment
+except Exception as _be_err:
+    _build_environment = None
+    _BUILD_ENV_IMPORT_ERR = _be_err
+else:
+    _BUILD_ENV_IMPORT_ERR = None
+
+
+def get_build_mode():
+    """Returns the immutable build-time mode ('production' or 'staging'); fails closed if missing/invalid."""
+    if _build_environment is None:
+        raise RuntimeError(f"Missing build_environment.py build identity ({_BUILD_ENV_IMPORT_ERR}).")
+    mode = str(getattr(_build_environment, "BUILD_MODE", "")).strip().lower()
+    if mode not in ("production", "staging"):
+        raise RuntimeError(f"Invalid build_environment.BUILD_MODE: {mode!r} (expected 'production' or 'staging').")
+    return mode
 
 
 def is_staging_runtime():
-    """Returns True when running as a dedicated TEST/STAGING build or with --staging."""
-    exe_name = os.path.basename(sys.executable).upper() if getattr(sys, 'frozen', False) else ""
-    return (
-        "--staging" in sys.argv
-        or os.environ.get("GRIDUP_TEST_BUILD") == "1"
-        or os.path.exists(os.path.join(BASE_DIR, "staging_config.json"))
-        or "_TEST" in exe_name
-        or "STAGING" in exe_name
-    )
+    """Returns True only when compiled/configured with immutable BUILD_MODE == 'staging'."""
+    return get_build_mode() == "staging"
+
+
+def _is_production_rtdb_host(host, project_id=""):
+    host_l = (host or "").lower()
+    if host_l in PROD_RTDB_HOSTS:
+        return True
+    if host_l.startswith("grid-up-default-rtdb.") or host_l.startswith("grid-up-racedash"):
+        return True
+    if project_id.lower() == PROD_PROJECT_ID:
+        return True
+    return False
 
 
 def resolve_firebase_environment(staging_mode=None, base_dir=None, environ=None):
@@ -148,24 +179,49 @@ def resolve_firebase_environment(staging_mode=None, base_dir=None, environ=None)
             "GRIDUP_STAGING_PROJECT_ID + GRIDUP_STAGING_RTDB_URL (production fallback is disabled)."
         )
 
-    parsed_rtdb = urllib.parse.urlparse(rtdb_url)
-    if parsed_rtdb.scheme != "https" or not parsed_rtdb.netloc:
-        raise RuntimeError("Invalid staging RTDB URL: must be a valid https:// URL.")
+    if not _PROJECT_ID_RE.fullmatch(project_id) or project_id.lower() == PROD_PROJECT_ID:
+        raise RuntimeError("Invalid or forbidden staging projectId.")
 
-    rtdb_l = rtdb_url.lower()
+    parsed_rtdb = urllib.parse.urlparse(rtdb_url)
     if (
-        project_id.lower() == PROD_PROJECT_ID
-        or "grid-up-racedash" in rtdb_l
-        or PROD_RTDB_URL.lower() in rtdb_l
-        or any(pb in bucket for pb in PROD_STORAGE_BUCKETS)
+        parsed_rtdb.scheme != "https"
+        or not parsed_rtdb.netloc
+        or parsed_rtdb.username is not None
+        or parsed_rtdb.password is not None
+        or parsed_rtdb.port is not None
+        or parsed_rtdb.query
+        or parsed_rtdb.fragment
+        or parsed_rtdb.path not in ("", "/")
     ):
+        raise RuntimeError("Invalid staging RTDB URL: must be a clean https:// Firebase RTDB URL without credentials, query, fragment, or path.")
+
+    rtdb_host = (parsed_rtdb.hostname or "").lower()
+    host_match = _RTDB_HOST_RE.fullmatch(rtdb_host)
+    if not host_match:
+        raise RuntimeError("Invalid staging RTDB hostname: must be a *.firebasedatabase.app or *.firebaseio.com host.")
+
+    if _is_production_rtdb_host(rtdb_host, project_id):
         raise RuntimeError("SECURITY VIOLATION: Staging/TEST build cannot target production Firebase endpoints.")
 
-    buckets = (bucket,) if bucket else (f"{project_id.lower()}.firebasestorage.app", f"{project_id.lower()}.appspot.com")
+    db_instance = host_match.group(1)
+    if db_instance != project_id and not db_instance.startswith(f"{project_id}-"):
+        raise RuntimeError("Staging RTDB hostname does not match the configured staging projectId.")
+
+    if bucket:
+        if (
+            not _BUCKET_RE.fullmatch(bucket)
+            or bucket in PROD_STORAGE_BUCKETS
+            or bucket not in (f"{project_id}.firebasestorage.app", f"{project_id}.appspot.com")
+        ):
+            raise RuntimeError("Invalid or mismatched staging storageBucket for the configured staging projectId.")
+        buckets = (bucket,)
+    else:
+        buckets = (f"{project_id}.firebasestorage.app", f"{project_id}.appspot.com")
+
     return {
         "mode": "staging",
         "project_id": project_id,
-        "rtdb_url": rtdb_url,
+        "rtdb_url": f"https://{rtdb_host}",
         "storage_buckets": buckets,
         "app_data_dir_name": "GRiD UP Staging",
     }
@@ -416,7 +472,10 @@ class TelemetryBridge:
             return "standalone-bg-id"
 
     def load_config(self):
-        src_path = CONFIG_FILE if os.path.exists(CONFIG_FILE) else (LEGACY_CONFIG_FILE if os.path.exists(LEGACY_CONFIG_FILE) else None)
+        if getattr(self, "is_staging_build", False):
+            src_path = CONFIG_FILE if os.path.exists(CONFIG_FILE) else None
+        else:
+            src_path = CONFIG_FILE if os.path.exists(CONFIG_FILE) else (LEGACY_CONFIG_FILE if os.path.exists(LEGACY_CONFIG_FILE) else None)
         if not src_path:
             return
         migrating_legacy = (src_path == LEGACY_CONFIG_FILE)
@@ -493,6 +552,8 @@ class TelemetryBridge:
 
     def migrate_legacy_race_logs(self):
         """Migrates legacy BASE_DIR/race_logs/session_*.json into RACE_LOGS_DIR without overwriting."""
+        if getattr(self, "is_staging_build", False):
+            return 0
         try:
             os.makedirs(RACE_LOGS_DIR, exist_ok=True)
         except Exception as e:
@@ -531,9 +592,13 @@ class TelemetryBridge:
         return migrated
 
     def recover_pending_race_logs_from_disk(self):
-        """Unconditionally scans RACE_LOGS_DIR (and legacy dir if readable) for unuploaded sessions."""
+        """Unconditionally scans RACE_LOGS_DIR (and legacy dir in production only) for unuploaded sessions."""
         dirs_to_scan = [RACE_LOGS_DIR]
-        if os.path.isdir(LEGACY_RACE_LOGS_DIR) and os.path.abspath(LEGACY_RACE_LOGS_DIR) != os.path.abspath(RACE_LOGS_DIR):
+        if (
+            not getattr(self, "is_staging_build", False)
+            and os.path.isdir(LEGACY_RACE_LOGS_DIR)
+            and os.path.abspath(LEGACY_RACE_LOGS_DIR) != os.path.abspath(RACE_LOGS_DIR)
+        ):
             dirs_to_scan.append(LEGACY_RACE_LOGS_DIR)
         recovered = 0
         for scan_dir in dirs_to_scan:
@@ -622,12 +687,13 @@ class TelemetryBridge:
         # Admin SDK is only initialized when explicitly supplied via environment variables (server/dev use).
         sa_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
         key_path = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')
+        target_rtdb_url = getattr(self, 'rtdb_base_url', None) or self.fb_env['rtdb_url']
         if sa_json:
             try:
                 if not firebase_admin._apps:
                     cred = credentials.Certificate(json.loads(sa_json))
                     firebase_admin.initialize_app(cred, {
-                        'databaseURL': RTDB_BASE_URL
+                        'databaseURL': target_rtdb_url
                     })
                 self.db_fs = firestore.client()
                 self.has_firebase = True
@@ -641,7 +707,7 @@ class TelemetryBridge:
                 if not firebase_admin._apps:
                     cred = credentials.Certificate(key_path)
                     firebase_admin.initialize_app(cred, {
-                        'databaseURL': RTDB_BASE_URL
+                        'databaseURL': target_rtdb_url
                     })
                 self.db_fs = firestore.client()
                 self.has_firebase = True
@@ -738,10 +804,12 @@ class TelemetryBridge:
         log_msg = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [Bridge] {message}"
         print(log_msg)
         try:
-            log_file = os.path.join(BASE_DIR, "telemetry_recorder.log")
+            log_dir = APP_DATA_DIR if APP_DATA_DIR else BASE_DIR
+            os.makedirs(log_dir, exist_ok=True)
+            log_file = os.path.join(log_dir, "telemetry_recorder.log")
             with open(log_file, "a", encoding="utf-8") as f:
                 f.write(log_msg + "\n")
-        except:
+        except Exception:
             pass
         if self.status_callback:
             self.status_callback("log", message)
@@ -1136,6 +1204,70 @@ class TelemetryBridge:
         return self.confirm_account_replacement_status(current_uid, current_name, new_uid, new_name, timeout=timeout) == "approved"
 
     # --- Local Pairing Listener (1-Click Web Pairing) ---
+    def verify_pairing_credentials(
+        self,
+        id_token,
+        api_key,
+        expected_uid,
+        token_verifier=None,
+        api_key_verifier=None,
+    ):
+        """Cryptographically verifies Firebase ID token signature/claims and API key project binding."""
+        if not id_token or not api_key or not expected_uid:
+            raise ValueError("Missing required Firebase authentication credentials (idToken, apiKey, uid).")
+
+        expected_project = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
+        expected_issuer = f"https://securetoken.google.com/{expected_project}"
+
+        if token_verifier is not None:
+            claims = token_verifier(id_token, expected_project)
+        else:
+            from google.oauth2 import id_token as google_id_token
+            from google.auth.transport import requests as google_auth_requests
+            claims = google_id_token.verify_firebase_token(
+                id_token,
+                google_auth_requests.Request(),
+                audience=expected_project,
+            )
+
+        if not isinstance(claims, dict):
+            raise ValueError("Invalid Firebase ID token claims.")
+
+        aud = str(claims.get("aud") or "").strip()
+        iss = str(claims.get("iss") or "").strip()
+        sub = str(claims.get("sub") or "").strip()
+
+        if aud != expected_project or iss != expected_issuer:
+            raise PermissionError(f"PROJECT_MISMATCH: Token does not belong to configured project '{expected_project}'.")
+        if not sub or not secrets.compare_digest(sub, str(expected_uid).strip()):
+            raise PermissionError("Token subject does not match pairing UID.")
+
+        if api_key_verifier is not None:
+            lookup_ok = bool(api_key_verifier(api_key, id_token, sub))
+        else:
+            lookup_url = f"https://identitytoolkit.googleapis.com/v1/accounts:lookup?key={urllib.parse.quote(api_key)}"
+            req = urllib.request.Request(
+                lookup_url,
+                data=json.dumps({"idToken": id_token}).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=5.0) as res:
+                    lookup_data = json.loads(res.read().decode("utf-8"))
+            except urllib.error.HTTPError as he:
+                raise PermissionError(f"PROJECT_MISMATCH: Firebase API key verification failed (HTTP {he.code}).")
+            except Exception as exc:
+                raise ValueError(f"Could not verify Firebase API key: {type(exc).__name__}")
+            users = lookup_data.get("users") if isinstance(lookup_data, dict) else None
+            lookup_uid = str(users[0].get("localId") or "").strip() if isinstance(users, list) and users and isinstance(users[0], dict) else ""
+            lookup_ok = bool(lookup_uid) and secrets.compare_digest(lookup_uid, sub)
+
+        if not lookup_ok:
+            raise PermissionError("PROJECT_MISMATCH: Firebase API key does not match the token or configured project.")
+
+        return claims
+
     def start_pairing_listener(self):
         """Starts a local loopback HTTP server on 127.0.0.1:9099 for 1-Click web pairing from profile.html."""
         bridge_self = self
@@ -1256,8 +1388,13 @@ class TelemetryBridge:
                         id_token = str(data.get('idToken', '')).strip()
                         api_key = str(data.get('apiKey', '')).strip()
 
-                        if not driver_uid:
-                            raise ValueError('Missing uid')
+                        if not driver_uid or not id_token or not api_key:
+                            self.send_response(400)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({'code': 'MISSING_CREDENTIALS', 'error': 'Missing uid, idToken, or apiKey'}).encode('utf-8'))
+                            return
 
                         now_ts = time.time()
                         with bridge_self._pairing_lock:
@@ -1308,6 +1445,33 @@ class TelemetryBridge:
                             bridge_self.pairing_pin_expiry = 0.0
                             bridge_self.pairing_failed_attempts = 0
                             bridge_self.pairing_cooldown_until = 0.0
+
+                        try:
+                            bridge_self.verify_pairing_credentials(id_token, api_key, driver_uid)
+                        except PermissionError as pe:
+                            err_str = str(pe)
+                            err_code = 'PROJECT_MISMATCH' if 'PROJECT_MISMATCH' in err_str else 'INVALID_AUTH_TOKEN'
+                            bridge_self.log(f"[Pairing] Rejected /pair request ({err_code}).")
+                            self.send_response(403)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({
+                                'code': err_code,
+                                'error': f"Pairing credentials rejected for configured project '{bridge_self.firebase_project_id}'."
+                            }).encode('utf-8'))
+                            return
+                        except Exception:
+                            bridge_self.log("[Pairing] Rejected /pair request: Firebase ID token verification failed.")
+                            self.send_response(403)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({
+                                'code': 'INVALID_AUTH_TOKEN',
+                                'error': 'Firebase ID token verification failed.'
+                            }).encode('utf-8'))
+                            return
 
                         with bridge_self._approval_lock:
                             if bridge_self._approval_in_progress:
@@ -1576,6 +1740,10 @@ class TelemetryBridge:
             self.check_and_apply_remote_update()
 
     def check_and_apply_remote_update(self):
+        if getattr(self, "is_staging_build", False):
+            self.log("[OTA] Automatic OTA updates are disabled in staging builds.")
+            return
+
         def worker():
             try:
                 self.log("[OTA] Checking for remote updates from GitHub...")

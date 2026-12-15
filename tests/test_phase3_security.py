@@ -185,13 +185,15 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 def send_pair():
                     hc = http.client.HTTPConnection('127.0.0.1', port)
                     hc.request('POST', '/pair', body=json.dumps({
-                        'uid': 'uid-driver-1', 'nonce': nonce_c, 'pin': pin_c
+                        'uid': 'uid-driver-1', 'nonce': nonce_c, 'pin': pin_c,
+                        'idToken': 'stub-tok', 'apiKey': 'stub-key'
                     }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                     st = hc.getresponse().status
                     hc.close()
                     with lock:
                         statuses.append(st)
 
+                b.verify_pairing_credentials = MagicMock(return_value={'sub': 'uid-driver-1'})
                 t1 = threading.Thread(target=send_pair)
                 t2 = threading.Thread(target=send_pair)
                 t1.start(); t2.start(); t1.join(); t2.join()
@@ -202,7 +204,8 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 nonce_bf = json.loads(c.getresponse().read().decode())['nonce']
                 for attempt in range(3):
                     c.request('POST', '/pair', body=json.dumps({
-                        'uid': 'attacker', 'nonce': nonce_bf, 'pin': f'00000{attempt}'
+                        'uid': 'attacker', 'nonce': nonce_bf, 'pin': f'00000{attempt}',
+                        'idToken': 'stub-tok', 'apiKey': 'stub-key'
                     }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                     resp = c.getresponse()
                     resp.read()
@@ -223,7 +226,8 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 b.confirm_account_replacement_status = MagicMock(return_value='declined')
                 b.config['firebaseRefreshToken'] = 'existing-refresh'
                 c.request('POST', '/pair', body=json.dumps({
-                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_dec, 'pin': pin_dec, 'refreshToken': 'new-ref'
+                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_dec, 'pin': pin_dec,
+                    'refreshToken': 'new-ref', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
                 }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                 self.assertEqual(c.getresponse().status, 403)
                 self.assertEqual(b.config['driverUid'], 'uid-driver-1')
@@ -235,7 +239,8 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 pin_ok = b.pairing_pin
                 b.confirm_account_replacement_status = MagicMock(return_value='approved')
                 c.request('POST', '/pair', body=json.dumps({
-                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_ok, 'pin': pin_ok, 'refreshToken': 'new-ref'
+                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_ok, 'pin': pin_ok,
+                    'refreshToken': 'new-ref', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
                 }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                 self.assertEqual(c.getresponse().status, 200)
                 self.assertEqual(b.config['driverUid'], 'uid-NEW')
@@ -401,6 +406,7 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
                 time.sleep(0.02)
 
         port = captured['port']
+        b.verify_pairing_credentials = MagicMock(return_value={'sub': 'uid-new'})
         try:
             c = http.client.HTTPConnection('127.0.0.1', port)
 
@@ -408,7 +414,7 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
             c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
             nonce = json.loads(c.getresponse().read().decode())['nonce']
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce, 'pin': '000000'
+                'uid': 'uid-new', 'nonce': nonce, 'pin': '000000', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
             self.assertEqual(r.status, 403)
@@ -419,7 +425,7 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
             b.pairing_failed_attempts = 0
             b.pairing_pin_expiry = time.time() - 5
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce, 'pin': b.pairing_pin
+                'uid': 'uid-new', 'nonce': nonce, 'pin': b.pairing_pin, 'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
             self.assertEqual(r.status, 403)
@@ -433,7 +439,8 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
             pin2 = b.pairing_pin
             b.confirm_account_replacement_status = MagicMock(return_value='timeout')
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce2, 'pin': pin2, 'refreshToken': 'new-tok'
+                'uid': 'uid-new', 'nonce': nonce2, 'pin': pin2, 'refreshToken': 'new-tok',
+                'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
             self.assertEqual(r.status, 408)
@@ -447,7 +454,8 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
             pin3 = b.pairing_pin
             b.confirm_account_replacement_status = MagicMock(return_value='declined')
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce3, 'pin': pin3, 'refreshToken': 'new-tok'
+                'uid': 'uid-new', 'nonce': nonce3, 'pin': pin3, 'refreshToken': 'new-tok',
+                'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
             self.assertEqual(r.status, 403)
