@@ -10,6 +10,7 @@ import hashlib
 import base64
 import re
 import secrets
+import uuid
 import ctypes
 import ctypes.wintypes
 import irsdk
@@ -436,6 +437,9 @@ class TelemetryBridge:
         
         # Session and recording state
         self.last_session_id = -1
+        self._active_session_key = None
+        self._offline_session_id = None
+        self._in_pits_state = False
         self.last_processed_lap = -1
         self.is_on_track = False
         self.stint_lap_count = 0
@@ -2000,16 +2004,46 @@ class TelemetryBridge:
             weekend_info = self.ir['WeekendInfo']
             track_id = 1
             track_name = 'iRacing UI'
-            sid = -1
+            raw_subsession_id = None
             if weekend_info:
-                sid = weekend_info.get('SubSessionID', -1)
-                if sid == -1 or sid is None:
-                    sid = 999900 + (track_id % 100)
                 track_id = weekend_info.get('TrackID') or weekend_info.get('trackID') or 1
                 track_name = weekend_info.get('TrackName') or weekend_info.get('trackName') or 'iRacing'
+                raw_subsession_id = weekend_info.get('SubSessionID')
 
-            track_len_str = weekend_info.get('TrackLength', '4000').split(' ')[0] if weekend_info else '4000'
-            track_len_unit = weekend_info.get('TrackLength', 'km').split(' ')[1] if weekend_info else 'km'
+            sub_session_num = 0
+            session_type = "Practice"
+            try:
+                sub_session_num = int(self.get_safe('SessionNum', 0) or 0)
+                if weekend_info and hasattr(self.ir, 'session_info_dict') and isinstance(self.ir.session_info_dict, dict):
+                    sessions = self.ir.session_info_dict.get('SessionInfo', {}).get('Sessions', [])
+                    if isinstance(sessions, list) and 0 <= sub_session_num < len(sessions):
+                        session_type = str(sessions[sub_session_num].get('SessionType', 'Practice') or 'Practice')
+            except Exception:
+                pass
+
+            try:
+                parsed_sub_id = int(raw_subsession_id) if raw_subsession_id is not None else -1
+            except (TypeError, ValueError):
+                parsed_sub_id = -1
+
+            if parsed_sub_id > 0:
+                if session_type.strip().lower() == 'race':
+                    sid = str(parsed_sub_id)
+                else:
+                    sid = f"{parsed_sub_id}_s{sub_session_num}"
+                session_key = (parsed_sub_id, sub_session_num, session_type)
+            else:
+                offline_key = ('offline', sub_session_num, session_type)
+                if not getattr(self, '_offline_session_id', None) or getattr(self, '_offline_session_meta_key', None) != offline_key:
+                    self._offline_session_id = f"offline_{time.strftime('%Y%m%d_%H%M%S', time.gmtime())}_{uuid.uuid4().hex[:8]}"
+                    self._offline_session_meta_key = offline_key
+                sid = self._offline_session_id
+                session_key = (sid, sub_session_num, session_type)
+
+            raw_tl = str((weekend_info or {}).get('TrackLength') or '4000 m').strip()
+            tl_parts = raw_tl.split()
+            track_len_str = tl_parts[0] if tl_parts else '4000'
+            track_len_unit = tl_parts[1] if len(tl_parts) > 1 else 'm'
             try:
                 track_len = float(track_len_str)
                 if 'km' in track_len_unit.lower(): track_len *= 1000
@@ -2091,7 +2125,11 @@ class TelemetryBridge:
 
                     dist = lap_dist_arr[idx] if (type(lap_dist_arr) in (list, tuple) and idx < len(lap_dist_arr)) else -1.0
                     surface = track_surface_arr[idx] if (type(track_surface_arr) in (list, tuple) and idx < len(track_surface_arr)) else -1
-                    is_on_pit = (surface == 1 or surface == 2)
+                    pit_arr_tmp = self.get_safe('CarIdxOnPitRoad', [])
+                    if type(pit_arr_tmp) in (list, tuple) and idx < len(pit_arr_tmp) and pit_arr_tmp[idx] is not None:
+                        is_on_pit = bool(pit_arr_tmp[idx])
+                    else:
+                        is_on_pit = (surface == 1)  # 1 = in_pit_stall (3 = on_track!)
                     
                     raw_pos = pos_arr[idx] if (type(pos_arr) in (list, tuple) and idx < len(pos_arr)) else 0
                     raw_class_pos = class_pos_arr[idx] if (type(class_pos_arr) in (list, tuple) and idx < len(class_pos_arr)) else 0
@@ -2398,7 +2436,9 @@ class TelemetryBridge:
             sdk_fuel_per_hour = self.get_safe('FuelUsePerHour', 0.0)
 
             # Automatic car tank capacity and class discovery
-            target_car_str = f"{target_car_name} {target_class} {target_driver_meta.get('CarScreenName', '') if target_driver_meta else ''}".lower()
+            target_car_name = target_driver_meta.get('CarScreenName', '') if target_driver_meta else ''
+            target_class = target_driver_meta.get('CarClassShortName', '') if target_driver_meta else ''
+            target_car_str = f"{target_car_name} {target_class}".lower()
             car_setup_snap = self.get_car_setup_snapshot()
             fuel_capacity = resolve_fuel_capacity(
                 self.ir['DriverInfo'] if 'DriverInfo' in self.ir else None,
@@ -2421,42 +2461,28 @@ class TelemetryBridge:
             pit_road_arr = self.get_safe('CarIdxOnPitRoad', [])
             is_on_pit_road = bool(pit_road_arr[target_car_idx]) if (type(pit_road_arr) in (list, tuple) and target_car_idx < len(pit_road_arr)) else False
 
-            target_fuel = 0.0
+            target_fuel = None
             fuel_data_valid = False
             fuel_is_estimated = False
 
-            # If the user is driving, or spotting their team/registered car, iRacing FuelLevel is populated
-            if raw_fuel is not None and float(raw_fuel) > 0.05:
+            # Only read live FuelLevel when driving or when the player's own car telemetry is populated
+            if not is_spectating and raw_fuel is not None and float(raw_fuel) >= 0.0:
                 target_fuel = round(float(raw_fuel), 2)
                 fuel_data_valid = True
-            elif target_car_idx == my_idx and raw_fuel is not None and float(raw_fuel) >= 0.0:
+            elif is_spectating and target_car_idx == my_idx and raw_fuel is not None and float(raw_fuel) > 0.05:
                 target_fuel = round(float(raw_fuel), 2)
                 fuel_data_valid = True
             else:
-                # If camera is focused on an external competitor or spotting a car where iRacing masks FuelLevel
-                driver_key = f"{target_car_idx}_{target_name}"
-                if hasattr(self, 'driver_fuel_trackers') and driver_key in self.driver_fuel_trackers:
-                    prev_tracker = self.driver_fuel_trackers[driver_key]
-                    if prev_tracker.get('estimated_fuel', 0) > 0:
-                        target_fuel = round(prev_tracker['estimated_fuel'], 2)
-                        fuel_data_valid = True
-                        fuel_is_estimated = True
-                    elif prev_tracker.get('last_fuel', 0) > 0 and (time.time() - prev_tracker.get('last_update_ts', 0)) < 45.0:
-                        target_fuel = prev_tracker['last_fuel']
-                        fuel_data_valid = True
-
-                # If still 0, initialize estimated fuel from fuel capacity and stint laps
-                if target_fuel <= 0.05 and is_spectating:
-                    stint_laps = max(0, target_lap % 30) if target_lap > 0 else 0
-                    target_fuel = round(max(5.0, fuel_capacity - (stint_laps * default_burn)), 2)
-                    fuel_data_valid = True
-                    fuel_is_estimated = True
-
-                if not fuel_data_valid and is_spectating:
+                if is_spectating:
                     telemetry_state = "LIMITED_DATA"
 
-            # Compute percentage
-            target_fuel_pct = round((target_fuel / fuel_capacity) * 100.0, 1) if (fuel_capacity > 0 and target_fuel > 0) else (round(raw_fuel_pct * 100.0, 1) if raw_fuel_pct > 0 else 0.0)
+            # Compute percentage (None when fuel unavailable)
+            if fuel_data_valid and fuel_capacity > 0 and target_fuel is not None and target_fuel > 0:
+                target_fuel_pct = round((target_fuel / fuel_capacity) * 100.0, 1)
+            elif not is_spectating and raw_fuel_pct is not None and raw_fuel_pct > 0:
+                target_fuel_pct = round(raw_fuel_pct * 100.0, 1)
+            else:
+                target_fuel_pct = None
 
             # --- PER-DRIVER FUEL TRACKING ENGINE ---
             if not hasattr(self, 'driver_fuel_trackers'):
@@ -2464,44 +2490,43 @@ class TelemetryBridge:
 
             driver_key = f"{target_car_idx}_{target_name}"
             if driver_key not in self.driver_fuel_trackers:
-                stint_laps_init = max(0, target_lap % 25) if target_lap > 0 else 0
-                init_est_fuel = target_fuel if target_fuel > 0 else round(max(5.0, fuel_capacity - (stint_laps_init * default_burn)), 2)
                 self.driver_fuel_trackers[driver_key] = {
                     'car_idx': target_car_idx,
                     'car_num': target_car_num,
                     'driver_name': target_name,
-                    'last_fuel': init_est_fuel,
-                    'estimated_fuel': init_est_fuel,
-                    'fuel_is_estimated': fuel_is_estimated,
+                    'last_fuel': target_fuel if (fuel_data_valid and target_fuel is not None) else 0.0,
+                    'estimated_fuel': 0.0,
+                    'fuel_is_estimated': False,
                     'last_lap': target_lap,
                     'last_lap_time': target_last_lap,
                     'stint_start_lap': target_lap,
                     'is_on_pit_road': is_on_pit_road,
                     'lap_had_pit': bool(is_on_pit_road),
                     'lap_had_caution': False,
-                    'lap_consumptions': [default_burn] if fuel_is_estimated else [],
-                    'lap_times': ([target_last_lap] if target_last_lap > 15 else [125.0]) if fuel_is_estimated else ([target_last_lap] if target_last_lap > 15 else []),
+                    'lap_consumptions': [],
+                    'lap_times': [target_last_lap] if target_last_lap > 15 else [],
                     'refuel_events': [],
                     'last_update_ts': time.time()
                 }
 
             tracker = self.driver_fuel_trackers[driver_key]
             session_flags = self.get_safe('SessionFlags', 0) or 0
-            target_fuel = update_driver_fuel_tracker(
-                tracker,
-                target_lap=target_lap,
-                target_fuel=target_fuel,
-                target_last_lap=target_last_lap,
-                fuel_capacity=fuel_capacity,
-                default_burn=default_burn,
-                fuel_is_estimated=fuel_is_estimated,
-                fuel_data_valid=fuel_data_valid,
-                is_on_pit_road=is_on_pit_road,
-                session_flags=session_flags,
-                log_fn=self.log,
-                car_num=target_car_num,
-                driver_name=target_name,
-            )
+            if fuel_data_valid and target_fuel is not None:
+                target_fuel = update_driver_fuel_tracker(
+                    tracker,
+                    target_lap=target_lap,
+                    target_fuel=target_fuel,
+                    target_last_lap=target_last_lap,
+                    fuel_capacity=fuel_capacity,
+                    default_burn=default_burn,
+                    fuel_is_estimated=False,
+                    fuel_data_valid=True,
+                    is_on_pit_road=is_on_pit_road,
+                    session_flags=session_flags,
+                    log_fn=self.log,
+                    car_num=target_car_num,
+                    driver_name=target_name,
+                )
 
             # Multi-period rolling averages
             c_history = tracker['lap_consumptions']
@@ -2513,26 +2538,27 @@ class TelemetryBridge:
             # Primary consumption rate (5-lap default)
             primary_avg_consumption = avg_5 if avg_5 > 0.1 else (avg_3 if avg_3 > 0.1 else (c_history[-1] if c_count > 0 else 0.0))
 
-            # Lap time calculation for fuel rates
+            # Lap time calculation for fuel rates (never invent 90s default)
             t_history = tracker['lap_times']
-            avg_lap_time = round(sum(t_history[-5:]) / len(t_history[-5:]), 3) if len(t_history) >= 1 else (target_last_lap if target_last_lap > 15.0 else 90.0)
+            avg_lap_time = round(sum(t_history[-5:]) / len(t_history[-5:]), 3) if len(t_history) >= 1 else (target_last_lap if target_last_lap > 15.0 else 0.0)
 
             # Fuel per hour (L/h)
             calc_fuel_per_hour = 0.0
-            if sdk_fuel_per_hour and sdk_fuel_per_hour > 0.5:
+            if not is_spectating and sdk_fuel_per_hour and sdk_fuel_per_hour > 0.5:
                 calc_fuel_per_hour = round(float(sdk_fuel_per_hour), 2)
             elif primary_avg_consumption > 0.1 and avg_lap_time > 15.0:
                 calc_fuel_per_hour = round((primary_avg_consumption / avg_lap_time) * 3600.0, 2)
 
             # Time remaining on tank (seconds) & Laps remaining
-            time_remaining_sec = 0.0
-            laps_remaining = 0.0
-            if primary_avg_consumption > 0.05 and target_fuel > 0:
-                laps_remaining = round(target_fuel / primary_avg_consumption, 1)
-            if calc_fuel_per_hour > 0.5 and target_fuel > 0:
-                time_remaining_sec = round((target_fuel / calc_fuel_per_hour) * 3600.0, 1)
-            elif laps_remaining > 0 and avg_lap_time > 15.0:
-                time_remaining_sec = round(laps_remaining * avg_lap_time, 1)
+            time_remaining_sec = None if not fuel_data_valid else 0.0
+            laps_remaining = None if not fuel_data_valid else 0.0
+            if fuel_data_valid and target_fuel is not None and target_fuel > 0:
+                if primary_avg_consumption > 0.05:
+                    laps_remaining = round(target_fuel / primary_avg_consumption, 1)
+                if calc_fuel_per_hour > 0.5:
+                    time_remaining_sec = round((target_fuel / calc_fuel_per_hour) * 3600.0, 1)
+                elif laps_remaining and laps_remaining > 0 and avg_lap_time > 15.0:
+                    time_remaining_sec = round(laps_remaining * avg_lap_time, 1)
 
             self.fuel_history = c_history[-5:] if c_history else []
 
@@ -2634,6 +2660,8 @@ class TelemetryBridge:
                 'v': BRIDGE_VERSION,
                 # Spectator & Delta Extensions
                 'isSpectating': is_spectating,
+                'isPlayerOnTrack': is_player_on_track,
+                'playerLap': current_lap_num,
                 'spectatingCarIdx': target_car_idx,
                 'spectatingCarNum': target_car_num,
                 'spectatingDriverName': target_name,
@@ -2649,6 +2677,10 @@ class TelemetryBridge:
             session = {
                 'active': True,
                 'sid': sid,
+                'subsessionId': parsed_sub_id if parsed_sub_id > 0 else None,
+                'sessionNum': sub_session_num,
+                'sessionType': session_type,
+                'sessionKey': session_key,
                 'trackId': track_id,
                 'trackName': track_name,
                 'trackLength': track_len,
@@ -2721,6 +2753,10 @@ class TelemetryBridge:
                 self.log(f"iRacing Connection: {'Connected' if curr_conn else 'Disconnected'}")
                 if not curr_conn:
                     self.save_race_log()
+                    self.reset_session_telemetry_state()
+                    self._active_session_key = None
+                    self._offline_session_id = None
+                    self._offline_session_meta_key = None
                     self.send_local_post("/api/bridge/end_session", {})
                     try:
                         self.ir.shutdown()
@@ -2790,7 +2826,7 @@ class TelemetryBridge:
                             "rfTemp": float(self.get_safe('RFtempCL', 0.0)),
                             "lrTemp": float(self.get_safe('LRtempCL', 0.0)),
                             "rrTemp": float(self.get_safe('RRtempCL', 0.0)),
-                            "fuelLevel": float(telemetry.get('fuel', 0.0)),
+                            "fuelLevel": float(telemetry.get('fuel') or 0.0),
                             "trackTemp": float(telemetry.get('track_temp', 0.0)),
                             "airTemp": float(telemetry.get('air_temp', 0.0)),
                             "tyreCompound": int(self.get_safe('PlayerTireCompound', 0))
@@ -2845,56 +2881,58 @@ class TelemetryBridge:
                 else:
                     self.stop_timer = time.time()
                     
-                curr_lap = telemetry.get('lap', -1)
-                if self.last_processed_lap == -1 and curr_lap != -1:
-                    self.last_processed_lap = curr_lap
-                    self.current_lap_points = []
-                elif curr_lap > self.last_processed_lap and self.last_processed_lap != -1:
-                    self.stint_lap_count += 1
-                    
-                    # Log completed lap
-                    last_lap_time = self.get_safe('LapLastLapTime', -1.0)
-                    if last_lap_time > 0:
-                        self.log_completed_lap(self.last_processed_lap, last_lap_time, telemetry)
-                        
-                        # Upload high-density lap details for track analysis
-                        if self.has_cloud_auth() and self.current_lap_points:
-                            try:
-                                lap_num_str = str(self.last_processed_lap)
-                                # Resolve car name for player
-                                player_car = "Unknown Car"
+                is_player_frame = (not telemetry.get('isSpectating', False)) and bool(telemetry.get('isPlayerOnTrack', False))
+                curr_lap = telemetry.get('playerLap', -1) if is_player_frame else -1
+                if is_player_frame:
+                    if self.last_processed_lap == -1 and curr_lap != -1:
+                        self.last_processed_lap = curr_lap
+                        self.current_lap_points = []
+                    elif curr_lap > self.last_processed_lap and self.last_processed_lap != -1:
+                        self.stint_lap_count += 1
+
+                        # Log completed lap (only for active local player, never spectator)
+                        last_lap_time = self.get_safe('LapLastLapTime', -1.0)
+                        if last_lap_time > 0:
+                            self.log_completed_lap(self.last_processed_lap, last_lap_time, telemetry)
+
+                            # Upload high-density lap details for track analysis
+                            if self.has_cloud_auth() and self.current_lap_points:
                                 try:
-                                    driver_info = self.ir['DriverInfo']
-                                    my_idx = self.get_safe('PlayerCarIdx', -1)
-                                    if driver_info and 'Drivers' in driver_info:
-                                        for d in driver_info['Drivers']:
-                                            if d['CarIdx'] == my_idx:
-                                                player_car = d.get('CarScreenName', 'Unknown Car')
-                                                break
-                                except:
-                                    pass
+                                    lap_num_str = str(self.last_processed_lap)
+                                    # Resolve car name for player
+                                    player_car = "Unknown Car"
+                                    try:
+                                        driver_info = self.ir['DriverInfo']
+                                        my_idx = self.get_safe('PlayerCarIdx', -1)
+                                        if driver_info and 'Drivers' in driver_info:
+                                            for d in driver_info['Drivers']:
+                                                if d['CarIdx'] == my_idx:
+                                                    player_car = d.get('CarScreenName', 'Unknown Car')
+                                                    break
+                                    except:
+                                        pass
 
-                                lap_payload = {
-                                    'lap_num': self.last_processed_lap,
-                                    'lap_time': round(last_lap_time, 3),
-                                    'driver_name': self.config['driverName'],
-                                    'points': self.current_lap_points,
-                                    'timestamp': time.time(),
-                                    'track_name': session.get('trackName', 'Unknown Track'),
-                                    'track_id': session.get('trackId', 1),
-                                    'car_name': player_car
-                                }
-                                self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/laps/{lap_num_str}", lap_payload)
+                                    lap_payload = {
+                                        'lap_num': self.last_processed_lap,
+                                        'lap_time': round(last_lap_time, 3),
+                                        'driver_name': self.config['driverName'],
+                                        'points': self.current_lap_points,
+                                        'timestamp': time.time(),
+                                        'track_name': session.get('trackName', 'Unknown Track'),
+                                        'track_id': session.get('trackId', 1),
+                                        'car_name': player_car
+                                    }
+                                    self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/laps/{lap_num_str}", lap_payload)
 
-                                # Duplicate to 'best' if this matches best session lap
-                                best_lap_time = self.get_safe('LapBestLapTime', -1.0)
-                                if abs(last_lap_time - best_lap_time) < 0.05 or best_lap_time <= 0:
-                                    self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/best", lap_payload)
-                            except Exception as e:
-                                self.log(f"Failed to upload lap telemetry analysis: {e}")
-                                
-                    self.last_processed_lap = curr_lap
-                    self.current_lap_points = []
+                                    # Duplicate to 'best' if this matches best session lap
+                                    best_lap_time = self.get_safe('LapBestLapTime', -1.0)
+                                    if abs(last_lap_time - best_lap_time) < 0.05 or best_lap_time <= 0:
+                                        self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/best", lap_payload)
+                                except Exception as e:
+                                    self.log(f"Failed to upload lap telemetry analysis: {e}")
+
+                        self.last_processed_lap = curr_lap
+                        self.current_lap_points = []
                 
                 telemetry['stint_laps'] = self.stint_lap_count
                 telemetry['sid'] = session.get('sid', -1)
@@ -2950,14 +2988,33 @@ class TelemetryBridge:
             sleep_time = max(0, (1.0 / 120.0) - elapsed)
             time.sleep(sleep_time)
 
+    def reset_session_telemetry_state(self):
+        """Clears per-session lap, fuel, position, and pit trackers on disconnect or session transition."""
+        self.last_processed_lap = -1
+        self.current_lap_points = []
+        self.stint_lap_count = 0
+        self.is_on_track = False
+        self._in_pits_state = False
+        self.driver_fuel_trackers = {}
+        self.driver_last_valid_pos = {}
+        self.car_prev_progress = {}
+        self.fuel_history = []
+
     def check_session_init(self, sid, telemetry, session_data):
         if not sid or sid == -1:
             return
-            
-        if not hasattr(self, 'race_log') or self.race_log is None or self.race_log.get('session_info', {}).get('sid') != sid:
-            # If we had a previous session log, save it before starting a new one
+
+        session_key = session_data.get('sessionKey') or (
+            sid,
+            session_data.get('sessionNum', 0),
+            session_data.get('sessionType', 'Practice'),
+        )
+        if not hasattr(self, 'race_log') or self.race_log is None or getattr(self, '_active_session_key', None) != session_key:
+            # Finalize previous session log before resetting state and starting the next session
             if hasattr(self, 'race_log') and self.race_log is not None:
                 self.save_race_log()
+            self.reset_session_telemetry_state()
+            self._active_session_key = session_key
                 
             self.log(f"Starting new race log for Session ID: {sid}")
             
@@ -2982,16 +3039,15 @@ class TelemetryBridge:
                 "driverName": self.config['driverName']
             })
 
-            weekend_info = self.ir['WeekendInfo'] or {}
-            session_type = "Practice"
+            session_type = session_data.get('sessionType') or "Practice"
             try:
-                # Retrieve session type from YAML info
-                if weekend_info and 'SessionInfo' in self.ir.session_info_dict:
+                # Retrieve session type from YAML info if not already resolved
+                if session_type == "Practice" and weekend_info and hasattr(self.ir, 'session_info_dict') and 'SessionInfo' in self.ir.session_info_dict:
                     sessions = self.ir.session_info_dict['SessionInfo']['Sessions']
                     sub_session_num = self.get_safe('SessionNum', 0)
                     if sub_session_num < len(sessions):
                         session_type = sessions[sub_session_num].get('SessionType', 'Practice')
-            except Exception as e:
+            except Exception:
                 pass
                 
             self.race_log = {
@@ -2999,6 +3055,8 @@ class TelemetryBridge:
                 'machineId': self.config.get('machineId', ''),
                 'session_info': {
                     'sid': sid,
+                    'subsessionId': session_data.get('subsessionId'),
+                    'sessionNum': session_data.get('sessionNum', 0),
                     'trackId': session_data.get('trackId', 1),
                     'trackName': session_data.get('trackName', 'iRacing'),
                     'sessionType': session_type,
@@ -3019,8 +3077,8 @@ class TelemetryBridge:
                     'fuel_used': 0.0
                 }
             }
-            self.stint_start_lap = telemetry.get('lap', 1)
-            self.stint_start_fuel = telemetry.get('fuel', 0.0)
+            self.stint_start_lap = telemetry.get('playerLap', telemetry.get('lap', 1))
+            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0)
             self.stint_start_time = time.time()
             self.current_stint_laps = []
             self.active_driver_name = self.config['driverName']
@@ -3030,21 +3088,24 @@ class TelemetryBridge:
     def log_completed_lap(self, lap_num, lap_time, telemetry):
         if not hasattr(self, 'race_log') or self.race_log is None:
             return
+        if telemetry.get('isSpectating', False):
+            return
             
         # Avoid logging duplicate lap numbers
         if any(l['lap_num'] == lap_num for l in self.race_log['laps']):
             return
             
-        # Calculate fuel used on this lap
-        current_fuel = telemetry.get('fuel', 0.0)
+        # Calculate fuel used on this lap only when valid fuel telemetry is available
+        fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
+        current_fuel = float(telemetry.get('fuel') or 0.0) if fuel_valid else 0.0
         fuel_used = 0.0
-        if len(self.race_log['laps']) > 0:
-            prev_fuel = self.race_log['laps'][-1]['fuel_level']
-            # If we didn't pit/refuel
-            if prev_fuel > current_fuel:
-                fuel_used = prev_fuel - current_fuel
-        elif hasattr(self, 'stint_start_fuel') and self.stint_start_fuel > current_fuel:
-            fuel_used = self.stint_start_fuel - current_fuel
+        if fuel_valid:
+            if len(self.race_log['laps']) > 0:
+                prev_fuel = self.race_log['laps'][-1]['fuel_level']
+                if prev_fuel > current_fuel:
+                    fuel_used = prev_fuel - current_fuel
+            elif hasattr(self, 'stint_start_fuel') and self.stint_start_fuel > current_fuel:
+                fuel_used = self.stint_start_fuel - current_fuel
 
         car_setup_snap = self.get_car_setup_snapshot(force_refresh=True)
         if car_setup_snap:
@@ -3088,21 +3149,42 @@ class TelemetryBridge:
     def check_stint_transition(self, telemetry):
         if not hasattr(self, 'race_log') or self.race_log is None:
             return
-            
-        # Get current surface of player
+        if telemetry.get('isSpectating', False):
+            return
+
+        # Resolve player pit state: prefer CarIdxOnPitRoad, fall back to TrkLoc.in_pit_stall (1).
+        # TrkLoc enum: not_in_world=-1, off_track=0, in_pit_stall=1, aproaching_pits=2, on_track=3.
         my_idx = self.get_safe('PlayerCarIdx', -1)
+        if my_idx is None or my_idx < 0:
+            return
+
+        pit_road_arr = self.get_safe('CarIdxOnPitRoad', [])
         track_surface_arr = self.get_safe('CarIdxTrackSurface', [])
-        surface = track_surface_arr[my_idx] if (type(track_surface_arr) in (list, tuple) and my_idx < len(track_surface_arr)) else -1
-        in_pits = surface in (2, 3) # 2=stalls, 3=pit lane
-        
-        # If we entered pits, close current stint
-        if in_pits and len(self.current_stint_laps) > 0:
+
+        has_pit_road = type(pit_road_arr) in (list, tuple) and my_idx < len(pit_road_arr) and pit_road_arr[my_idx] is not None
+        has_surface = type(track_surface_arr) in (list, tuple) and my_idx < len(track_surface_arr) and track_surface_arr[my_idx] is not None
+
+        if not has_pit_road and not has_surface:
+            return
+
+        surface = int(track_surface_arr[my_idx]) if has_surface else -1
+        if has_surface and surface == -1:
+            return
+
+        if has_pit_road:
+            in_pits = bool(pit_road_arr[my_idx]) or (surface == 1)
+        else:
+            in_pits = (surface == 1)
+
+        prev_in_pits = getattr(self, '_in_pits_state', False)
+        self._in_pits_state = in_pits
+
+        if in_pits and not prev_in_pits and len(self.current_stint_laps) > 0:
             self.close_current_stint(reason="Pit Stop")
-            
-        # If we were in pits but are now back on track, start new stint
-        if not in_pits and len(self.current_stint_laps) == 0 and hasattr(self, 'stint_start_lap') and self.stint_start_lap == -1:
-            self.stint_start_lap = telemetry.get('lap', 1)
-            self.stint_start_fuel = telemetry.get('fuel', 0.0)
+
+        if not in_pits and prev_in_pits and hasattr(self, 'stint_start_lap') and self.stint_start_lap == -1:
+            self.stint_start_lap = telemetry.get('playerLap', telemetry.get('lap', 1))
+            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0) if telemetry.get('fuel_data_valid', True) else 0.0
             self.stint_start_time = time.time()
             
         # Check driver swap
