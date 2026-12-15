@@ -129,7 +129,7 @@ async function run() {
     const validSetupJob = (url) => ({
       uid: DRIVER_A,
       jobId: 'job_fs_1',
-      status: 'pending',
+      status: 'queued',
       downloadUrl: url,
       fileName: 'Spa_v1.sto',
       checksum: 'a'.repeat(64),
@@ -169,6 +169,7 @@ async function run() {
     await checkStorage('Driver A denied uploading to /reports', uploadBytes(stgRef(ctxA.storage(), 'reports/r.png'), stoBytes, { contentType: 'image/png' }), false);
     await checkStorage('Staging admin uploads image to /reports', uploadBytes(stgRef(ctxStageAdmin.storage(), 'reports/r.png'), stoBytes, { contentType: 'image/png' }), true);
 
+    console.log(`::notice::STAGING EMULATOR SUMMARY: FS ${fsPassed}/${fsTotal} | RTDB ${rtdbPassed}/${rtdbTotal} | Storage ${stgPassed}/${stgTotal}`);
     console.log(`STAGING EMULATOR SUMMARY: FS ${fsPassed}/${fsTotal} | RTDB ${rtdbPassed}/${rtdbTotal} | Storage ${stgPassed}/${stgTotal}`);
   } finally {
     await testEnv.cleanup();
@@ -176,6 +177,7 @@ async function run() {
 }
 
 run().catch((err) => {
+  console.log(`::error::Staging emulator test failed: ${err && err.message ? err.message : String(err)}`);
   console.error('Staging emulator security test failed:', err);
   process.exit(1);
 });
