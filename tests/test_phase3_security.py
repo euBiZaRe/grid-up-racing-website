@@ -295,7 +295,8 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
         self.assertIn('match /race_logs/{docId}', fs_rules)
         self.assertIn('function isValidRaceLog(data)', fs_rules)
         self.assertIn('request.resource.data.uid == request.auth.uid', fs_rules)
-        self.assertIn("areImmutableFieldsUnchanged(['uid'])", fs_rules)
+        self.assertIn("areImmutableFieldsUnchanged(['uid', 'machineId'])", fs_rules)
+        self.assertIn('allow read: if isAdmin() || (isVerifiedDriver() && resource.data.uid == request.auth.uid);', fs_rules)
 
         with open(os.path.join(root, 'database.rules.json'), 'r', encoding='utf-8') as f:
             rtdb_rules = json.load(f)

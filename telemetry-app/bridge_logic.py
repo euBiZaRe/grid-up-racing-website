@@ -264,6 +264,7 @@ class TelemetryBridge:
             "machineId": self.get_machine_id()
         }
         self.pairing_nonce = secrets.token_urlsafe(24)
+        self.pairing_pin = f"{secrets.randbelow(1000000):06d}"
         self.auth_state = "OK"
         self.auth_error_msg = ""
         self.pending_race_logs = {}
@@ -348,17 +349,27 @@ class TelemetryBridge:
         except Exception as e:
             self.log(f"Failed to load config: {e}")
 
+    @staticmethod
+    def _atomic_write_json(target_path, data, indent=2):
+        parent = os.path.dirname(target_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        tmp_path = f"{target_path}.tmp.{os.getpid()}.{threading.get_ident()}"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=indent)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_path, target_path)
+
     def save_config(self):
         try:
-            os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
             to_write = dict(self.config)
             for k in SENSITIVE_CONFIG_KEYS:
                 val = to_write.get(k)
                 if val and isinstance(val, str) and not val.startswith("dpapi:"):
                     if os.name == "nt":
                         to_write[k] = dpapi_encrypt(val)
-            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-                json.dump(to_write, f, indent=4)
+            self._atomic_write_json(CONFIG_FILE, to_write, indent=4)
         except Exception as e:
             self.log(f"Failed to save config: {e}")
 
@@ -369,14 +380,18 @@ class TelemetryBridge:
                     data = json.load(f)
                     if isinstance(data, dict):
                         self.pending_race_logs = data
-            except Exception:
+                        return
+            except Exception as e:
+                self.log(f"[Sync] Pending uploads file corrupted ({type(e).__name__}); preserving backup and scanning local race_logs.")
+                try:
+                    os.replace(PENDING_UPLOADS_FILE, PENDING_UPLOADS_FILE + ".corrupt")
+                except Exception:
+                    pass
                 self.pending_race_logs = {}
 
     def _save_pending_uploads(self):
         try:
-            os.makedirs(os.path.dirname(PENDING_UPLOADS_FILE), exist_ok=True)
-            with open(PENDING_UPLOADS_FILE, "w", encoding="utf-8") as f:
-                json.dump(self.pending_race_logs, f, indent=2)
+            self._atomic_write_json(PENDING_UPLOADS_FILE, self.pending_race_logs, indent=2)
         except Exception:
             pass
 
@@ -759,12 +774,12 @@ class TelemetryBridge:
             return {'mapValue': {'fields': {str(k): TelemetryBridge._to_firestore_value(v) for k, v in val.items()}}}
         return {'stringValue': str(val)}
 
-    def firestore_set_document(self, collection, doc_id, data, merge=False):
-        """Writes a Firestore document via Admin SDK if available, or authenticated Firestore REST API."""
+    def firestore_set_document_detailed(self, collection, doc_id, data, merge=False):
+        """Writes a Firestore document and returns (ok: bool, http_status: int)."""
         if self.has_firebase and self.db_fs:
             try:
                 self.db_fs.collection(collection).document(str(doc_id)).set(data, merge=merge)
-                return True
+                return True, 200
             except Exception:
                 pass
         fields = {str(k): self._to_firestore_value(v) for k, v in data.items()}
@@ -774,7 +789,7 @@ class TelemetryBridge:
             target_url = f"{base_url}?{mask}"
         else:
             target_url = base_url
-        ok, _, _ = self._http_request_with_retry(
+        ok, status, _ = self._http_request_with_retry(
             lambda _tok: target_url,
             method='PATCH',
             data_bytes=json.dumps({'fields': fields}).encode('utf-8'),
@@ -783,6 +798,10 @@ class TelemetryBridge:
             max_retries=2,
             use_bearer=True,
         )
+        return ok, status
+
+    def firestore_set_document(self, collection, doc_id, data, merge=False):
+        ok, _ = self.firestore_set_document_detailed(collection, doc_id, data, merge=merge)
         return ok
 
     # --- Dynamic Telemetry Channel Routing from Firestore ---
@@ -926,6 +945,16 @@ class TelemetryBridge:
                             self.wfile.write(json.dumps({'error': 'Invalid or missing pairing nonce'}).encode('utf-8'))
                             return
 
+                        req_pin = str(data.get('pin', '')).strip()
+                        if not req_pin or not secrets.compare_digest(req_pin, bridge_self.pairing_pin):
+                            bridge_self.log("[Pairing] Rejected /pair request with missing or invalid 6-digit Pairing PIN.")
+                            self.send_response(403)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({'error': 'Invalid or missing Pairing PIN'}).encode('utf-8'))
+                            return
+
                         driver_name = str(data.get('driverName', '')).strip()[:120]
                         stream_key = str(data.get('streamKey', '')).strip()[:128]
                         driver_uid = str(data.get('uid', '')).strip()[:128]
@@ -954,6 +983,7 @@ class TelemetryBridge:
                         bridge_self.auth_state = "OK"
                         bridge_self.auth_error_msg = ""
                         bridge_self.pairing_nonce = secrets.token_urlsafe(24)
+                        bridge_self.pairing_pin = f"{secrets.randbelow(1000000):06d}"
                         bridge_self.save_config()
                         bridge_self.log(f"[+] Paired via Web Portal! Driver: {driver_name or 'Driver'}")
 
@@ -982,7 +1012,7 @@ class TelemetryBridge:
         def run_server():
             try:
                 server = HTTPServer(('127.0.0.1', 9099), PairingHandler)
-                bridge_self.log("Local pairing listener active on http://127.0.0.1:9099 (Ready for 1-Click web pairing)")
+                bridge_self.log(f"Local pairing listener active on http://127.0.0.1:9099 | Pairing PIN: {bridge_self.pairing_pin}")
                 server.serve_forever()
             except Exception as e:
                 bridge_self.log(f"Pairing listener note: {e}")
@@ -2611,24 +2641,28 @@ class TelemetryBridge:
             
         log_file = os.path.join(logs_dir, f"session_{sid}.json")
         try:
-            with open(log_file, "w") as f:
-                json.dump(self.race_log, f, indent=4)
+            self._atomic_write_json(log_file, self.race_log, indent=4)
             self.log(f"Saved local race log to: {log_file}")
         except Exception as e:
             self.log(f"Failed to write local race log: {e}")
-            
-        # Upload to Firebase Firestore (queue locally if offline/unauthenticated)
+
+        # Upload to Firebase Firestore (queue locally with backoff/quarantine if failed)
         uploaded = False
+        status_code = 0
         if self.has_cloud_auth():
-            if self.firestore_set_document("race_logs", str(sid), self.race_log, merge=False):
+            uploaded, status_code = self.firestore_set_document_detailed("race_logs", str(sid), self.race_log, merge=False)
+            if uploaded:
                 self.log(f"Uploaded race log to Cloud Firestore collection 'race_logs' document ID: {sid}")
-                uploaded = True
             else:
-                self.log("Failed to upload race log to Firestore; queued for retry.")
+                self.log(f"Failed to upload race log to Firestore (HTTP {status_code}); queued.")
         if not uploaded:
+            is_perm = status_code in (400, 403)
             self.pending_race_logs[str(sid)] = {
                 'file': log_file,
-                'attempts': self.pending_race_logs.get(str(sid), {}).get('attempts', 0)
+                'attempts': 1 if not is_perm else 0,
+                'status': 'permanent_error' if is_perm else 'pending',
+                'last_status': status_code,
+                'next_retry_ts': 0 if is_perm else (time.time() + 30)
             }
             self._save_pending_uploads()
                 
@@ -2992,25 +3026,39 @@ class TelemetryBridge:
                             extra_fields={"online": True, "installer_active": True}
                         )
 
-                        # 1b. Flush any pending race logs saved while offline
+                        # 1b. Flush any pending race logs saved while offline (exponential backoff, quarantine 400/403)
+                        now_ts = time.time()
                         for p_sid in list(self.pending_race_logs.keys()):
                             entry = self.pending_race_logs[p_sid]
-                            if entry.get('attempts', 0) >= 5:
+                            if entry.get('status') == 'permanent_error':
+                                continue
+                            if now_ts < entry.get('next_retry_ts', 0):
                                 continue
                             p_file = entry.get('file')
                             if p_file and os.path.exists(p_file):
                                 try:
                                     with open(p_file, 'r', encoding='utf-8') as pf:
                                         p_data = json.load(pf)
-                                    if self.firestore_set_document("race_logs", str(p_sid), p_data, merge=False):
+                                    ok, st = self.firestore_set_document_detailed("race_logs", str(p_sid), p_data, merge=False)
+                                    if ok:
                                         self.log(f"[Sync] Uploaded queued race log {p_sid} to Firestore.")
                                         del self.pending_race_logs[p_sid]
                                         self._save_pending_uploads()
+                                    elif st in (400, 403):
+                                        entry['status'] = 'permanent_error'
+                                        entry['last_status'] = st
+                                        self.log(f"[Sync] Quarantined race log {p_sid} due to HTTP {st} permission/schema error.")
+                                        self._save_pending_uploads()
                                     else:
-                                        entry['attempts'] = entry.get('attempts', 0) + 1
+                                        att = entry.get('attempts', 0) + 1
+                                        entry['attempts'] = att
+                                        entry['last_status'] = st
+                                        entry['next_retry_ts'] = now_ts + min(1800, 30 * (2 ** min(att, 6)))
                                         self._save_pending_uploads()
                                 except Exception:
-                                    entry['attempts'] = entry.get('attempts', 0) + 1
+                                    att = entry.get('attempts', 0) + 1
+                                    entry['attempts'] = att
+                                    entry['next_retry_ts'] = now_ts + min(1800, 30 * (2 ** min(att, 6)))
                                     self._save_pending_uploads()
 
                         # 2. Check pending jobs for this machine

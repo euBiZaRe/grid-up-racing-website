@@ -1475,6 +1475,11 @@
                     throw new Error('Bridge did not return a valid pairing nonce');
                 }
 
+                const pairingPin = (window.prompt('Enter the 6-digit Pairing PIN shown in the GRiD UP Telemetry Recorder window:') || '').trim();
+                if (!pairingPin) {
+                    throw new Error('Pairing cancelled (Pairing PIN is required)');
+                }
+
                 const payload = {
                     uid: user.uid,
                     driverName: _currentDriverNameResolved || user.displayName || 'Driver',
@@ -1483,6 +1488,7 @@
                     idToken: idToken,
                     apiKey: apiKey,
                     nonce: pairingNonce,
+                    pin: pairingPin,
                     timestamp: Date.now()
                 };
 

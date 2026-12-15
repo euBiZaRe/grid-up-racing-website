@@ -148,11 +148,11 @@ rules_version = '2';
 // Collection: race_logs/{docId}
 //   - Session race logs written by telemetry-app/bridge_logic.py and read by race-report.html
 //   - Document ID: session ID (sid)
-//   - Read: verified GRiD UP drivers or admins (isTeamMember)
+//   - Read: owner (isVerifiedDriver() && resource.data.uid == auth.uid) or admin (isAdmin())
 //   - Create: isTeamMember; non-admin verified drivers must set uid == auth.uid
-//   - Update: admin, or verified driver owning the doc (resource.data.uid == auth.uid) with immutable uid
+//   - Update: admin, or verified driver owning the doc (resource.data.uid == auth.uid) with immutable uid, machineId
 //   - Delete: admin only
-//   - Fields: uid (string 1..128, immutable for non-admins), machineId (optional nullable string 1..128),
+//   - Fields: uid (string 1..128, immutable for non-admins), machineId (optional nullable string 1..128, immutable for non-admins),
 //             session_info (map <= 32 keys), car_setup (optional nullable map <= 100 keys),
 //             laps (list <= 1000), stints (list <= 100), events (list <= 500), summary (map <= 32 keys)
 // ===============================================================
@@ -1054,7 +1054,7 @@ service cloud.firestore {
     // ===============================================================
 
     match /race_logs/{docId} {
-      allow read: if isTeamMember();
+      allow read: if isAdmin() || (isVerifiedDriver() && resource.data.uid == request.auth.uid);
       allow create: if isTeamMember() && (
         (isAdmin() && isValidRaceLog(request.resource.data)) || (
           request.resource.data.uid == request.auth.uid &&
@@ -1066,7 +1066,7 @@ service cloud.firestore {
       ) || (
         isVerifiedDriver() &&
         resource.data.uid == request.auth.uid &&
-        areImmutableFieldsUnchanged(['uid']) &&
+        areImmutableFieldsUnchanged(['uid', 'machineId']) &&
         isValidRaceLog(request.resource.data)
       );
       allow delete: if isAdmin();
