@@ -9,6 +9,9 @@ import threading
 import hashlib
 import base64
 import re
+import secrets
+import ctypes
+import ctypes.wintypes
 import irsdk
 import math
 import webbrowser
@@ -33,7 +36,60 @@ if getattr(sys, 'frozen', False):
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
+APP_DATA_DIR = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'GRiD UP')
+CONFIG_FILE = os.path.join(APP_DATA_DIR, "config.json")
+LEGACY_CONFIG_FILE = os.path.join(BASE_DIR, "config.json")
+PENDING_UPLOADS_FILE = os.path.join(APP_DATA_DIR, "pending_uploads.json")
+SENSITIVE_CONFIG_KEYS = ("firebaseRefreshToken", "firebaseIdToken", "dashToken")
+
+
+class _DATA_BLOB(ctypes.Structure):
+    _fields_ = [
+        ("cbData", ctypes.wintypes.DWORD),
+        ("pbData", ctypes.POINTER(ctypes.c_ubyte)),
+    ]
+
+
+def dpapi_encrypt(plaintext):
+    """Encrypts sensitive text using Windows DPAPI (CurrentUser scope). Returns 'dpapi:<b64>'."""
+    if not plaintext:
+        return ""
+    raw = str(plaintext).encode("utf-8")
+    if os.name != "nt":
+        raise RuntimeError("Windows DPAPI encryption is only available on Windows")
+    crypt32 = ctypes.windll.crypt32
+    kernel32 = ctypes.windll.kernel32
+    in_blob = _DATA_BLOB(len(raw), (ctypes.c_ubyte * len(raw)).from_buffer_copy(raw))
+    out_blob = _DATA_BLOB()
+    if not crypt32.CryptProtectData(ctypes.byref(in_blob), "GRiD_UP_Token", None, None, None, 0x01, ctypes.byref(out_blob)):
+        raise OSError("CryptProtectData failed")
+    try:
+        encrypted = ctypes.string_at(out_blob.pbData, out_blob.cbData)
+        return "dpapi:" + base64.b64encode(encrypted).decode("ascii")
+    finally:
+        kernel32.LocalFree(out_blob.pbData)
+
+
+def dpapi_decrypt(stored_value):
+    """Decrypts 'dpapi:<b64>' using Windows DPAPI. Passes through legacy plaintext for migration."""
+    if not stored_value:
+        return ""
+    val = str(stored_value)
+    if not val.startswith("dpapi:"):
+        return val
+    if os.name != "nt":
+        raise RuntimeError("Windows DPAPI decryption is only available on Windows")
+    raw = base64.b64decode(val[6:].encode("ascii"))
+    crypt32 = ctypes.windll.crypt32
+    kernel32 = ctypes.windll.kernel32
+    in_blob = _DATA_BLOB(len(raw), (ctypes.c_ubyte * len(raw)).from_buffer_copy(raw))
+    out_blob = _DATA_BLOB()
+    if not crypt32.CryptUnprotectData(ctypes.byref(in_blob), None, None, None, None, 0x01, ctypes.byref(out_blob)):
+        raise OSError("CryptUnprotectData failed")
+    try:
+        return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
+    finally:
+        kernel32.LocalFree(out_blob.pbData)
 BRIDGE_VERSION = "2.1.6"
 RTDB_BASE_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 
@@ -207,7 +263,12 @@ class TelemetryBridge:
             "driverUid": "",
             "machineId": self.get_machine_id()
         }
+        self.pairing_nonce = secrets.token_urlsafe(24)
+        self.auth_state = "OK"
+        self.auth_error_msg = ""
+        self.pending_race_logs = {}
         self.load_config()
+        self._load_pending_uploads()
         
         self.has_firebase = False
         self.init_firebase()
@@ -252,20 +313,72 @@ class TelemetryBridge:
             return "standalone-bg-id"
 
     def load_config(self):
-        if os.path.exists(CONFIG_FILE):
-            try:
-                with open(CONFIG_FILE, "r") as f:
-                    data = json.load(f)
-                    self.config.update(data)
-            except Exception as e:
-                self.log(f"Failed to load config: {e}")
+        src_path = CONFIG_FILE if os.path.exists(CONFIG_FILE) else (LEGACY_CONFIG_FILE if os.path.exists(LEGACY_CONFIG_FILE) else None)
+        if not src_path:
+            return
+        migrating_legacy = (src_path == LEGACY_CONFIG_FILE)
+        needs_resave = migrating_legacy
+        try:
+            with open(src_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                for k, v in data.items():
+                    if k in SENSITIVE_CONFIG_KEYS and isinstance(v, str) and v:
+                        if v.startswith("dpapi:"):
+                            try:
+                                self.config[k] = dpapi_decrypt(v)
+                            except Exception:
+                                self.config[k] = ""
+                                self.log(f"[Security] Could not decrypt {k}; re-pairing may be required.")
+                        else:
+                            self.config[k] = v
+                            needs_resave = True
+                    else:
+                        self.config[k] = v
+            if needs_resave:
+                self.save_config()
+                if migrating_legacy:
+                    try:
+                        scrubbed = {k: v for k, v in data.items() if k not in SENSITIVE_CONFIG_KEYS}
+                        with open(LEGACY_CONFIG_FILE, "w", encoding="utf-8") as lf:
+                            json.dump(scrubbed, lf, indent=4)
+                        self.log(f"[Config] Migrated configuration to {CONFIG_FILE} and scrubbed legacy tokens.")
+                    except Exception:
+                        pass
+        except Exception as e:
+            self.log(f"Failed to load config: {e}")
 
     def save_config(self):
         try:
-            with open(CONFIG_FILE, "w") as f:
-                json.dump(self.config, f, indent=4)
+            os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
+            to_write = dict(self.config)
+            for k in SENSITIVE_CONFIG_KEYS:
+                val = to_write.get(k)
+                if val and isinstance(val, str) and not val.startswith("dpapi:"):
+                    if os.name == "nt":
+                        to_write[k] = dpapi_encrypt(val)
+            with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+                json.dump(to_write, f, indent=4)
         except Exception as e:
             self.log(f"Failed to save config: {e}")
+
+    def _load_pending_uploads(self):
+        if os.path.exists(PENDING_UPLOADS_FILE):
+            try:
+                with open(PENDING_UPLOADS_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                    if isinstance(data, dict):
+                        self.pending_race_logs = data
+            except Exception:
+                self.pending_race_logs = {}
+
+    def _save_pending_uploads(self):
+        try:
+            os.makedirs(os.path.dirname(PENDING_UPLOADS_FILE), exist_ok=True)
+            with open(PENDING_UPLOADS_FILE, "w", encoding="utf-8") as f:
+                json.dump(self.pending_race_logs, f, indent=2)
+        except Exception:
+            pass
 
     def init_firebase(self):
         # Security: Never load bundled Firebase Admin serviceAccountKey.json from desktop executables.
@@ -423,13 +536,29 @@ class TelemetryBridge:
             return False
 
     # --- Cloud Auth & RTDB/Firestore REST Helpers ---
-    def ensure_id_token(self):
+    def _handle_revoked_token(self, reason):
+        self.auth_state = "REPAIR_REQUIRED"
+        self.auth_error_msg = f"Cloud authentication expired or revoked ({reason}). Please click 'Pair Local Telemetry Bridge' in profile.html."
+        self._firebase_id_token = None
+        self._firebase_token_expiry = 0
+        self.config['firebaseIdToken'] = ""
+        self.config['firebaseRefreshToken'] = ""
+        self.save_config()
+        self.log(f"[Cloud Auth] {self.auth_error_msg}")
+        if getattr(self, 'status_callback', None):
+            try:
+                self.status_callback("auth_error", self.auth_error_msg)
+            except Exception:
+                pass
+
+    def ensure_id_token(self, force_refresh=False):
         """Returns a valid Firebase ID token using cached token or refreshToken exchange."""
         now = time.time()
-        cached_tok = getattr(self, '_firebase_id_token', None)
-        cached_exp = getattr(self, '_firebase_token_expiry', 0)
-        if cached_tok and now < (cached_exp - 60):
-            return cached_tok
+        if not force_refresh:
+            cached_tok = getattr(self, '_firebase_id_token', None)
+            cached_exp = getattr(self, '_firebase_token_expiry', 0)
+            if cached_tok and now < (cached_exp - 60):
+                return cached_tok
 
         refresh_tok = self.config.get('firebaseRefreshToken', '')
         api_key = self.config.get('firebaseApiKey', '')
@@ -452,30 +581,88 @@ class TelemetryBridge:
                     if id_tok:
                         self._firebase_id_token = id_tok
                         self._firebase_token_expiry = now + int(data.get('expires_in', 3600))
+                        self.auth_state = "OK"
+                        self.auth_error_msg = ""
                         new_refresh = data.get('refresh_token')
                         if new_refresh and new_refresh != refresh_tok:
                             self.config['firebaseRefreshToken'] = new_refresh
                             self.save_config()
                         return id_tok
-            except Exception:
-                pass
+            except urllib.error.HTTPError as he:
+                err_msg = ""
+                try:
+                    err_body = json.loads(he.read().decode('utf-8'))
+                    err_msg = str(err_body.get('error', {}).get('message', he.code))
+                except Exception:
+                    err_msg = f"HTTP {he.code}"
+                if he.code in (400, 401, 403) and any(k in err_msg.upper() for k in ("TOKEN_EXPIRED", "USER_DISABLED", "USER_NOT_FOUND", "INVALID_REFRESH_TOKEN", "REVOKED")):
+                    self._handle_revoked_token(err_msg)
+                else:
+                    self.log(f"[Cloud Auth] Token refresh failed (HTTP {he.code}: {err_msg})")
+            except Exception as e:
+                self.log(f"[Cloud Auth] Network error during token refresh: {type(e).__name__}")
 
-        fallback_tok = self.config.get('firebaseIdToken')
-        fallback_exp = self.config.get('firebaseIdTokenExpiry', 0)
-        if fallback_tok and now < fallback_exp:
-            return fallback_tok
+        if not force_refresh:
+            fallback_tok = self.config.get('firebaseIdToken')
+            fallback_exp = self.config.get('firebaseIdTokenExpiry', 0)
+            if fallback_tok and now < fallback_exp:
+                return fallback_tok
         return None
 
     def has_cloud_auth(self):
         return bool(self.has_firebase or self.ensure_id_token())
 
-    def _rtdb_url(self, path):
+    def _rtdb_url(self, path, token=None):
         clean_path = str(path).lstrip('/')
         url = f"{RTDB_BASE_URL}/{clean_path}.json"
-        tok = self.ensure_id_token()
+        tok = token if token is not None else self.ensure_id_token()
         if tok:
             url += f"?auth={urllib.parse.quote(tok)}"
         return url
+
+    def _http_request_with_retry(self, url_builder, method='GET', data_bytes=None, headers=None, timeout=3.0, max_retries=2, use_bearer=False):
+        """Executes an HTTP request with bounded retry on transient failures and structured 401/403 diagnostics."""
+        last_status = 0
+        for attempt in range(max_retries + 1):
+            tok = self.ensure_id_token(force_refresh=(attempt > 0 and last_status == 401))
+            if use_bearer and not tok:
+                return False, 401, None
+            url = url_builder(tok)
+            safe_path = url.split('?')[0]
+            req_headers = dict(headers or {})
+            if use_bearer and tok:
+                req_headers['Authorization'] = f'Bearer {tok}'
+            req = urllib.request.Request(url, data=data_bytes, headers=req_headers, method=method)
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as res:
+                    raw = res.read()
+                    return True, res.status, raw
+            except urllib.error.HTTPError as he:
+                last_status = he.code
+                if he.code == 401:
+                    self._firebase_id_token = None
+                    if attempt == 0 and self.config.get('firebaseRefreshToken'):
+                        continue
+                    self.log(f"[Cloud Auth] HTTP 401 Unauthorized on {method} {safe_path}")
+                    return False, 401, None
+                if he.code == 403:
+                    self.log(f"[Cloud Auth] HTTP 403 Permission Denied on {method} {safe_path}")
+                    return False, 403, None
+                if he.code == 400:
+                    self.log(f"[Cloud] HTTP 400 Bad Request on {method} {safe_path}")
+                    return False, 400, None
+                if he.code in (429, 500, 502, 503, 504) and attempt < max_retries:
+                    time.sleep(0.3 * (attempt + 1))
+                    continue
+                self.log(f"[Cloud] HTTP {he.code} on {method} {safe_path}")
+                return False, he.code, None
+            except (urllib.error.URLError, TimeoutError, OSError) as net_err:
+                if attempt < max_retries:
+                    time.sleep(0.3 * (attempt + 1))
+                    continue
+                self.log(f"[Cloud] Network error on {method} {safe_path}: {type(net_err).__name__}")
+                return False, 0, None
+        return False, last_status, None
 
     def send_rtdb_payload(self, path, payload):
         """Sends payload to Realtime Database via Admin SDK if initialized, or authenticated REST API."""
@@ -485,19 +672,16 @@ class TelemetryBridge:
                 return True
             except Exception:
                 pass
-        try:
-            url = self._rtdb_url(path)
-            data_bytes = json.dumps(payload).encode('utf-8')
-            req = urllib.request.Request(
-                url,
-                data=data_bytes,
-                headers={'Content-Type': 'application/json'},
-                method='PUT'
-            )
-            with urllib.request.urlopen(req, timeout=2.0):
-                return True
-        except Exception:
-            return False
+        data_bytes = json.dumps(payload).encode('utf-8')
+        ok, _, _ = self._http_request_with_retry(
+            lambda tok: self._rtdb_url(path, token=tok),
+            method='PUT',
+            data_bytes=data_bytes,
+            headers={'Content-Type': 'application/json'},
+            timeout=2.5,
+            max_retries=1,
+        )
+        return ok
 
     def rtdb_patch(self, path, payload):
         """Patches fields in Realtime Database via Admin SDK or authenticated REST API."""
@@ -507,19 +691,16 @@ class TelemetryBridge:
                 return True
             except Exception:
                 pass
-        try:
-            url = self._rtdb_url(path)
-            data_bytes = json.dumps(payload).encode('utf-8')
-            req = urllib.request.Request(
-                url,
-                data=data_bytes,
-                headers={'Content-Type': 'application/json'},
-                method='PATCH'
-            )
-            with urllib.request.urlopen(req, timeout=2.5):
-                return True
-        except Exception:
-            return False
+        data_bytes = json.dumps(payload).encode('utf-8')
+        ok, _, _ = self._http_request_with_retry(
+            lambda tok: self._rtdb_url(path, token=tok),
+            method='PATCH',
+            data_bytes=data_bytes,
+            headers={'Content-Type': 'application/json'},
+            timeout=2.5,
+            max_retries=1,
+        )
+        return ok
 
     def rtdb_get(self, path):
         """Reads a node from Realtime Database via Admin SDK or authenticated REST API."""
@@ -528,13 +709,37 @@ class TelemetryBridge:
                 return db.reference(path).get()
             except Exception:
                 pass
-        try:
-            url = self._rtdb_url(path)
-            req = urllib.request.Request(url, method='GET')
-            with urllib.request.urlopen(req, timeout=3.0) as res:
-                return json.loads(res.read().decode('utf-8'))
-        except Exception:
-            return None
+        ok, _, raw = self._http_request_with_retry(
+            lambda tok: self._rtdb_url(path, token=tok),
+            method='GET',
+            timeout=3.0,
+            max_retries=1,
+        )
+        if ok and raw:
+            try:
+                return json.loads(raw.decode('utf-8'))
+            except Exception:
+                return None
+        return None
+
+    def register_driver_machine(self, mid, driver_name, owner_uid, extra_fields=None):
+        """Safely registers or updates driver_registry/{mid} without overwriting another user's ownership."""
+        if not mid:
+            return False
+        existing = self.rtdb_get(f"driver_registry/{mid}")
+        if isinstance(existing, dict) and existing.get("ownerUid") and owner_uid and existing.get("ownerUid") != owner_uid:
+            self.log(f"[Driver Registry] Ownership conflict for machine {mid}: registered to another account.")
+            return False
+        payload = {
+            "name": driver_name or "GRiD UP Driver",
+            "machineId": mid,
+            "last_seen": int(time.time() * 1000),
+        }
+        if owner_uid:
+            payload["ownerUid"] = owner_uid
+        if isinstance(extra_fields, dict):
+            payload.update(extra_fields)
+        return self.rtdb_patch(f"driver_registry/{mid}", payload)
 
     @staticmethod
     def _to_firestore_value(val):
@@ -562,30 +767,23 @@ class TelemetryBridge:
                 return True
             except Exception:
                 pass
-        tok = self.ensure_id_token()
-        if not tok:
-            return False
-        try:
-            fields = {str(k): self._to_firestore_value(v) for k, v in data.items()}
-            base_url = f"https://firestore.googleapis.com/v1/projects/grid-up/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
-            if merge and data:
-                mask = "&".join(f"updateMask.fieldPaths={urllib.parse.quote(str(k))}" for k in data.keys())
-                url = f"{base_url}?{mask}"
-            else:
-                url = base_url
-            req = urllib.request.Request(
-                url,
-                data=json.dumps({'fields': fields}).encode('utf-8'),
-                headers={
-                    'Content-Type': 'application/json',
-                    'Authorization': f'Bearer {tok}'
-                },
-                method='PATCH'
-            )
-            with urllib.request.urlopen(req, timeout=4.0):
-                return True
-        except Exception:
-            return False
+        fields = {str(k): self._to_firestore_value(v) for k, v in data.items()}
+        base_url = f"https://firestore.googleapis.com/v1/projects/grid-up/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
+        if merge and data:
+            mask = "&".join(f"updateMask.fieldPaths={urllib.parse.quote(str(k))}" for k in data.keys())
+            target_url = f"{base_url}?{mask}"
+        else:
+            target_url = base_url
+        ok, _, _ = self._http_request_with_retry(
+            lambda _tok: target_url,
+            method='PATCH',
+            data_bytes=json.dumps({'fields': fields}).encode('utf-8'),
+            headers={'Content-Type': 'application/json'},
+            timeout=4.0,
+            max_retries=2,
+            use_bearer=True,
+        )
+        return ok
 
     # --- Dynamic Telemetry Channel Routing from Firestore ---
     def sync_telemetry_routing(self):
@@ -664,24 +862,35 @@ class TelemetryBridge:
                 self.end_headers()
 
             def do_GET(self):
-                origin = (self.headers.get('Origin') or '').strip()
                 allowed = self._get_allowed_origin()
-                if origin and not allowed:
+                if not allowed:
                     self.send_response(403)
+                    self.send_header('Content-Type', 'application/json')
                     self.end_headers()
+                    self.wfile.write(json.dumps({'error': 'Forbidden origin'}).encode('utf-8'))
                     return
-                self.send_response(200)
-                self._send_cors_headers(allowed)
-                self.send_header('Content-Type', 'application/json')
+                if self.path == '/nonce':
+                    self.send_response(200)
+                    self._send_cors_headers(allowed)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps({'nonce': bridge_self.pairing_nonce}).encode('utf-8'))
+                    return
+                if self.path == '/' or self.path == '/status':
+                    self.send_response(200)
+                    self._send_cors_headers(allowed)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    status_payload = {
+                        'status': 'online',
+                        'version': BRIDGE_VERSION,
+                        'paired': bool(bridge_self.config.get('driverUid')),
+                        'authState': getattr(bridge_self, 'auth_state', 'OK')
+                    }
+                    self.wfile.write(json.dumps(status_payload).encode('utf-8'))
+                    return
+                self.send_response(404)
                 self.end_headers()
-                status_payload = {
-                    'status': 'online',
-                    'version': BRIDGE_VERSION,
-                    'driverName': bridge_self.config.get('driverName', 'GRiD UP Driver'),
-                    'teamId': bridge_self.config.get('teamId', 'solo'),
-                    'streamKey': bridge_self.config.get('streamKey', '')
-                }
-                self.wfile.write(json.dumps(status_payload).encode('utf-8'))
 
             def do_POST(self):
                 if self.path == '/pair':
@@ -707,6 +916,16 @@ class TelemetryBridge:
                         if not isinstance(data, dict):
                             raise ValueError('Invalid JSON payload')
 
+                        req_nonce = str(data.get('nonce', '')).strip()
+                        if not req_nonce or not secrets.compare_digest(req_nonce, bridge_self.pairing_nonce):
+                            bridge_self.log("[Pairing] Rejected /pair request with missing or invalid one-time nonce.")
+                            self.send_response(403)
+                            self._send_cors_headers(allowed)
+                            self.send_header('Content-Type', 'application/json')
+                            self.end_headers()
+                            self.wfile.write(json.dumps({'error': 'Invalid or missing pairing nonce'}).encode('utf-8'))
+                            return
+
                         driver_name = str(data.get('driverName', '')).strip()[:120]
                         stream_key = str(data.get('streamKey', '')).strip()[:128]
                         driver_uid = str(data.get('uid', '')).strip()[:128]
@@ -714,12 +933,14 @@ class TelemetryBridge:
                         id_token = str(data.get('idToken', '')).strip()
                         api_key = str(data.get('apiKey', '')).strip()
 
+                        if not driver_uid:
+                            raise ValueError('Missing uid')
+
                         if driver_name:
                             bridge_self.config['driverName'] = driver_name
                         if stream_key:
                             bridge_self.config['streamKey'] = stream_key
-                        if driver_uid:
-                            bridge_self.config['driverUid'] = driver_uid
+                        bridge_self.config['driverUid'] = driver_uid
                         if refresh_token:
                             bridge_self.config['firebaseRefreshToken'] = refresh_token
                         if api_key:
@@ -730,8 +951,11 @@ class TelemetryBridge:
                             bridge_self._firebase_id_token = id_token
                             bridge_self._firebase_token_expiry = time.time() + 3300
 
+                        bridge_self.auth_state = "OK"
+                        bridge_self.auth_error_msg = ""
+                        bridge_self.pairing_nonce = secrets.token_urlsafe(24)
                         bridge_self.save_config()
-                        bridge_self.log(f"[+] Paired via Web Portal! Driver: {driver_name} | Key: {stream_key}")
+                        bridge_self.log(f"[+] Paired via Web Portal! Driver: {driver_name or 'Driver'}")
 
                         # Trigger immediate routing check with new driver name
                         threading.Thread(target=bridge_self.sync_telemetry_routing, daemon=True).start()
@@ -917,7 +1141,7 @@ class TelemetryBridge:
             self.save_config()
             self.log(f"Driver Name Locked: {self.config['driverName']}")
             if self.has_cloud_auth() and name != "GRiD UP Driver":
-                if self.send_rtdb_payload(f"driver_registry/{self.config['machineId']}/name", name):
+                if self.register_driver_machine(self.config.get('machineId'), name, self.config.get('driverUid', '')):
                     self.log("Driver Name updated in Cloud registry.")
                 else:
                     self.log("Failed to save driver name to Cloud.")
@@ -2194,6 +2418,8 @@ class TelemetryBridge:
                 pass
                 
             self.race_log = {
+                'uid': self.config.get('driverUid', ''),
+                'machineId': self.config.get('machineId', ''),
                 'session_info': {
                     'sid': sid,
                     'trackId': session_data.get('trackId', 1),
@@ -2391,12 +2617,20 @@ class TelemetryBridge:
         except Exception as e:
             self.log(f"Failed to write local race log: {e}")
             
-        # Upload to Firebase Firestore
+        # Upload to Firebase Firestore (queue locally if offline/unauthenticated)
+        uploaded = False
         if self.has_cloud_auth():
             if self.firestore_set_document("race_logs", str(sid), self.race_log, merge=False):
                 self.log(f"Uploaded race log to Cloud Firestore collection 'race_logs' document ID: {sid}")
+                uploaded = True
             else:
-                self.log("Failed to upload race log to Firestore.")
+                self.log("Failed to upload race log to Firestore; queued for retry.")
+        if not uploaded:
+            self.pending_race_logs[str(sid)] = {
+                'file': log_file,
+                'attempts': self.pending_race_logs.get(str(sid), {}).get('attempts', 0)
+            }
+            self._save_pending_uploads()
                 
         self.race_log = None
 
@@ -2750,17 +2984,34 @@ class TelemetryBridge:
             while self.running and getattr(self, 'setup_installer_running', False):
                 if self.has_cloud_auth():
                     try:
-                        # 1. Announce presence to driver_registry
-                        reg_payload = {
-                            "online": True,
-                            "last_seen": int(time.time() * 1000),
-                            "installer_active": True,
-                            "name": self.config.get("driverName", "GRiD UP Driver"),
-                            "machineId": mid
-                        }
-                        if self.config.get("driverUid"):
-                            reg_payload["ownerUid"] = self.config["driverUid"]
-                        self.rtdb_patch(f"driver_registry/{mid}", reg_payload)
+                        # 1. Announce presence to driver_registry (with ownership protection)
+                        self.register_driver_machine(
+                            mid,
+                            self.config.get("driverName", "GRiD UP Driver"),
+                            self.config.get("driverUid", ""),
+                            extra_fields={"online": True, "installer_active": True}
+                        )
+
+                        # 1b. Flush any pending race logs saved while offline
+                        for p_sid in list(self.pending_race_logs.keys()):
+                            entry = self.pending_race_logs[p_sid]
+                            if entry.get('attempts', 0) >= 5:
+                                continue
+                            p_file = entry.get('file')
+                            if p_file and os.path.exists(p_file):
+                                try:
+                                    with open(p_file, 'r', encoding='utf-8') as pf:
+                                        p_data = json.load(pf)
+                                    if self.firestore_set_document("race_logs", str(p_sid), p_data, merge=False):
+                                        self.log(f"[Sync] Uploaded queued race log {p_sid} to Firestore.")
+                                        del self.pending_race_logs[p_sid]
+                                        self._save_pending_uploads()
+                                    else:
+                                        entry['attempts'] = entry.get('attempts', 0) + 1
+                                        self._save_pending_uploads()
+                                except Exception:
+                                    entry['attempts'] = entry.get('attempts', 0) + 1
+                                    self._save_pending_uploads()
 
                         # 2. Check pending jobs for this machine
                         jobs_snap = self.rtdb_get(f"setup_jobs/{mid}")

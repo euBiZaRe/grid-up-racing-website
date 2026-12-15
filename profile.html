@@ -1457,18 +1457,35 @@
             try { idToken = await user.getIdToken(); } catch (e) {}
             const apiKey = (typeof firebase !== 'undefined' && firebase.app && firebase.app().options) ? (firebase.app().options.apiKey || '') : '';
 
-            const payload = {
-                uid: user.uid,
-                driverName: _currentDriverNameResolved || user.displayName || 'Driver',
-                streamKey: _currentDriverStreamKey,
-                refreshToken: user.refreshToken || '',
-                idToken: idToken,
-                apiKey: apiKey,
-                timestamp: Date.now()
-            };
-
             // Attempt local loopback handshake on port 9099 (Telemetry Bridge pairing port)
             try {
+                const nonceCtrl = new AbortController();
+                const nonceTimer = setTimeout(() => nonceCtrl.abort(), 2500);
+                const nonceResp = await fetch('http://127.0.0.1:9099/nonce', {
+                    method: 'GET',
+                    signal: nonceCtrl.signal
+                });
+                clearTimeout(nonceTimer);
+                if (!nonceResp.ok) {
+                    throw new Error(`Pairing nonce request failed (${nonceResp.status})`);
+                }
+                const nonceData = await nonceResp.json();
+                const pairingNonce = nonceData && nonceData.nonce ? String(nonceData.nonce) : '';
+                if (!pairingNonce) {
+                    throw new Error('Bridge did not return a valid pairing nonce');
+                }
+
+                const payload = {
+                    uid: user.uid,
+                    driverName: _currentDriverNameResolved || user.displayName || 'Driver',
+                    streamKey: _currentDriverStreamKey,
+                    refreshToken: user.refreshToken || '',
+                    idToken: idToken,
+                    apiKey: apiKey,
+                    nonce: pairingNonce,
+                    timestamp: Date.now()
+                };
+
                 const controller = new AbortController();
                 const timeoutId = setTimeout(() => controller.abort(), 3500);
 

@@ -144,6 +144,17 @@ rules_version = '2';
 //   - Private /driver-data analytics platform event records
 //   - Read: verified GRiD UP drivers (isVerifiedDriver) or admins (isAdmin)
 //   - Create/Update/Delete: strictly restricted to admins (isAdmin)
+//
+// Collection: race_logs/{docId}
+//   - Session race logs written by telemetry-app/bridge_logic.py and read by race-report.html
+//   - Document ID: session ID (sid)
+//   - Read: verified GRiD UP drivers or admins (isTeamMember)
+//   - Create: isTeamMember; non-admin verified drivers must set uid == auth.uid
+//   - Update: admin, or verified driver owning the doc (resource.data.uid == auth.uid) with immutable uid
+//   - Delete: admin only
+//   - Fields: uid (string 1..128, immutable for non-admins), machineId (optional nullable string 1..128),
+//             session_info (map <= 32 keys), car_setup (optional nullable map <= 100 keys),
+//             laps (list <= 1000), stints (list <= 100), events (list <= 500), summary (map <= 32 keys)
 // ===============================================================
 
 service cloud.firestore {
@@ -678,6 +689,21 @@ service cloud.firestore {
         isOptionalTimestamp(data, 'timestamp');
     }
 
+    function isValidRaceLog(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'machineId', 'session_info', 'car_setup',
+          'laps', 'stints', 'events', 'summary'
+        ]) &&
+        'uid' in data && isNonEmptyString(data.uid, 128) &&
+        (!('machineId' in data) || data.machineId == null || isNonEmptyString(data.machineId, 128)) &&
+        'session_info' in data && data.session_info is map && data.session_info.keys().size() <= 32 &&
+        (!('car_setup' in data) || data.car_setup == null || (data.car_setup is map && data.car_setup.keys().size() <= 100)) &&
+        'laps' in data && data.laps is list && data.laps.size() <= 1000 &&
+        'stints' in data && data.stints is list && data.stints.size() <= 100 &&
+        'events' in data && data.events is list && data.events.size() <= 500 &&
+        'summary' in data && data.summary is map && data.summary.keys().size() <= 32;
+    }
+
     // ===============================================================
     // System Settings & Maintenance Mode
     // ===============================================================
@@ -1021,6 +1047,29 @@ service cloud.firestore {
     match /driver_analytics_events/{docId} {
       allow read: if isAdmin() || isVerifiedDriver();
       allow create, update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Telemetry Bridge Race Logs
+    // ===============================================================
+
+    match /race_logs/{docId} {
+      allow read: if isTeamMember();
+      allow create: if isTeamMember() && (
+        (isAdmin() && isValidRaceLog(request.resource.data)) || (
+          request.resource.data.uid == request.auth.uid &&
+          isValidRaceLog(request.resource.data)
+        )
+      );
+      allow update: if (
+        isAdmin() && isValidRaceLog(request.resource.data)
+      ) || (
+        isVerifiedDriver() &&
+        resource.data.uid == request.auth.uid &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        isValidRaceLog(request.resource.data)
+      );
+      allow delete: if isAdmin();
     }
 
     // ===============================================================
