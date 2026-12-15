@@ -97,7 +97,78 @@ def dpapi_decrypt(stored_value):
     finally:
         kernel32.LocalFree(out_blob.pbData)
 BRIDGE_VERSION = "2.1.6"
-RTDB_BASE_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
+PROD_PROJECT_ID = "grid-up"
+PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
+PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
+RTDB_BASE_URL = PROD_RTDB_URL
+
+
+def is_staging_runtime():
+    """Returns True when running as a dedicated TEST/STAGING build or with --staging."""
+    exe_name = os.path.basename(sys.executable).upper() if getattr(sys, 'frozen', False) else ""
+    return (
+        "--staging" in sys.argv
+        or os.environ.get("GRIDUP_TEST_BUILD") == "1"
+        or os.path.exists(os.path.join(BASE_DIR, "staging_config.json"))
+        or "_TEST" in exe_name
+        or "STAGING" in exe_name
+    )
+
+
+def resolve_firebase_environment(staging_mode=None, base_dir=None, environ=None):
+    """Resolves Firebase endpoints with fail-closed staging isolation (never falls back to production)."""
+    env_map = environ if environ is not None else os.environ
+    bdir = base_dir if base_dir is not None else BASE_DIR
+    staging = is_staging_runtime() if staging_mode is None else bool(staging_mode)
+
+    if not staging:
+        return {
+            "mode": "production",
+            "project_id": PROD_PROJECT_ID,
+            "rtdb_url": PROD_RTDB_URL,
+            "storage_buckets": PROD_STORAGE_BUCKETS,
+            "app_data_dir_name": "GRiD UP",
+        }
+
+    cfg_path = os.path.join(bdir, "staging_config.json")
+    file_cfg = {}
+    if os.path.exists(cfg_path):
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                file_cfg = loaded
+
+    project_id = str(env_map.get("GRIDUP_STAGING_PROJECT_ID") or file_cfg.get("projectId") or "").strip()
+    rtdb_url = str(env_map.get("GRIDUP_STAGING_RTDB_URL") or file_cfg.get("rtdbUrl") or "").strip().rstrip("/")
+    bucket = str(env_map.get("GRIDUP_STAGING_STORAGE_BUCKET") or file_cfg.get("storageBucket") or "").strip().lower()
+
+    if not project_id or not rtdb_url:
+        raise RuntimeError(
+            "Staging/TEST build requires explicit staging_config.json or "
+            "GRIDUP_STAGING_PROJECT_ID + GRIDUP_STAGING_RTDB_URL (production fallback is disabled)."
+        )
+
+    parsed_rtdb = urllib.parse.urlparse(rtdb_url)
+    if parsed_rtdb.scheme != "https" or not parsed_rtdb.netloc:
+        raise RuntimeError("Invalid staging RTDB URL: must be a valid https:// URL.")
+
+    rtdb_l = rtdb_url.lower()
+    if (
+        project_id.lower() == PROD_PROJECT_ID
+        or "grid-up-racedash" in rtdb_l
+        or PROD_RTDB_URL.lower() in rtdb_l
+        or any(pb in bucket for pb in PROD_STORAGE_BUCKETS)
+    ):
+        raise RuntimeError("SECURITY VIOLATION: Staging/TEST build cannot target production Firebase endpoints.")
+
+    buckets = (bucket,) if bucket else (f"{project_id.lower()}.firebasestorage.app", f"{project_id.lower()}.appspot.com")
+    return {
+        "mode": "staging",
+        "project_id": project_id,
+        "rtdb_url": rtdb_url,
+        "storage_buckets": buckets,
+        "app_data_dir_name": "GRiD UP Staging",
+    }
 
 # Optional shared secret for the local dashboard gateway. Never hardcode it: set the DASH_TOKEN
 # environment variable (same value on the gateway) or "dashToken" in config.json.
@@ -254,6 +325,20 @@ class TelemetryBridge:
         self.status_callback = status_callback
         self.ir = irsdk.IRSDK()
         self.running = False
+        self.fb_env = resolve_firebase_environment()
+        self.is_staging_build = (self.fb_env["mode"] == "staging")
+        self.firebase_project_id = self.fb_env["project_id"]
+        self.rtdb_base_url = self.fb_env["rtdb_url"]
+        self.storage_buckets = self.fb_env["storage_buckets"]
+        if self.is_staging_build:
+            global APP_DATA_DIR, CONFIG_FILE, PENDING_UPLOADS_FILE, UPLOADED_SESSIONS_FILE, RACE_LOGS_DIR
+            APP_DATA_DIR = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), self.fb_env["app_data_dir_name"])
+            CONFIG_FILE = os.path.join(APP_DATA_DIR, "config.json")
+            PENDING_UPLOADS_FILE = os.path.join(APP_DATA_DIR, "pending_uploads.json")
+            UPLOADED_SESSIONS_FILE = os.path.join(APP_DATA_DIR, "uploaded_sessions.json")
+            RACE_LOGS_DIR = os.path.join(APP_DATA_DIR, "race_logs")
+            self.log(f"[Env] Running in STAGING mode | Project: {self.firebase_project_id}")
+
         self.clients = set()
         self.clients_lock = threading.Lock()
         
@@ -766,7 +851,8 @@ class TelemetryBridge:
 
     def _rtdb_url(self, path, token=None):
         clean_path = str(path).lstrip('/')
-        url = f"{RTDB_BASE_URL}/{clean_path}.json"
+        base_rtdb = getattr(self, "rtdb_base_url", PROD_RTDB_URL)
+        url = f"{base_rtdb}/{clean_path}.json"
         tok = token if token is not None else self.ensure_id_token()
         if tok:
             url += f"?auth={urllib.parse.quote(tok)}"
@@ -920,7 +1006,8 @@ class TelemetryBridge:
             except Exception:
                 pass
         fields = {str(k): self._to_firestore_value(v) for k, v in data.items()}
-        base_url = f"https://firestore.googleapis.com/v1/projects/grid-up/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
+        proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
+        base_url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
         if merge and data:
             mask = "&".join(f"updateMask.fieldPaths={urllib.parse.quote(str(k))}" for k in data.keys())
             target_url = f"{base_url}?{mask}"
@@ -945,7 +1032,8 @@ class TelemetryBridge:
     def sync_telemetry_routing(self):
         """Checks Firestore settings/telemetry_routing and dynamically sets destination teamId."""
         try:
-            url = "https://firestore.googleapis.com/v1/projects/grid-up/databases/(default)/documents/settings/telemetry_routing"
+            proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
+            url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/settings/telemetry_routing"
             req = urllib.request.Request(url, headers={'User-Agent': f'GRiDUP-Bridge/{BRIDGE_VERSION}'})
             with urllib.request.urlopen(req, timeout=3.0) as res:
                 if res.status == 200:
@@ -1125,6 +1213,8 @@ class TelemetryBridge:
                     status_payload = {
                         'status': 'online',
                         'version': BRIDGE_VERSION,
+                        'buildMode': 'staging' if getattr(bridge_self, 'is_staging_build', False) else 'production',
+                        'firebaseProject': getattr(bridge_self, 'firebase_project_id', PROD_PROJECT_ID),
                         'paired': bool(bridge_self.config.get('driverUid')),
                         'authState': getattr(bridge_self, 'auth_state', 'OK')
                     }
@@ -3202,7 +3292,8 @@ class TelemetryBridge:
             if hostname_lower not in allowed_hosts:
                 return False
             path_lower = (parsed.path or '').lower()
-            if 'grid-up.firebasestorage.app' not in path_lower and 'grid-up.appspot.com' not in path_lower:
+            allowed_buckets = getattr(self, 'storage_buckets', PROD_STORAGE_BUCKETS)
+            if not any(b in path_lower for b in allowed_buckets):
                 return False
 
             # Strict DNS resolution and private network check (SSRF / DNS rebinding prevention)
@@ -3420,7 +3511,7 @@ class GridUpTelemetryTray:
         console_action = "Hide Console Window" if self.console_visible else "Show Console Window"
 
         return pystray.Menu(
-            pystray.MenuItem(f"GRiD UP Telemetry (v{BRIDGE_VERSION})", lambda: None, enabled=False),
+            pystray.MenuItem(f"GRiD UP Telemetry (v{BRIDGE_VERSION})" + (f" [STAGING: {getattr(self.bridge, 'firebase_project_id', '')}]" if getattr(self.bridge, 'is_staging_build', False) else ""), lambda: None, enabled=False),
             pystray.MenuItem(status_text, lambda: None, enabled=False),
             pystray.MenuItem(f"Driver: {driver_name}", lambda: None, enabled=False),
             pystray.MenuItem(f"Team: {team_id}", lambda: None, enabled=False),
@@ -3556,7 +3647,17 @@ if __name__ == "__main__":
     print(f"   Version:    {BRIDGE_VERSION}")
     print("=" * 65)
 
-    bridge = TelemetryBridge()
+    try:
+        bridge = TelemetryBridge()
+    except Exception as startup_err:
+        err_txt = f"GRiD UP Telemetry failed to start:\n\n{startup_err}"
+        print(f"[FATAL] {startup_err}")
+        if sys.platform == "win32":
+            try:
+                ctypes.windll.user32.MessageBoxW(0, err_txt, "GRiD UP Telemetry - Configuration Error", 0x10 | 0x40000)
+            except Exception:
+                pass
+        sys.exit(1)
     print("[+] Ready for iRacing simulator connection...")
     print("[*] WebSocket server: ws://127.0.0.1:23099")
     print("[*] Local Web Pairing: http://127.0.0.1:9099")

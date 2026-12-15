@@ -465,5 +465,78 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
         for code in ['COOLDOWN_ACTIVE', 'REPLACEMENT_TIMEOUT', 'APPROVAL_IN_PROGRESS', 'PIN_EXPIRED', 'INVALID_PIN', 'INVALID_NONCE', 'REPLACEMENT_DECLINED']:
             self.assertIn(code, html)
 
+
+class TestPhase381StagingIsolation(unittest.TestCase):
+    def test_staging_requires_explicit_config_and_rejects_production(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            # Missing staging config -> fail closed
+            with self.assertRaises(RuntimeError):
+                bridge_logic.resolve_firebase_environment(staging_mode=True, base_dir=tmpdir, environ={})
+
+            # Production projectId rejected in staging mode
+            with self.assertRaises(RuntimeError):
+                bridge_logic.resolve_firebase_environment(
+                    staging_mode=True,
+                    base_dir=tmpdir,
+                    environ={
+                        'GRIDUP_STAGING_PROJECT_ID': 'grid-up',
+                        'GRIDUP_STAGING_RTDB_URL': 'https://gridup-staging-default-rtdb.europe-west1.firebasedatabase.app',
+                    },
+                )
+
+            # Production RTDB URL rejected in staging mode
+            with self.assertRaises(RuntimeError):
+                bridge_logic.resolve_firebase_environment(
+                    staging_mode=True,
+                    base_dir=tmpdir,
+                    environ={
+                        'GRIDUP_STAGING_PROJECT_ID': 'gridup-staging',
+                        'GRIDUP_STAGING_RTDB_URL': bridge_logic.PROD_RTDB_URL,
+                    },
+                )
+
+            # Valid staging_config.json works and isolates AppData dir
+            with open(os.path.join(tmpdir, 'staging_config.json'), 'w', encoding='utf-8') as f:
+                json.dump({
+                    'projectId': 'gridup-staging',
+                    'rtdbUrl': 'https://gridup-staging-default-rtdb.europe-west1.firebasedatabase.app',
+                    'storageBucket': 'gridup-staging.firebasestorage.app',
+                }, f)
+
+            env_cfg = bridge_logic.resolve_firebase_environment(staging_mode=True, base_dir=tmpdir, environ={})
+            self.assertEqual(env_cfg['mode'], 'staging')
+            self.assertEqual(env_cfg['project_id'], 'gridup-staging')
+            self.assertEqual(env_cfg['app_data_dir_name'], 'GRiD UP Staging')
+
+    def test_staging_bridge_endpoints_reject_prod_storage(self):
+        b = object.__new__(bridge_logic.TelemetryBridge)
+        b.has_firebase = False
+        b.db_fs = None
+        b.is_staging_build = True
+        b.firebase_project_id = 'gridup-staging'
+        b.rtdb_base_url = 'https://gridup-staging-default-rtdb.europe-west1.firebasedatabase.app'
+        b.storage_buckets = ('gridup-staging.firebasestorage.app',)
+        b._firebase_id_token = 'tok-staging'
+        b._firebase_token_expiry = 9999999999
+        b.config = {}
+
+        rtdb_url = b._rtdb_url('teams/solo/streams/s1')
+        self.assertTrue(rtdb_url.startswith('https://gridup-staging-default-rtdb.europe-west1.firebasedatabase.app/'))
+        self.assertNotIn('grid-up-racedash', rtdb_url)
+
+        # Production Firebase Storage URL must be rejected by staging build
+        self.assertFalse(b.is_safe_download_url('https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/x.sto'))
+
+        # Staging Firestore URL used on REST write
+        captured_urls = []
+        def fake_retry(url_builder, **kwargs):
+            captured_urls.append(url_builder('tok-staging'))
+            return True, 200, b'{}'
+        b._http_request_with_retry = fake_retry
+        ok, st = b.firestore_set_document_detailed('race_logs', '101', {'uid': 'u1'})
+        self.assertTrue(ok)
+        self.assertIn('/projects/gridup-staging/', captured_urls[0])
+        self.assertNotIn('/projects/grid-up/', captured_urls[0])
+
 if __name__ == '__main__':
     unittest.main()
