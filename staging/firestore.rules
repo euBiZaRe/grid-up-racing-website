@@ -1,0 +1,1123 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: settings/{docId}
+//   - settings/maintenance: public read, admin write
+//   - settings/telemetry_routing: public read, admin write
+//   - settings/admins: authenticated read (required by js/auth.js), hardcoded-admin write
+//   - settings/{other}: admin read/write
+//
+// Collection: users/{userId}
+//   - Contains profile & PII (email, driverName, discordName, iracingId, social URLs, customAvatarUrl, etc.)
+//   - Allowed fields: discordName, driverName, photoURL, customAvatarUrl, email, iracingId,
+//                     g61Url, driverClass, twitchUrl, tiktokUrl, youtubeUrl, age, country,
+//                     favCar, favTrack, advice, lastSeen, lastUpdated, isAdmin, role,
+//                     iracingCustomerId, streamKey, machineId, teamId
+//   - Read: owner or admin only (prevents PII scraping)
+//   - Create/Update: owner or admin with strict schema + URL validation;
+//                    isAdmin & role strictly restricted to hardcoded admins
+//
+// Collection: public_profiles/{driverName}
+//   - Public zero-PII driver bio profiles displayed on public drivers/*.html pages
+//   - Document ID: driverName (1..120 chars, no '/')
+//   - Allowed fields (strictly non-PII): driverName (optional nullable string <= 120, no '/'),
+//                     age (optional nullable string <= 16 or int 0..120),
+//                     country (optional nullable string <= 100),
+//                     favCar (optional nullable string <= 120),
+//                     favTrack (optional nullable string <= 120),
+//                     advice (optional nullable string <= 1000),
+//                     customAvatarUrl (optional nullable https:// or safe base64 image <= 200000),
+//                     verified (optional bool), lastUpdated (optional timestamp)
+//   - Read: public (zero PII)
+//   - Create/Update: admin or authenticated driver with verified claims/{driverName}
+//   - Delete: admin only
+//
+// Collection: claims/{claimId}
+//   - Document ID: driver name (1..120 chars)
+//   - Fields: discordId (string, == auth.uid), discordName (string <= 120),
+//             driverIdentity (string <= 120), avatar (https:// URL or empty, <= 2048),
+//             iracingId (string 1..32), status ('pending'), timestamp (timestamp)
+//   - Read: get allowed for authenticated users (checkClaimStatus);
+//           list restricted to admins or docs where discordId == auth.uid
+//
+// Collection: race_lineups/{eventId}/teams/{teamId}/messages/{msgId}
+//   - Access: verified GRiD UP drivers or admins only
+//   - Fields: uid (string, == auth.uid), senderUid (optional string, == auth.uid),
+//             author (optional string <= 100), text (string 1..2000), timestamp (timestamp)
+//
+// Collection: race_lineups/{eventId}/teams/{teamId}/setups/{setupId} & setups/{setupId}
+//   - Access: verified GRiD UP drivers or admins only
+//   - Fields: uploaderUid (string, == auth.uid on create, immutable on update),
+//             authorUid (optional string, immutable on update),
+//             isApprovedForEvent (bool, false on non-admin create, immutable on non-admin update),
+//             isArchived (bool, false on non-admin create, immutable on non-admin update),
+//             name (string 1..150), car (string 1..120), track (string 1..120),
+//             fileName (string 1..255), downloadUrl (Firebase Storage HTTPS URL <= 2048 or
+//             safe base64 octet-stream/plain payload <= 500000), currentVersion (map),
+//             versions (list <= 50), fileSize (int), checksum, etc.
+//
+// Collection: race_lineups/{eventId}/teams/{teamId}/checklist/{docId}
+//   - Access: verified GRiD UP drivers or admins only
+//   - Fields: items (optional map <= 50 keys), notes (optional string <= 5000),
+//             notesUpdatedBy (optional string <= 120), notesUpdatedAt (optional timestamp),
+//             updatedBy (optional string <= 120), updatedAt (optional timestamp)
+//
+// Collection: race_laps/{eventId}/laps/{lapId}
+//   - Read: public; Create: verified GRiD UP drivers or admins; Update/Delete: admin
+//   - Fields: driverName (string 1..120), uid (optional string == auth.uid),
+//             driverRating (optional number), car (optional string <= 120),
+//             carClass (optional string <= 64), lapTime (optional string <= 32),
+//             lapTimeSec (optional number), season (optional string <= 64),
+//             source (optional string <= 64), track (optional string <= 120),
+//             laps (optional int), bestLap / avgLap (optional string/number),
+//             clean (optional bool), timestamp (optional timestamp)
+//
+// Collection: event_availability/{eventId}/responses/{userId}
+//   - Access: verified GRiD UP drivers or admins only (write limited to owner or admin)
+//   - Fields: status ('signed_up', 'interested', 'tentative', 'unavailable'),
+//             driverName / name / discordName (optional string <= 120),
+//             preferredClass (optional string <= 64), preferredChassis / preferredCar (optional string <= 120),
+//             preferredSlot (optional string <= 64), targetStints (optional string <= 32),
+//             hourlyAvailability (optional map <= 48 keys), notes (optional string <= 1000),
+//             timestamp / updatedAt (optional timestamp)
+//
+// Collection: leagues/{leagueId}/registrations/{userId}
+//   - Access: owner or admin only
+//   - Fields: driverName (string 1..120), uid / userId (optional == userId),
+//             discordName, iracingId, car, carClass, carNumber, teamName,
+//             status (pending/registered on non-admin create, immutable on non-admin update),
+//             notes, timestamp, createdAt, updatedAt
+//
+// Collection: applications/{appId}
+//   - Read: admin or applicant (discordUid == auth.uid) strictly
+//   - Create: authenticated only, discordUid == auth.uid, status == 'pending'
+//   - Update: admin (full valid schema) or applicant (append-only messages preserving prior elements + unread flags)
+//   - Fields: iracingName (string 1..120), discordUsername (string 1..120),
+//             discordUid (string == auth.uid on create, immutable),
+//             irating (optional string <= 32 or int 0..25000),
+//             experience (optional string <= 64), location (optional string <= 120),
+//             availability (optional list <= 10), classes (optional list <= 10),
+//             maturity (optional string <= 64), timestamp (optional timestamp),
+//             status (string: 'pending', 'processing', 'approved', 'denied'),
+//             messages (optional list <= 200 of message maps: author, uid, text, timestamp),
+//             unreadAdmin (optional bool), unreadApplicant (optional bool),
+//             iracingId / custId / cust_id (optional string/int <= 32)
+//
+// Collection: m2rc_registrations/{regId}
+//   - Fields: driverName (string 1..120), teamName (string 1..120), iracingId (string 1..32),
+//             carNumber (optional string 1..16), isRookie (optional bool),
+//             status ('pending'), uid (optional string == auth.uid), timestamp (optional timestamp)
+//
+// Collection: m2rc_stewarding/{docId}
+//   - Fields: protesterUid (string, == auth.uid), protesterName (string 1..120),
+//             accusedName (string 1..120), description (string 1..3000),
+//             videoUrl (optional http(s) URL <= 500), roundNumber (optional int),
+//             lap (optional int), corner (optional int),
+//             status ('submitted'), decision (''), timestamp (optional timestamp)
+//
+// Collection: setup_installations/{docId}
+//   - Access: verified GRiD UP drivers or admins
+//   - Fields: userId / uid (== auth.uid), jobId, setupId (required), versionId,
+//             setupName, car, track, driverName, machineId, installedAt, timestamp
+//
+// Collection: setup_jobs/{docId}
+//   - Access: verified GRiD UP drivers (own jobs) or admins
+//   - Fields: uid / requestedByUid (== auth.uid on create, immutable on non-admin update),
+//             jobId, setupId, versionId, setupName, fileName, car, carName, carFolder,
+//             downloadUrl (validated Firebase Storage URL or safe base64), checksum,
+//             status, statusMessage, requestedByName, teamId, machineId,
+//             createdAt, updatedAt, installedPath, installedAt
+//
+// Collection: suggestions/{docId}
+//   - Fields: type (optional string <= 64), discord (optional string <= 120),
+//             message (string 1..3000), pageUrl (optional http(s) URL <= 500),
+//             userId (optional string/null == auth.uid), status (optional 'new'), timestamp
+//
+// Collection: results_import_history/{docId}
+//   - Audit history logs for iRacing race results imports
+//   - Read/write strictly restricted to admins
+//
+// Collection: driver_analytics_events/{docId}
+//   - Private /driver-data analytics platform event records
+//   - Read: verified GRiD UP drivers (isVerifiedDriver) or admins (isAdmin)
+//   - Create/Update/Delete: strictly restricted to admins (isAdmin)
+//
+// Collection: team_rosters/{teamId}/members/{uid}
+//   - Trusted, admin-managed team roster membership records for race_logs team sharing
+//   - Read: admin (isAdmin) or the member themselves (isOwner(uid))
+//   - Write (create/update/delete): admin only (isAdmin)
+//
+// Collection: race_logs/{docId}
+//   - Session race logs written by telemetry-app/bridge_logic.py and read by race-report.html
+//   - Document ID: session ID (sid)
+//   - Read: admin (isAdmin), or verified driver (isVerifiedDriver) when doc owner (resource.data.uid == auth.uid)
+//           or when session_info.teamId is set (!= 'solo') and caller is in team_rosters/{teamId}/members/{auth.uid}
+//   - Create: admin with valid schema, or verified driver setting uid == auth.uid with valid schema and
+//             session_info.teamId omitted, 'solo', or verified via team_rosters/{teamId}/members/{auth.uid}
+//   - Update: admin with valid schema, or verified driver owning the doc (resource.data.uid == auth.uid) with
+//             immutable uid, machineId, valid schema, and session_info.teamId omitted, 'solo', or verified via team_rosters
+//   - Delete: admin only
+//   - Fields: uid (string 1..128, immutable for non-admins), machineId (optional nullable string 1..128, immutable for non-admins),
+//             session_info (map <= 32 keys), car_setup (optional nullable map <= 100 keys),
+//             laps (list <= 1000), stints (list <= 100), events (list <= 500), summary (map <= 32 keys)
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions & Security Guardrails
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isHardcodedAdmin() {
+      return isAuthenticated() && (
+        request.auth.uid in [
+          '<STAGING_ADMIN_UID>'
+        ]
+      );
+    }
+
+    function isDynamicAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/settings/admins) &&
+        (request.auth.uid in get(/databases/$(database)/documents/settings/admins).data.uids);
+    }
+
+    function isAdmin() {
+      return isHardcodedAdmin() || isDynamicAdmin();
+    }
+
+    // Cryptographically verifies GRiD UP team membership by cross-checking
+    // users/{uid}.driverName against an admin-verified claims/{driverName} document
+    // whose discordId matches request.auth.uid (zero client-spoofing possible).
+    function isVerifiedClaimForDriver(driverName) {
+      return exists(/databases/$(database)/documents/claims/$(driverName)) &&
+        get(/databases/$(database)/documents/claims/$(driverName)).data.status == 'verified' &&
+        get(/databases/$(database)/documents/claims/$(driverName)).data.discordId == request.auth.uid;
+    }
+
+    function isVerifiedDriver() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        ('driverName' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName is string &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName.size() > 0 &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName.size() <= 120 &&
+        !get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName.matches('.*/.*') &&
+        isVerifiedClaimForDriver(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.driverName);
+    }
+
+    function isTeamMember() {
+      return isAdmin() || isVerifiedDriver();
+    }
+
+    function isTeamRosterMember(teamId) {
+      return isVerifiedDriver() &&
+        teamId is string &&
+        teamId.size() > 0 &&
+        teamId.size() <= 64 &&
+        !teamId.matches('.*/.*') &&
+        exists(/databases/$(database)/documents/team_rosters/$(teamId)/members/$(request.auth.uid));
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableHttpUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        data[field].matches('^https?://.*')
+      );
+    }
+
+    function isOptionalHttpsUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        data[field].matches('^https://.*')
+      );
+    }
+
+    function isOptionalNullableAvatarUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || data[field] == '' || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        (
+          data[field].matches('^https://.*') ||
+          data[field].matches('^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$')
+        )
+      );
+    }
+
+    // Restricts setup download URLs to official Firebase/Google Cloud Storage HTTPS URLs (<= 2048 chars)
+    // or portal.html's direct base64 .sto fallback payload (<= 500KB) while blocking javascript:/HTML/external URLs.
+    function isValidSetupDownloadUrl(url) {
+      return url is string && (
+        (
+          url.size() > 0 &&
+          url.size() <= 2048 &&
+          url.matches('^https://(firebasestorage|storage)\\.googleapis\\.com/.*')
+        ) ||
+        (
+          url.size() > 0 &&
+          url.size() <= 500000 &&
+          url.matches('^data:(application/octet-stream|text/plain)?;base64,[A-Za-z0-9+/=]+$')
+        )
+      );
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isOptionalTimestampOrMillis(data, field) {
+      return !(field in data) || data[field] is timestamp || (data[field] is int && data[field] >= 0 && data[field] <= 9999999999999);
+    }
+
+    function isOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isOptionalNullableBool(data, field) {
+      return !(field in data) || data[field] == null || data[field] is bool;
+    }
+
+    function isOptionalIntInRange(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isOptionalNumberInRange(data, field, minVal, maxVal) {
+      return !(field in data) || ((data[field] is int || data[field] is float) && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      return hasOnlyAllowedFields([
+          'discordName', 'driverName', 'photoURL', 'customAvatarUrl', 'email',
+          'iracingId', 'g61Url', 'driverClass', 'twitchUrl', 'tiktokUrl',
+          'youtubeUrl', 'age', 'country', 'favCar', 'favTrack', 'advice',
+          'lastSeen', 'lastUpdated', 'isAdmin', 'role', 'iracingCustomerId',
+          'streamKey', 'machineId', 'teamId'
+        ]) &&
+        isOptionalNullableString(data, 'discordName', 120) &&
+        (!('driverName' in data) || data.driverName == null || (data.driverName is string && data.driverName.size() <= 120 && !data.driverName.matches('.*/.*'))) &&
+        isOptionalNullableHttpUrl(data, 'photoURL', 2048) &&
+        isOptionalNullableAvatarUrl(data, 'customAvatarUrl', 200000) &&
+        isOptionalNullableString(data, 'email', 254) &&
+        (!('iracingId' in data) || data.iracingId == null || (data.iracingId is string && data.iracingId.size() <= 64) || data.iracingId is int) &&
+        (!('iracingCustomerId' in data) || data.iracingCustomerId == null || (data.iracingCustomerId is string && data.iracingCustomerId.size() <= 64) || data.iracingCustomerId is int) &&
+        isOptionalNullableHttpUrl(data, 'g61Url', 500) &&
+        isOptionalNullableString(data, 'driverClass', 64) &&
+        isOptionalNullableHttpUrl(data, 'twitchUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'tiktokUrl', 500) &&
+        isOptionalNullableHttpUrl(data, 'youtubeUrl', 500) &&
+        (!('age' in data) || data.age == null || (data.age is string && data.age.size() <= 16) || (data.age is int && data.age >= 0 && data.age <= 120)) &&
+        isOptionalNullableString(data, 'country', 100) &&
+        isOptionalNullableString(data, 'favCar', 120) &&
+        isOptionalNullableString(data, 'favTrack', 120) &&
+        isOptionalNullableString(data, 'advice', 1000) &&
+        isOptionalNullableString(data, 'streamKey', 128) &&
+        isOptionalNullableString(data, 'machineId', 128) &&
+        isOptionalNullableString(data, 'teamId', 128) &&
+        isOptionalNullableBool(data, 'isAdmin') &&
+        isOptionalNullableString(data, 'role', 32) &&
+        isOptionalTimestamp(data, 'lastSeen') &&
+        isOptionalTimestamp(data, 'lastUpdated');
+    }
+
+    function isValidPublicProfile(data) {
+      return hasOnlyAllowedFields([
+          'driverName', 'age', 'country', 'favCar', 'favTrack',
+          'advice', 'customAvatarUrl', 'verified', 'lastUpdated'
+        ]) &&
+        (!('driverName' in data) || data.driverName == null || (data.driverName is string && data.driverName.size() <= 120 && !data.driverName.matches('.*/.*'))) &&
+        (!('age' in data) || data.age == null || (data.age is string && data.age.size() <= 16) || (data.age is int && data.age >= 0 && data.age <= 120)) &&
+        isOptionalNullableString(data, 'country', 100) &&
+        isOptionalNullableString(data, 'favCar', 120) &&
+        isOptionalNullableString(data, 'favTrack', 120) &&
+        isOptionalNullableString(data, 'advice', 1000) &&
+        isOptionalNullableAvatarUrl(data, 'customAvatarUrl', 200000) &&
+        isOptionalBool(data, 'verified') &&
+        isOptionalTimestamp(data, 'lastUpdated');
+    }
+
+    function isValidClaimCreate(data) {
+      return hasOnlyAllowedFields(['discordId', 'discordName', 'driverIdentity', 'avatar', 'iracingId', 'timestamp', 'status']) &&
+        data.discordId == request.auth.uid &&
+        data.status == 'pending' &&
+        isNonEmptyString(data.iracingId, 32) &&
+        isOptionalString(data, 'discordName', 120) &&
+        isOptionalString(data, 'driverIdentity', 120) &&
+        isOptionalHttpsUrl(data, 'avatar', 2048) &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidTeamMessage(data) {
+      return hasOnlyAllowedFields(['uid', 'senderUid', 'author', 'text', 'timestamp']) &&
+        data.uid == request.auth.uid &&
+        (!('senderUid' in data) || data.senderUid == request.auth.uid) &&
+        isNonEmptyString(data.text, 2000) &&
+        isOptionalString(data, 'author', 100) &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidChecklist(data) {
+      return hasOnlyAllowedFields(['items', 'notes', 'notesUpdatedBy', 'notesUpdatedAt', 'updatedBy', 'updatedAt']) &&
+        (!('items' in data) || (data.items is map && data.items.keys().size() <= 50)) &&
+        isOptionalString(data, 'notes', 5000) &&
+        isOptionalString(data, 'notesUpdatedBy', 120) &&
+        isOptionalTimestamp(data, 'notesUpdatedAt') &&
+        isOptionalString(data, 'updatedBy', 120) &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidRaceLap(data) {
+      return hasOnlyAllowedFields([
+          'driverName', 'driverRating', 'car', 'carClass', 'lapTime',
+          'lapTimeSec', 'season', 'timestamp', 'source', 'clean', 'uid',
+          'track', 'laps', 'bestLap', 'avgLap'
+        ]) &&
+        (!('uid' in data) || data.uid == request.auth.uid) &&
+        isNonEmptyString(data.driverName, 120) &&
+        isOptionalNumberInRange(data, 'driverRating', 0, 20000) &&
+        isOptionalString(data, 'car', 120) &&
+        isOptionalString(data, 'carClass', 64) &&
+        isOptionalString(data, 'lapTime', 32) &&
+        isOptionalNumberInRange(data, 'lapTimeSec', 0, 86400) &&
+        isOptionalString(data, 'season', 64) &&
+        isOptionalString(data, 'source', 64) &&
+        isOptionalString(data, 'track', 120) &&
+        isOptionalIntInRange(data, 'laps', 0, 10000) &&
+        (!('bestLap' in data) || (data.bestLap is string && data.bestLap.size() <= 32) || ((data.bestLap is int || data.bestLap is float) && data.bestLap >= 0 && data.bestLap <= 86400)) &&
+        (!('avgLap' in data) || (data.avgLap is string && data.avgLap.size() <= 32) || ((data.avgLap is int || data.avgLap is float) && data.avgLap >= 0 && data.avgLap <= 86400)) &&
+        isOptionalBool(data, 'clean') &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidAvailabilityResponse(data) {
+      return hasOnlyAllowedFields([
+          'status', 'driverName', 'name', 'discordName',
+          'preferredClass', 'preferredChassis', 'preferredCar', 'preferredSlot',
+          'targetStints', 'hourlyAvailability', 'notes', 'timestamp', 'updatedAt'
+        ]) &&
+        (!('status' in data) || data.status in ['signed_up', 'interested', 'tentative', 'unavailable']) &&
+        isOptionalString(data, 'driverName', 120) &&
+        isOptionalString(data, 'name', 120) &&
+        isOptionalString(data, 'discordName', 120) &&
+        isOptionalString(data, 'preferredClass', 64) &&
+        isOptionalString(data, 'preferredChassis', 120) &&
+        isOptionalString(data, 'preferredCar', 120) &&
+        isOptionalString(data, 'preferredSlot', 64) &&
+        isOptionalString(data, 'targetStints', 32) &&
+        (!('hourlyAvailability' in data) || (data.hourlyAvailability is map && data.hourlyAvailability.keys().size() <= 48)) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalTimestamp(data, 'timestamp') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidLeagueRegistration(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'userId', 'driverName', 'discordName', 'iracingId',
+          'car', 'carClass', 'carNumber', 'teamName', 'status',
+          'notes', 'timestamp', 'createdAt', 'updatedAt'
+        ]) &&
+        (!('uid' in data) || data.uid == userId) &&
+        (!('userId' in data) || data.userId == userId) &&
+        isNonEmptyString(data.driverName, 120) &&
+        isOptionalString(data, 'discordName', 120) &&
+        isOptionalString(data, 'iracingId', 32) &&
+        isOptionalString(data, 'car', 120) &&
+        isOptionalString(data, 'carClass', 64) &&
+        isOptionalString(data, 'carNumber', 16) &&
+        isOptionalString(data, 'teamName', 120) &&
+        (!('status' in data) || data.status in ['pending', 'registered', 'confirmed', 'withdrawn', 'approved', 'rejected']) &&
+        isOptionalString(data, 'notes', 1000) &&
+        isOptionalTimestamp(data, 'timestamp') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidM2rcRegistrationCreate(data) {
+      return hasOnlyAllowedFields([
+          'driverName', 'iracingId', 'carNumber', 'teamName',
+          'isRookie', 'status', 'timestamp', 'uid'
+        ]) &&
+        (!('uid' in data) || data.uid == request.auth.uid) &&
+        data.status == 'pending' &&
+        isNonEmptyString(data.driverName, 120) &&
+        isNonEmptyString(data.teamName, 120) &&
+        isNonEmptyString(data.iracingId, 32) &&
+        isOptionalString(data, 'carNumber', 16) &&
+        isOptionalBool(data, 'isRookie') &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidM2rcStewardingCreate(data) {
+      return hasOnlyAllowedFields([
+          'roundNumber', 'protesterName', 'protesterUid', 'accusedName',
+          'lap', 'corner', 'description', 'videoUrl', 'status', 'decision', 'timestamp'
+        ]) &&
+        data.protesterUid == request.auth.uid &&
+        data.status == 'submitted' &&
+        data.decision == '' &&
+        isNonEmptyString(data.protesterName, 120) &&
+        isNonEmptyString(data.accusedName, 120) &&
+        isNonEmptyString(data.description, 3000) &&
+        isOptionalNullableHttpUrl(data, 'videoUrl', 500) &&
+        isOptionalIntInRange(data, 'roundNumber', 1, 100) &&
+        isOptionalIntInRange(data, 'lap', 0, 10000) &&
+        isOptionalIntInRange(data, 'corner', 0, 100) &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidApplication(data) {
+      return hasOnlyAllowedFields([
+          'iracingName', 'discordUsername', 'discordUid', 'irating',
+          'experience', 'location', 'availability', 'classes',
+          'maturity', 'timestamp', 'status', 'messages',
+          'unreadAdmin', 'unreadApplicant', 'iracingId', 'custId', 'cust_id'
+        ]) &&
+        isOptionalString(data, 'iracingName', 120) &&
+        isOptionalString(data, 'discordUsername', 120) &&
+        isOptionalNullableString(data, 'discordUid', 128) &&
+        (!('irating' in data) || (data.irating is string && data.irating.size() <= 32) || (data.irating is int && data.irating >= 0 && data.irating <= 25000)) &&
+        isOptionalString(data, 'experience', 64) &&
+        isOptionalString(data, 'location', 120) &&
+        (!('availability' in data) || (data.availability is list && data.availability.size() <= 10)) &&
+        (!('classes' in data) || (data.classes is list && data.classes.size() <= 10)) &&
+        isOptionalString(data, 'maturity', 64) &&
+        isOptionalTimestamp(data, 'timestamp') &&
+        (!('status' in data) || data.status in ['pending', 'processing', 'approved', 'denied']) &&
+        (!('messages' in data) || (data.messages is list && data.messages.size() <= 200)) &&
+        isOptionalBool(data, 'unreadAdmin') &&
+        isOptionalBool(data, 'unreadApplicant') &&
+        isOptionalString(data, 'iracingId', 32) &&
+        (!('custId' in data) || (data.custId is string && data.custId.size() <= 32) || data.custId is int) &&
+        (!('cust_id' in data) || (data.cust_id is string && data.cust_id.size() <= 32) || data.cust_id is int);
+    }
+
+    function isValidApplicationCreate(data) {
+      return isValidApplication(data) &&
+        data.status == 'pending' &&
+        data.discordUid == request.auth.uid &&
+        isNonEmptyString(data.iracingName, 120) &&
+        isNonEmptyString(data.discordUsername, 120) &&
+        (!('messages' in data) || (data.messages is list && data.messages.size() == 0));
+    }
+
+    function isRecentAppMessageValid(msg) {
+      return msg is map &&
+        msg.keys().hasOnly(['author', 'uid', 'text', 'timestamp']) &&
+        msg.uid == request.auth.uid &&
+        isNonEmptyString(msg.text, 2000) &&
+        isOptionalString(msg, 'author', 100) &&
+        (!('timestamp' in msg) || msg.timestamp is timestamp || (msg.timestamp is string && msg.timestamp.size() <= 64));
+    }
+
+    // Strictly append-only: guarantees all prior messages remain intact in order
+    // while validating the single newly appended message element.
+    function isValidApplicantMessageAppend() {
+      return request.resource.data.messages is list &&
+        request.resource.data.messages.size() <= 200 &&
+        (
+          (!('messages' in resource.data) && request.resource.data.messages.size() == 1) ||
+          (
+            ('messages' in resource.data) &&
+            resource.data.messages is list &&
+            request.resource.data.messages.size() == resource.data.messages.size() + 1 &&
+            (
+              resource.data.messages.size() == 0 ||
+              request.resource.data.messages[0:resource.data.messages.size()] == resource.data.messages
+            )
+          )
+        ) &&
+        isRecentAppMessageValid(request.resource.data.messages[request.resource.data.messages.size() - 1]);
+    }
+
+    function isApplicantChatUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['messages', 'unreadAdmin', 'unreadApplicant']) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['messages']) || isValidApplicantMessageAppend()) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unreadAdmin']) || request.resource.data.unreadAdmin is bool) &&
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['unreadApplicant']) || request.resource.data.unreadApplicant is bool);
+    }
+
+    function isValidSetupVersion(ver) {
+      return ver is map &&
+        ver.keys().hasOnly([
+          'versionId', 'fileName', 'downloadUrl', 'storagePath',
+          'fileSize', 'checksum', 'notes', 'uploaderUid', 'uploaderName', 'uploadedAt'
+        ]) &&
+        isOptionalString(ver, 'versionId', 32) &&
+        isOptionalString(ver, 'fileName', 255) &&
+        (!('downloadUrl' in ver) || isValidSetupDownloadUrl(ver.downloadUrl)) &&
+        isOptionalString(ver, 'storagePath', 512) &&
+        isOptionalIntInRange(ver, 'fileSize', 0, 5000000) &&
+        isOptionalString(ver, 'checksum', 128) &&
+        isOptionalString(ver, 'notes', 2000) &&
+        isOptionalString(ver, 'uploaderUid', 128) &&
+        isOptionalString(ver, 'uploaderName', 120) &&
+        (!('uploadedAt' in ver) || ver.uploadedAt is timestamp || (ver.uploadedAt is string && ver.uploadedAt.size() <= 64));
+    }
+
+    function isValidSetup(data) {
+      return hasOnlyAllowedFields([
+          'id', 'teamId', 'eventSlug', 'name', 'car', 'carFolder', 'track',
+          'category', 'author', 'conditions', 'fuelLoad', 'description',
+          'isApprovedForEvent', 'isArchived', 'currentVersionId', 'currentVersion',
+          'downloadUrl', 'url', 'checksum', 'fileName', 'fileSize', 'versions',
+          'uploaderUid', 'authorUid', 'uploaderName', 'createdAt', 'updatedAt', 'timestamp'
+        ]) &&
+        isNonEmptyString(data.name, 150) &&
+        isNonEmptyString(data.car, 120) &&
+        isNonEmptyString(data.track, 120) &&
+        isNonEmptyString(data.fileName, 255) &&
+        isValidSetupDownloadUrl(data.downloadUrl) &&
+        (!('url' in data) || isValidSetupDownloadUrl(data.url)) &&
+        isOptionalString(data, 'id', 128) &&
+        isOptionalString(data, 'teamId', 128) &&
+        isOptionalString(data, 'eventSlug', 128) &&
+        isOptionalString(data, 'carFolder', 128) &&
+        isOptionalString(data, 'category', 64) &&
+        isOptionalString(data, 'author', 120) &&
+        isOptionalString(data, 'conditions', 120) &&
+        isOptionalString(data, 'fuelLoad', 64) &&
+        isOptionalString(data, 'description', 2000) &&
+        isOptionalString(data, 'currentVersionId', 32) &&
+        (!('currentVersion' in data) || isValidSetupVersion(data.currentVersion)) &&
+        isOptionalString(data, 'checksum', 128) &&
+        isOptionalIntInRange(data, 'fileSize', 0, 5000000) &&
+        isOptionalString(data, 'uploaderUid', 128) &&
+        isOptionalString(data, 'authorUid', 128) &&
+        isOptionalString(data, 'uploaderName', 120) &&
+        isOptionalBool(data, 'isApprovedForEvent') &&
+        isOptionalBool(data, 'isArchived') &&
+        isOptionalTimestamp(data, 'createdAt') &&
+        isOptionalTimestamp(data, 'updatedAt') &&
+        isOptionalTimestamp(data, 'timestamp') &&
+        (!('versions' in data) || (data.versions is list && data.versions.size() <= 50));
+    }
+
+    function isNonAdminSetupCreateSafe(data) {
+      return (!('isApprovedForEvent' in data) || data.isApprovedForEvent == false) &&
+        (!('isArchived' in data) || data.isArchived == false);
+    }
+
+    function isSetupJobOwnerStrict(data) {
+      return (
+        ('uid' in data && data.uid == request.auth.uid && (!('requestedByUid' in data) || data.requestedByUid == request.auth.uid)) ||
+        ('requestedByUid' in data && data.requestedByUid == request.auth.uid && (!('uid' in data) || data.uid == request.auth.uid))
+      );
+    }
+
+    function isValidSetupJob(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'jobId', 'setupId', 'versionId', 'setupName', 'fileName',
+          'car', 'carName', 'carFolder', 'downloadUrl', 'checksum',
+          'status', 'statusMessage', 'requestedByUid', 'requestedByName',
+          'teamId', 'machineId', 'createdAt', 'updatedAt', 'installedPath', 'installedAt'
+        ]) &&
+        isOptionalString(data, 'uid', 128) &&
+        isOptionalString(data, 'jobId', 128) &&
+        isOptionalString(data, 'setupId', 128) &&
+        isOptionalString(data, 'versionId', 32) &&
+        isOptionalString(data, 'setupName', 150) &&
+        isOptionalString(data, 'fileName', 255) &&
+        isOptionalString(data, 'car', 120) &&
+        isOptionalString(data, 'carName', 120) &&
+        isOptionalString(data, 'carFolder', 128) &&
+        (!('downloadUrl' in data) || isValidSetupDownloadUrl(data.downloadUrl)) &&
+        isOptionalString(data, 'checksum', 128) &&
+        (!('status' in data) || data.status in ['queued', 'downloading', 'installed', 'failed', 'cancelled']) &&
+        isOptionalString(data, 'statusMessage', 500) &&
+        isOptionalString(data, 'requestedByUid', 128) &&
+        isOptionalString(data, 'requestedByName', 120) &&
+        isOptionalString(data, 'teamId', 128) &&
+        isOptionalString(data, 'machineId', 128) &&
+        isOptionalString(data, 'installedPath', 512) &&
+        isOptionalTimestampOrMillis(data, 'createdAt') &&
+        isOptionalTimestampOrMillis(data, 'updatedAt') &&
+        isOptionalTimestampOrMillis(data, 'installedAt');
+    }
+
+    function isValidSetupInstallation(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'userId', 'jobId', 'setupId', 'versionId', 'setupName',
+          'car', 'track', 'driverName', 'machineId', 'installedAt', 'timestamp'
+        ]) &&
+        (
+          ('userId' in data && data.userId == request.auth.uid && (!('uid' in data) || data.uid == request.auth.uid)) ||
+          ('uid' in data && data.uid == request.auth.uid && (!('userId' in data) || data.userId == request.auth.uid))
+        ) &&
+        isNonEmptyString(data.setupId, 128) &&
+        isOptionalString(data, 'jobId', 128) &&
+        isOptionalString(data, 'versionId', 32) &&
+        isOptionalString(data, 'setupName', 150) &&
+        isOptionalString(data, 'car', 120) &&
+        isOptionalString(data, 'track', 120) &&
+        isOptionalString(data, 'driverName', 120) &&
+        isOptionalString(data, 'machineId', 128) &&
+        isOptionalTimestamp(data, 'installedAt') &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidSuggestionCreate(data) {
+      return hasOnlyAllowedFields(['type', 'discord', 'message', 'timestamp', 'userId', 'pageUrl', 'status']) &&
+        isNonEmptyString(data.message, 3000) &&
+        isOptionalString(data, 'type', 64) &&
+        isOptionalString(data, 'discord', 120) &&
+        isOptionalNullableHttpUrl(data, 'pageUrl', 500) &&
+        (!('userId' in data) || data.userId == null || data.userId == request.auth.uid) &&
+        (!('status' in data) || data.status == 'new') &&
+        isOptionalTimestamp(data, 'timestamp');
+    }
+
+    function isValidRaceLog(data) {
+      return hasOnlyAllowedFields([
+          'uid', 'machineId', 'session_info', 'car_setup',
+          'laps', 'stints', 'events', 'summary'
+        ]) &&
+        'uid' in data && isNonEmptyString(data.uid, 128) &&
+        (!('machineId' in data) || data.machineId == null || isNonEmptyString(data.machineId, 128)) &&
+        'session_info' in data && data.session_info is map && data.session_info.keys().size() <= 32 &&
+        (!('car_setup' in data) || data.car_setup == null || (data.car_setup is map && data.car_setup.keys().size() <= 100)) &&
+        'laps' in data && data.laps is list && data.laps.size() <= 1000 &&
+        'stints' in data && data.stints is list && data.stints.size() <= 100 &&
+        'events' in data && data.events is list && data.events.size() <= 500 &&
+        'summary' in data && data.summary is map && data.summary.keys().size() <= 32;
+    }
+
+    // ===============================================================
+    // System Settings & Maintenance Mode
+    // ===============================================================
+
+    // Maintenance mode settings must be publicly readable by all clients
+    match /settings/maintenance {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Telemetry routing configuration is readable by all clients (including drivers/bridge)
+    // and writable strictly by admins
+    match /settings/telemetry_routing {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Admins registry is readable by authenticated users (needed by js/auth.js enrichAuthData)
+    // and writable strictly by hardcoded admins
+    match /settings/admins {
+      allow read: if isAuthenticated();
+      allow write: if isHardcodedAdmin();
+    }
+
+    // Other general settings are restricted to admins only
+    match /settings/{docId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && docId != 'admins';
+    }
+
+    // ===============================================================
+    // User Profiles & Identity Management
+    // ===============================================================
+
+    match /users/{userId} {
+      // Strictly restrict profile/PII reads to the document owner or admins
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Creating a profile: owner can create valid profile, but CANNOT elevate itself.
+      // Only hardcoded admins can set admin/role fields.
+      allow create: if (
+        isOwner(userId) &&
+        !('isAdmin' in request.resource.data) &&
+        !('role' in request.resource.data) &&
+        isValidUserProfile(request.resource.data)
+      ) || (isHardcodedAdmin() && isValidUserProfile(request.resource.data));
+
+      // Updating a profile: owner or admin can update valid profile,
+      // but isAdmin and role can ONLY be modified by hardcoded admins
+      allow update: if (
+        isHardcodedAdmin() &&
+        isValidUserProfile(request.resource.data)
+      ) || (
+        (isOwner(userId) || isAdmin()) &&
+        areImmutableFieldsUnchanged(['isAdmin', 'role']) &&
+        isValidUserProfile(request.resource.data)
+      );
+
+      // Only admins can delete profiles
+      allow delete: if isAdmin();
+    }
+
+    // Public zero-PII driver bio profiles (displayed on public drivers/*.html pages)
+    match /public_profiles/{driverName} {
+      allow read: if true;
+      allow create, update: if driverName.size() > 0 &&
+        driverName.size() <= 120 &&
+        !driverName.matches('.*/.*') &&
+        isValidPublicProfile(request.resource.data) &&
+        (
+          isAdmin() ||
+          (
+            isAuthenticated() &&
+            isVerifiedClaimForDriver(driverName) &&
+            (!('verified' in request.resource.data) || request.resource.data.verified == true)
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Driver Claims
+    // ===============================================================
+
+    match /claims/{claimId} {
+      // Single-doc get allowed for authenticated users (needed by checkClaimStatus);
+      // collection list restricted to admins or the caller's own claim (blocks bulk scraping).
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && (isAdmin() || resource.data.discordId == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        claimId.size() > 0 &&
+        claimId.size() <= 120 &&
+        isValidClaimCreate(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Public Racing Content (Admin Managed)
+    // ===============================================================
+
+    match /events/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /race_results/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /event_results/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /drivers/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /streams/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /reports/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /m2rc_schedule/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /m2rc_results/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Race Lineups with team messaging, setups, and checklist
+    match /race_lineups/{eventId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /teams/{teamId}/messages/{msgId} {
+        allow read: if isTeamMember();
+        allow create: if isTeamMember() && isValidTeamMessage(request.resource.data);
+        allow update, delete: if isAdmin();
+      }
+
+      match /teams/{teamId}/setups/{setupId} {
+        allow read: if isTeamMember();
+        allow create: if isTeamMember() &&
+          request.resource.data.uploaderUid == request.auth.uid &&
+          isValidSetup(request.resource.data) &&
+          (isAdmin() || isNonAdminSetupCreateSafe(request.resource.data));
+        allow update: if isTeamMember() && (
+          (isAdmin() && isValidSetup(request.resource.data)) || (
+            (
+              resource.data.uploaderUid == request.auth.uid ||
+              ('authorUid' in resource.data && resource.data.authorUid == request.auth.uid)
+            ) &&
+            areImmutableFieldsUnchanged(['uploaderUid', 'authorUid', 'isApprovedForEvent', 'isArchived']) &&
+            isValidSetup(request.resource.data)
+          )
+        );
+        allow delete: if isTeamMember() && (resource.data.uploaderUid == request.auth.uid || isAdmin());
+      }
+
+      match /teams/{teamId}/checklist/{docId} {
+        allow read: if isTeamMember();
+        allow create, update: if isTeamMember() && isValidChecklist(request.resource.data);
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Leagues & Registrations
+    match /leagues/{leagueId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /registrations/{userId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if (
+          isOwner(userId) &&
+          (!('status' in request.resource.data) || request.resource.data.status in ['pending', 'registered']) &&
+          isValidLeagueRegistration(request.resource.data, userId)
+        ) || (isAdmin() && isValidLeagueRegistration(request.resource.data, userId));
+        allow update: if (
+          isOwner(userId) &&
+          areImmutableFieldsUnchanged(['uid', 'userId', 'status', 'createdAt']) &&
+          isValidLeagueRegistration(request.resource.data, userId)
+        ) || (isAdmin() && isValidLeagueRegistration(request.resource.data, userId));
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // Race Laps & Telemetry
+    match /race_laps/{eventId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /laps/{lapId} {
+        allow read: if true;
+        allow create: if isTeamMember() && isValidRaceLap(request.resource.data);
+        allow update: if isAdmin() && isValidRaceLap(request.resource.data);
+        allow delete: if isAdmin();
+      }
+    }
+
+    // ===============================================================
+    // Availability & Attendance
+    // ===============================================================
+
+    match /event_availability/{eventId} {
+      allow read: if isTeamMember();
+      allow write: if isAdmin();
+
+      match /responses/{userId} {
+        allow read: if isTeamMember();
+        allow create, update: if (
+          (isTeamMember() && isOwner(userId)) || isAdmin()
+        ) && isValidAvailabilityResponse(request.resource.data);
+        allow delete: if (isTeamMember() && isOwner(userId)) || isAdmin();
+      }
+    }
+
+    // ===============================================================
+    // Applications & Registrations
+    // ===============================================================
+
+    match /applications/{appId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.discordUid == request.auth.uid
+      );
+
+      allow create: if isAuthenticated() && isValidApplicationCreate(request.resource.data);
+
+      allow update: if isAuthenticated() && (
+        (
+          isAdmin() &&
+          isValidApplication(request.resource.data)
+        ) ||
+        (
+          resource.data.discordUid == request.auth.uid &&
+          areImmutableFieldsUnchanged(['discordUid', 'status', 'timestamp']) &&
+          isApplicantChatUpdate() &&
+          isValidApplication(request.resource.data)
+        )
+      );
+
+      allow delete: if isAdmin() || (
+        isAuthenticated() &&
+        resource.data.discordUid == request.auth.uid &&
+        resource.data.status == 'pending'
+      );
+    }
+
+    match /m2rc_registrations/{regId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidM2rcRegistrationCreate(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /m2rc_stewarding/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidM2rcStewardingCreate(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Setups & Tools
+    // ===============================================================
+
+    match /setups/{setupId} {
+      allow read: if isTeamMember();
+      allow create: if isTeamMember() &&
+        request.resource.data.uploaderUid == request.auth.uid &&
+        isValidSetup(request.resource.data) &&
+        (isAdmin() || isNonAdminSetupCreateSafe(request.resource.data));
+      allow update: if isTeamMember() && (
+        (isAdmin() && isValidSetup(request.resource.data)) || (
+          (
+            resource.data.uploaderUid == request.auth.uid ||
+            ('authorUid' in resource.data && resource.data.authorUid == request.auth.uid)
+          ) &&
+          areImmutableFieldsUnchanged(['uploaderUid', 'authorUid', 'isApprovedForEvent', 'isArchived']) &&
+          isValidSetup(request.resource.data)
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /setup_installations/{docId} {
+      allow read: if isTeamMember();
+      allow create: if isTeamMember() && isValidSetupInstallation(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /setup_jobs/{docId} {
+      allow read: if isTeamMember() && (isSetupJobOwnerStrict(resource.data) || isAdmin());
+      allow create: if isTeamMember() && (
+        (isAdmin() && isValidSetupJob(request.resource.data)) || (
+          isSetupJobOwnerStrict(request.resource.data) &&
+          isValidSetupJob(request.resource.data)
+        )
+      );
+      allow update: if isTeamMember() && (
+        (isAdmin() && isValidSetupJob(request.resource.data)) || (
+          isSetupJobOwnerStrict(resource.data) &&
+          areImmutableFieldsUnchanged(['uid', 'requestedByUid', 'jobId', 'setupId', 'createdAt']) &&
+          isValidSetupJob(request.resource.data)
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Sync Requests & Admin Utilities
+    // ===============================================================
+
+    match /sync_requests/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /results_import_history/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /suggestions/{docId} {
+      allow create: if isAuthenticated() && isValidSuggestionCreate(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Private Driver Data Analytics Platform
+    // ===============================================================
+
+    match /driver_analytics_events/{docId} {
+      allow read: if isAdmin() || isVerifiedDriver();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Team Rosters (Admin Managed)
+    // ===============================================================
+
+    match /team_rosters/{teamId}/members/{uid} {
+      allow read: if isAdmin() || isOwner(uid);
+      allow write: if isAdmin();
+    }
+
+    // ===============================================================
+    // Telemetry Bridge Race Logs
+    // ===============================================================
+
+    match /race_logs/{docId} {
+      allow read: if isAdmin() || (
+        isVerifiedDriver() && (
+          resource.data.uid == request.auth.uid || (
+            'teamId' in resource.data.session_info &&
+            resource.data.session_info.teamId != 'solo' &&
+            isTeamRosterMember(resource.data.session_info.teamId)
+          )
+        )
+      );
+      allow create: if (
+        isAdmin() && isValidRaceLog(request.resource.data)
+      ) || (
+        isVerifiedDriver() &&
+        request.resource.data.uid == request.auth.uid &&
+        isValidRaceLog(request.resource.data) && (
+          !('teamId' in request.resource.data.session_info) ||
+          request.resource.data.session_info.teamId == 'solo' ||
+          isTeamRosterMember(request.resource.data.session_info.teamId)
+        )
+      );
+      allow update: if (
+        isAdmin() && isValidRaceLog(request.resource.data)
+      ) || (
+        isVerifiedDriver() &&
+        resource.data.uid == request.auth.uid &&
+        areImmutableFieldsUnchanged(['uid', 'machineId']) &&
+        isValidRaceLog(request.resource.data) && (
+          !('teamId' in request.resource.data.session_info) ||
+          request.resource.data.session_info.teamId == 'solo' ||
+          isTeamRosterMember(request.resource.data.session_info.teamId)
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

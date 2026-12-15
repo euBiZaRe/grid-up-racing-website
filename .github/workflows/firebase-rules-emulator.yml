@@ -7,7 +7,10 @@ on:
     paths:
       - 'firestore.rules'
       - 'database.rules.json'
+      - 'storage.rules'
+      - 'staging/**'
       - 'tests/emulator_rules_test.mjs'
+      - 'tests/emulator_staging_rules_test.mjs'
       - 'package.json'
       - 'firebase.json'
       - '.github/workflows/firebase-rules-emulator.yml'
@@ -15,7 +18,10 @@ on:
     paths:
       - 'firestore.rules'
       - 'database.rules.json'
+      - 'storage.rules'
+      - 'staging/**'
       - 'tests/emulator_rules_test.mjs'
+      - 'tests/emulator_staging_rules_test.mjs'
 
 jobs:
   emulator-rules-check:
@@ -33,6 +39,6 @@ jobs:
         run: npm install --no-audit --no-fund && npm install -g firebase-tools
       - name: Run Master Rules & Website Test Suite
         run: node tests/run_all_tests.js
-      - name: Run Firestore & RTDB Security Tests in Firebase Emulator
+      - name: Run Firestore, RTDB & Storage Security Tests in Firebase Emulator
         run: |
-          firebase emulators:exec --project demo-grid-up --only auth,firestore,database "node tests/emulator_rules_test.mjs"
+          firebase emulators:exec --project demo-grid-up --only auth,firestore,database,storage "node tests/emulator_rules_test.mjs && node tests/emulator_staging_rules_test.mjs"
