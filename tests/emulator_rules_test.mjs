@@ -175,6 +175,7 @@ async function run() {
     await checkRtdb('Admin reads team_red streams', get(ref(ctxAdmin.database(), 'teams/team_red/streams')), true);
     await checkRtdb('Admin reads team_blue streams', get(ref(ctxAdmin.database(), 'teams/team_blue/streams')), true);
 
+    console.log(`::notice::EMULATOR SUMMARY: Firestore ${fsPassed}/${fsTotal} passed | RTDB ${rtdbPassed}/${rtdbTotal} passed`);
     console.log(`EMULATOR SUMMARY: Firestore ${fsPassed}/${fsTotal} passed | RTDB ${rtdbPassed}/${rtdbTotal} passed`);
   } finally {
     await testEnv.cleanup();
@@ -182,6 +183,7 @@ async function run() {
 }
 
 run().catch((err) => {
+  console.log(`::error::Emulator test failed: ${err && err.message ? err.message : String(err)}`);
   console.error('Emulator security test failed:', err);
   process.exit(1);
 });
