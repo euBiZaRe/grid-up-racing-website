@@ -376,7 +376,7 @@
     <script defer src="assets/data/schedule_events.js?v=20261126v2"></script>
     <script defer src="assets/data/schedule_events_2027.js?v=20261215v2"></script>
     <script defer src="assets/data/season4_schedule.js?v=20261126v2"></script>
-    <script defer src="assets/data/season_2027_schedule.js?v=20261215v2"></script>
+    <script defer src="assets/data/season_2027_schedule.js?v=20261215v3"></script>
     <script defer src="script.js?v=20261126v2"></script>
     <script defer src="js/auth.js?v=20261211v5"></script>
     <script>
@@ -786,7 +786,7 @@
                 // Search term (name, cars, tracks)
                 if (searchTerm) {
                     const matchName = series.name.toLowerCase().includes(searchTerm);
-                    const matchCars = (series.cars || []).some(c => c.toLowerCase().includes(searchTerm));
+                    const matchCars = (series.cars || []).some(c => c.toLowerCase().includes(searchTerm)) || series.weeks.some(w => (w.cars || '').toLowerCase().includes(searchTerm));
                     const matchTracks = series.weeks.some(w => (w.track || '').toLowerCase().includes(searchTerm));
                     if (!matchName && !matchCars && !matchTracks) return false;
                 }
@@ -845,6 +845,7 @@
                                 <span class="season-week-date">${w.date || ''}</span>
                             </div>
                             <div class="season-week-track">${w.track}</div>
+                            ${w.cars ? `<div class="season-week-cars" style="font-size: 0.74rem; color: var(--brand-accent); margin-top: 0.28rem; line-height: 1.38;"><strong>Car:</strong> ${typeof window.escapeHtml === 'function' ? window.escapeHtml(w.cars) : w.cars}</div>` : ''}
                             ${w.duration ? `<div class="season-week-duration">⏱️ ${w.duration}</div>` : ''}
                         </div>
                     `;

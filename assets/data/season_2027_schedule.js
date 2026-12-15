@@ -5526,73 +5526,85 @@ window.__SEASON_2027_SCHEDULE_DATA__ = [
         "week": 1,
         "date": "2026-12-15",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Radical SR10"
       },
       {
         "week": 2,
         "date": "2026-12-22",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Street Stock - Panther C1, Street Stock - Casino M2, Street Stock - Eagle T3"
       },
       {
         "week": 3,
         "date": "2026-12-29",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "BMW M4 GT3 EVO, Mercedes-AMG GT3 2020, Porsche 911 GT3 R (992), Ferrari 296 GT3, Audi R8 LMS EVO II GT3, Chevrolet Corvette Z06 GT3.R, Ford Mustang GT3, McLaren 720S GT3 EVO, Acura NSX GT3 EVO 22, Aston Martin Vantage GT3 EVO, Lamborghini Temerario GT3"
       },
       {
         "week": 4,
         "date": "2027-01-05",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Hyundai Elantra N TCR, Honda Civic Type R TCR, Hyundai Veloster N TCR, Audi RS3 LMS Gen2 TCR"
       },
       {
         "week": 5,
         "date": "2027-01-12",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Audi 90 GTO"
       },
       {
         "week": 6,
         "date": "2027-01-19",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Caterham Academy"
       },
       {
         "week": 7,
         "date": "2027-01-26",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Dallara F3"
       },
       {
         "week": 8,
         "date": "2027-02-02",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Global Mazda MX-5 Cup"
       },
       {
         "week": 9,
         "date": "2027-02-09",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Ray FF1600"
       },
       {
         "week": 10,
         "date": "2027-02-16",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Cadillac CTS-V Racecar"
       },
       {
         "week": 11,
         "date": "2027-02-23",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Porsche 718 Cayman GT4 Clubsport MR, McLaren 570S GT4, Aston Martin Vantage GT4, Mercedes-AMG GT4, BMW M4 G82 GT4 Evo, Ford Mustang GT4"
       },
       {
         "week": 12,
         "date": "2027-03-02",
         "track": "Nürburgring Nordschleife - Industriefahrten",
-        "duration": "3 laps"
+        "duration": "3 laps",
+        "cars": "Ligier JS P320"
       }
     ],
     "cars": [
