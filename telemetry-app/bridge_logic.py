@@ -1099,7 +1099,7 @@ class TelemetryBridge:
         return nonce_val, pin_val
 
     def _prompt_account_replacement_dialog(self, current_uid, current_name, new_uid, new_name):
-        if sys.platform == "win32":
+        if sys.platform == "win32" and "--no-tray" not in sys.argv:
             try:
                 msg = (
                     f"This Telemetry Recorder is currently paired to:\n"
@@ -3530,7 +3530,7 @@ class GridUpTelemetryTray:
 
     def show_pairing_pin(self):
         _, pin = self.bridge.generate_new_pairing_session(notify_ui=False, force_rotate=True)
-        if sys.platform == "win32":
+        if sys.platform == "win32" and "--no-tray" not in sys.argv:
             try:
                 msg = f"Your 6-digit GRiD UP Pairing PIN is:\n\n    {pin}\n\nValid for 2 minutes (single-use)."
                 threading.Thread(
@@ -3541,7 +3541,7 @@ class GridUpTelemetryTray:
                 pass
 
     def toggle_console(self):
-        if sys.platform == "win32":
+        if sys.platform == "win32" and "--no-tray" not in sys.argv:
             try:
                 import ctypes
                 hwnd = ctypes.windll.kernel32.GetConsoleWindow()
@@ -3652,7 +3652,7 @@ if __name__ == "__main__":
     except Exception as startup_err:
         err_txt = f"GRiD UP Telemetry failed to start:\n\n{startup_err}"
         print(f"[FATAL] {startup_err}")
-        if sys.platform == "win32":
+        if sys.platform == "win32" and "--no-tray" not in sys.argv:
             try:
                 ctypes.windll.user32.MessageBoxW(0, err_txt, "GRiD UP Telemetry - Configuration Error", 0x10 | 0x40000)
             except Exception:
