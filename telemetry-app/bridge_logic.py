@@ -3447,21 +3447,55 @@ class TelemetryBridge:
 
     def is_safe_download_url(self, url):
         try:
-            parsed = urllib.parse.urlparse(str(url).strip())
+            raw_url = str(url or '').strip()
+            parsed = urllib.parse.urlparse(raw_url)
             if parsed.scheme.lower() != 'https':
+                return False
+            if parsed.username is not None or parsed.password is not None:
+                return False
+            if parsed.port is not None or parsed.fragment:
                 return False
             hostname = parsed.hostname
             if not hostname:
                 return False
             hostname_lower = hostname.lower()
 
-            # Security: Restrict setup downloads strictly to official GRiD UP Firebase Storage bucket
+            # Security: Restrict setup downloads strictly to official Firebase Storage hosts
             allowed_hosts = {'firebasestorage.googleapis.com', 'storage.googleapis.com'}
             if hostname_lower not in allowed_hosts:
                 return False
-            path_lower = (parsed.path or '').lower()
-            allowed_buckets = getattr(self, 'storage_buckets', PROD_STORAGE_BUCKETS)
-            if not any(b in path_lower for b in allowed_buckets):
+
+            raw_path = parsed.path or ''
+            decoded_path = urllib.parse.unquote(raw_path)
+            decoded_query = urllib.parse.unquote(parsed.query or '')
+            for text_part in (raw_path, decoded_path, decoded_query):
+                if '\x00' in text_part or '\\' in text_part:
+                    return False
+                if '..' in text_part.split('/') or '/../' in text_part or text_part.startswith('../') or text_part.endswith('/..'):
+                    return False
+
+            bucket = None
+            if hostname_lower == 'firebasestorage.googleapis.com':
+                m = re.fullmatch(r'/v0/b/([^/]+)/o/([^/]+)', raw_path)
+                if not m:
+                    return False
+                bucket = urllib.parse.unquote(m.group(1)).lower()
+                obj_decoded = urllib.parse.unquote(m.group(2))
+                if not obj_decoded or '..' in obj_decoded.split('/'):
+                    return False
+            elif hostname_lower == 'storage.googleapis.com':
+                m = re.fullmatch(r'/([^/]+)/(.+)', raw_path)
+                if not m:
+                    return False
+                bucket = urllib.parse.unquote(m.group(1)).lower()
+                obj_decoded = urllib.parse.unquote(m.group(2))
+                if not obj_decoded or '..' in obj_decoded.split('/'):
+                    return False
+
+            allowed_buckets = {b.lower() for b in getattr(self, 'storage_buckets', PROD_STORAGE_BUCKETS)}
+            if getattr(self, 'is_staging_build', False):
+                allowed_buckets -= {b.lower() for b in PROD_STORAGE_BUCKETS}
+            if not bucket or bucket not in allowed_buckets:
                 return False
 
             # Strict DNS resolution and private network check (SSRF / DNS rebinding prevention)

@@ -192,6 +192,59 @@ class TestPhase383StagingIsolation(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 b.verify_pairing_credentials(valid_tok, "AIzaWrongProjectKey", "uid-stage-1", token_verifier=verify_with_test_certs, api_key_verifier=lambda *a: False)
 
+            # 8. Identity Toolkit lookup HTTP failure -> rejected
+            with patch.object(bridge_logic.urllib.request, "urlopen", side_effect=bridge_logic.urllib.error.HTTPError("https://identitytoolkit.googleapis.com", 400, "Bad Request", {}, None)):
+                with self.assertRaises(PermissionError):
+                    b.verify_pairing_credentials(valid_tok, "AIzaOtherProjKey", "uid-stage-1", token_verifier=verify_with_test_certs)
+
+            # 9. Missing token -> rejected
+            with self.assertRaises(ValueError):
+                b.verify_pairing_credentials("", "AIzaStagingKey", "uid-stage-1", token_verifier=verify_with_test_certs)
+
+            # 10. Malformed token -> rejected
+            with self.assertRaises(Exception):
+                b.verify_pairing_credentials("not.a.valid.jwt.token", "AIzaStagingKey", "uid-stage-1", token_verifier=verify_with_test_certs, api_key_verifier=lambda *a: True)
+
+    def test_build_recorder_restores_production_identity_on_failure(self):
+        import build_recorder
+        env_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "telemetry-app",
+            "build_environment.py",
+        )
+        with open(env_path, "r", encoding="utf-8") as f:
+            before = f.read()
+        with patch.object(build_recorder.subprocess, "run", return_value=types.SimpleNamespace(returncode=2)), \
+             self.assertRaises(SystemExit):
+            build_recorder.build(mode="staging", output_dir=tempfile.gettempdir())
+        with open(env_path, "r", encoding="utf-8") as f:
+            after = f.read()
+        self.assertEqual(before, after)
+        self.assertIn('BUILD_MODE = "production"', after)
+
+    def test_production_mode_preserves_legacy_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prod_dir = os.path.join(tmp, "GRiD UP")
+            base_dir = os.path.join(tmp, "app_base")
+            os.makedirs(prod_dir, exist_ok=True)
+            os.makedirs(os.path.join(base_dir, "race_logs"), exist_ok=True)
+            with open(os.path.join(base_dir, "race_logs", "session_123.json"), "w", encoding="utf-8") as f:
+                json.dump({"session_info": {"sid": "123"}, "laps": [{"lap": 1}]}, f)
+
+            b = bridge_logic.TelemetryBridge.__new__(bridge_logic.TelemetryBridge)
+            b.status_callback = None
+            b.is_staging_build = False
+            b.pending_race_logs = {}
+            b.uploaded_sessions = set()
+            b.log = MagicMock()
+            b._save_pending_uploads = MagicMock()
+
+            with patch.object(bridge_logic, "RACE_LOGS_DIR", os.path.join(prod_dir, "race_logs")), \
+                 patch.object(bridge_logic, "LEGACY_RACE_LOGS_DIR", os.path.join(base_dir, "race_logs")):
+                migrated = b.migrate_legacy_race_logs()
+                self.assertEqual(migrated, 1)
+                self.assertTrue(os.path.exists(os.path.join(prod_dir, "race_logs", "session_123.json")))
+
     def test_http_pair_rejects_prod_token_and_preserves_existing_config(self):
         with tempfile.TemporaryDirectory() as tmp:
             b = bridge_logic.TelemetryBridge.__new__(bridge_logic.TelemetryBridge)
