@@ -220,7 +220,7 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
                 nonce_dec = json.loads(c.getresponse().read().decode())['nonce']
                 pin_dec = b.pairing_pin
-                b.confirm_account_replacement = MagicMock(return_value=False)
+                b.confirm_account_replacement_status = MagicMock(return_value='declined')
                 b.config['firebaseRefreshToken'] = 'existing-refresh'
                 c.request('POST', '/pair', body=json.dumps({
                     'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_dec, 'pin': pin_dec, 'refreshToken': 'new-ref'
@@ -233,7 +233,7 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
                 nonce_ok = json.loads(c.getresponse().read().decode())['nonce']
                 pin_ok = b.pairing_pin
-                b.confirm_account_replacement = MagicMock(return_value=True)
+                b.confirm_account_replacement_status = MagicMock(return_value='approved')
                 c.request('POST', '/pair', body=json.dumps({
                     'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_ok, 'pin': pin_ok, 'refreshToken': 'new-ref'
                 }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
@@ -323,6 +323,147 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 self.assertTrue(os.path.exists(os.path.join(race_logs_dir, 'session_604.json')))
                 self.assertIn('604', b.pending_race_logs)
 
+
+
+class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
+    def _make_bridge(self):
+        b = object.__new__(bridge_logic.TelemetryBridge)
+        b.has_firebase = False
+        b.db_fs = None
+        b._pairing_lock = threading.Lock()
+        b._approval_lock = threading.Lock()
+        b._approval_in_progress = False
+        b.pairing_nonce = 'n1'
+        b.pairing_pin = '123456'
+        b.pairing_pin_expiry = time.time() + 120
+        b.pairing_failed_attempts = 0
+        b.pairing_cooldown_until = 0.0
+        b.pairing_last_ui_notify_ts = 0.0
+        b.pairing_nonce_req_window_start = 0.0
+        b.pairing_nonce_req_count = 0
+        b.auth_state = 'OK'
+        b.auth_error_msg = ''
+        b.pending_race_logs = {}
+        b.uploaded_sessions = set()
+        b.status_callback = MagicMock()
+        b.log_messages = []
+        b.log = lambda msg: b.log_messages.append(str(msg))
+        b.sync_telemetry_routing = MagicMock()
+        b.retry_pending_uploads = MagicMock()
+        b.config = {
+            'teamId': 'team_red',
+            'driverName': 'Existing Driver',
+            'streamKey': 'existing-stream',
+            'driverUid': 'uid-existing',
+            'machineId': 'TEST-MID-01',
+            'firebaseRefreshToken': 'existing-refresh-tok',
+            'firebaseApiKey': 'api-key-1',
+        }
+        b.is_safe_websocket_origin = lambda o: o == 'https://gridup.online'
+        return b
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows DPAPI test requires Windows')
+    def test_existing_paired_user_retains_credentials_across_restart(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            app_dir = os.path.join(tmpdir, 'GRiD UP')
+            cfg_file = os.path.join(app_dir, 'config.json')
+            legacy_file = os.path.join(tmpdir, 'none.json')
+            with patch.object(bridge_logic, 'APP_DATA_DIR', app_dir),                  patch.object(bridge_logic, 'CONFIG_FILE', cfg_file),                  patch.object(bridge_logic, 'LEGACY_CONFIG_FILE', legacy_file):
+                b1 = self._make_bridge()
+                b1.save_config()
+
+                b2 = self._make_bridge()
+                b2.config = {'teamId': 'solo', 'driverName': 'GRiD UP Driver', 'streamKey': '', 'driverUid': ''}
+                b2.load_config()
+                self.assertEqual(b2.config['driverUid'], 'uid-existing')
+                self.assertEqual(b2.config['firebaseRefreshToken'], 'existing-refresh-tok')
+                self.assertEqual(b2.config['driverName'], 'Existing Driver')
+
+    def test_distinct_error_codes_and_credential_preservation(self):
+        b = self._make_bridge()
+        b.save_config = MagicMock()
+        captured = {}
+
+        class CapturingServer:
+            def __init__(self, addr, handler_cls):
+                from http.server import ThreadingHTTPServer
+                self._srv = ThreadingHTTPServer(('127.0.0.1', 0), handler_cls)
+                captured['srv'] = self._srv
+                captured['port'] = self._srv.server_address[1]
+            def serve_forever(self):
+                self._srv.serve_forever()
+
+        with patch.object(bridge_logic, 'ThreadingHTTPServer', CapturingServer):
+            b.start_pairing_listener()
+            for _ in range(50):
+                if 'port' in captured:
+                    break
+                time.sleep(0.02)
+
+        port = captured['port']
+        try:
+            c = http.client.HTTPConnection('127.0.0.1', port)
+
+            # Wrong PIN -> 403 INVALID_PIN, credentials untouched
+            c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+            nonce = json.loads(c.getresponse().read().decode())['nonce']
+            c.request('POST', '/pair', body=json.dumps({
+                'uid': 'uid-new', 'nonce': nonce, 'pin': '000000'
+            }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+            r = c.getresponse()
+            self.assertEqual(r.status, 403)
+            self.assertEqual(json.loads(r.read().decode())['code'], 'INVALID_PIN')
+            self.assertEqual(b.config['driverUid'], 'uid-existing')
+
+            # Expired PIN -> 403 PIN_EXPIRED, credentials untouched
+            b.pairing_failed_attempts = 0
+            b.pairing_pin_expiry = time.time() - 5
+            c.request('POST', '/pair', body=json.dumps({
+                'uid': 'uid-new', 'nonce': nonce, 'pin': b.pairing_pin
+            }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+            r = c.getresponse()
+            self.assertEqual(r.status, 403)
+            self.assertEqual(json.loads(r.read().decode())['code'], 'PIN_EXPIRED')
+            self.assertEqual(b.config['driverUid'], 'uid-existing')
+
+            # Timed-out replacement -> 408 REPLACEMENT_TIMEOUT, credentials untouched
+            b.pairing_nonce_req_count = 0
+            c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+            nonce2 = json.loads(c.getresponse().read().decode())['nonce']
+            pin2 = b.pairing_pin
+            b.confirm_account_replacement_status = MagicMock(return_value='timeout')
+            c.request('POST', '/pair', body=json.dumps({
+                'uid': 'uid-new', 'nonce': nonce2, 'pin': pin2, 'refreshToken': 'new-tok'
+            }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+            r = c.getresponse()
+            self.assertEqual(r.status, 408)
+            self.assertEqual(json.loads(r.read().decode())['code'], 'REPLACEMENT_TIMEOUT')
+            self.assertEqual(b.config['driverUid'], 'uid-existing')
+            self.assertEqual(b.config['firebaseRefreshToken'], 'existing-refresh-tok')
+
+            # Declined replacement -> 403 REPLACEMENT_DECLINED, credentials untouched
+            c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
+            nonce3 = json.loads(c.getresponse().read().decode())['nonce']
+            pin3 = b.pairing_pin
+            b.confirm_account_replacement_status = MagicMock(return_value='declined')
+            c.request('POST', '/pair', body=json.dumps({
+                'uid': 'uid-new', 'nonce': nonce3, 'pin': pin3, 'refreshToken': 'new-tok'
+            }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+            r = c.getresponse()
+            self.assertEqual(r.status, 403)
+            self.assertEqual(json.loads(r.read().decode())['code'], 'REPLACEMENT_DECLINED')
+            self.assertEqual(b.config['driverUid'], 'uid-existing')
+        finally:
+            captured['srv'].shutdown()
+            captured['srv'].server_close()
+
+    def test_profile_html_timeout_and_error_mapping(self):
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+        with open(os.path.join(root, 'profile.html'), 'r', encoding='utf-8') as f:
+            html = f.read()
+        self.assertIn('55000', html)
+        for code in ['COOLDOWN_ACTIVE', 'REPLACEMENT_TIMEOUT', 'APPROVAL_IN_PROGRESS', 'PIN_EXPIRED', 'INVALID_PIN', 'INVALID_NONCE', 'REPLACEMENT_DECLINED']:
+            self.assertIn(code, html)
 
 if __name__ == '__main__':
     unittest.main()

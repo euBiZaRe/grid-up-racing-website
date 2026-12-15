@@ -1458,26 +1458,69 @@
             const apiKey = (typeof firebase !== 'undefined' && firebase.app && firebase.app().options) ? (firebase.app().options.apiKey || '') : '';
 
             // Attempt local loopback handshake on port 9099 (Telemetry Bridge pairing port)
+            const mapPairingHttpError = (status, body) => {
+                const code = String((body && body.code) || '').toUpperCase();
+                if (status === 429 || code === 'COOLDOWN_ACTIVE') {
+                    return 'Too many failed pairing attempts or requests. Please wait 60 seconds and try again.';
+                }
+                if (status === 408 || code === 'REPLACEMENT_TIMEOUT') {
+                    return 'Desktop account replacement confirmation timed out (45s). Existing paired credentials were preserved.';
+                }
+                if (status === 409 || code === 'APPROVAL_IN_PROGRESS') {
+                    return 'Another pairing or account replacement prompt is already open in the Telemetry Recorder.';
+                }
+                if (code === 'PIN_EXPIRED') {
+                    return 'Pairing PIN expired (2-minute limit). Click Pair again to generate a fresh PIN.';
+                }
+                if (code === 'INVALID_PIN') {
+                    return 'Incorrect 6-digit Pairing PIN. Check the Telemetry Recorder popup and try again.';
+                }
+                if (code === 'INVALID_NONCE') {
+                    return 'Invalid or already-used pairing session. Click Pair again to start a fresh pairing.';
+                }
+                if (code === 'REPLACEMENT_DECLINED') {
+                    return 'Account replacement was declined in the Telemetry Recorder. Existing credentials remain intact.';
+                }
+                if (status === 403) {
+                    return 'Pairing rejected by the local Telemetry Recorder (check Origin or Pairing PIN).';
+                }
+                if (status >= 500) {
+                    return `Unexpected Telemetry Recorder server error (HTTP ${status}).`;
+                }
+                return `Pairing failed (HTTP ${status}).`;
+            };
+
+            let pairTimeoutId = null;
             try {
                 const nonceCtrl = new AbortController();
-                const nonceTimer = setTimeout(() => nonceCtrl.abort(), 2500);
-                const nonceResp = await fetch('http://127.0.0.1:9099/nonce', {
-                    method: 'GET',
-                    signal: nonceCtrl.signal
-                });
-                clearTimeout(nonceTimer);
-                if (!nonceResp.ok) {
-                    throw new Error(`Pairing nonce request failed (${nonceResp.status})`);
+                const nonceTimer = setTimeout(() => nonceCtrl.abort(), 3500);
+                let nonceResp;
+                try {
+                    nonceResp = await fetch('http://127.0.0.1:9099/nonce', {
+                        method: 'GET',
+                        signal: nonceCtrl.signal
+                    });
+                } catch (netErr) {
+                    throw new Error('BRIDGE_UNREACHABLE');
+                } finally {
+                    clearTimeout(nonceTimer);
                 }
+
+                if (!nonceResp.ok) {
+                    let nBody = {};
+                    try { nBody = await nonceResp.json(); } catch (_) {}
+                    throw new Error('HTTP_MAPPED:' + mapPairingHttpError(nonceResp.status, nBody));
+                }
+
                 const nonceData = await nonceResp.json();
                 const pairingNonce = nonceData && nonceData.nonce ? String(nonceData.nonce) : '';
                 if (!pairingNonce) {
-                    throw new Error('Bridge did not return a valid pairing nonce');
+                    throw new Error('HTTP_MAPPED:Your Telemetry Recorder appears outdated and does not support 6-digit PIN pairing. Please download the latest version.');
                 }
 
                 const pairingPin = (window.prompt('Enter the 6-digit Pairing PIN shown in the GRiD UP Telemetry Recorder window:') || '').trim();
                 if (!pairingPin) {
-                    throw new Error('Pairing cancelled (Pairing PIN is required)');
+                    throw new Error('HTTP_MAPPED:Pairing cancelled. A 6-digit Pairing PIN is required.');
                 }
 
                 const payload = {
@@ -1493,23 +1536,45 @@
                 };
 
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3500);
+                // 55s timeout (> 45s desktop account-replacement approval window)
+                pairTimeoutId = setTimeout(() => controller.abort(), 55000);
 
-                const response = await fetch('http://127.0.0.1:9099/pair', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload),
-                    signal: controller.signal
-                });
-                clearTimeout(timeoutId);
+                let response;
+                try {
+                    response = await fetch('http://127.0.0.1:9099/pair', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload),
+                        signal: controller.signal
+                    });
+                } catch (postErr) {
+                    if (postErr && postErr.name === 'AbortError') {
+                        throw new Error('HTTP_MAPPED:Pairing request timed out after 55 seconds waiting for desktop confirmation. Check the Telemetry Recorder before retrying.');
+                    }
+                    throw new Error('BRIDGE_CONNECTION_LOST');
+                } finally {
+                    if (pairTimeoutId) {
+                        clearTimeout(pairTimeoutId);
+                        pairTimeoutId = null;
+                    }
+                }
 
                 if (response.ok) {
                     showPairingFeedback(`✅ Success! Local Telemetry Recorder paired with "${payload.driverName}". Live telemetry is now authenticated.`, true);
                 } else {
-                    throw new Error(`Bridge returned status ${response.status}`);
+                    let errBody = {};
+                    try { errBody = await response.json(); } catch (_) {}
+                    throw new Error('HTTP_MAPPED:' + mapPairingHttpError(response.status, errBody));
                 }
             } catch (err) {
-                showPairingFeedback(`⚠️ Telemetry Bridge app is not currently running on this PC. Start the app on your computer, then click Pair again (or copy the Manual Stream Key above into config.json).`, false);
+                const rawMsg = (err && err.message) ? String(err.message) : '';
+                if (rawMsg.startsWith('HTTP_MAPPED:')) {
+                    showPairingFeedback(`⚠️ ${rawMsg.slice('HTTP_MAPPED:'.length)}`, false);
+                } else if (rawMsg === 'BRIDGE_CONNECTION_LOST') {
+                    showPairingFeedback(`⚠️ Connection to the Telemetry Recorder was interrupted during pairing. Verify the app is still running and check its status.`, false);
+                } else {
+                    showPairingFeedback(`⚠️ Telemetry Bridge app is not currently running on this PC. Start the app on your computer, then click Pair again (or copy the Manual Stream Key above into config.json).`, false);
+                }
             } finally {
                 if (btn) {
                     btn.disabled = false;

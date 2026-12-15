@@ -1026,8 +1026,8 @@ class TelemetryBridge:
                 return False
         return False
 
-    def confirm_account_replacement(self, current_uid, current_name, new_uid, new_name, timeout=45.0):
-        """Bounded, non-blocking-to-other-clients explicit user approval for account replacement."""
+    def confirm_account_replacement_status(self, current_uid, current_name, new_uid, new_name, timeout=45.0):
+        """Returns 'approved', 'declined', or 'timeout' without blocking other loopback clients."""
         result = {"approved": False}
         done = threading.Event()
 
@@ -1040,8 +1040,12 @@ class TelemetryBridge:
         threading.Thread(target=_ask, daemon=True).start()
         if not done.wait(timeout=timeout):
             self.log("[Pairing] Account replacement approval timed out; existing credentials preserved.")
-            return False
-        return result["approved"]
+            return "timeout"
+        return "approved" if result["approved"] else "declined"
+
+    def confirm_account_replacement(self, current_uid, current_name, new_uid, new_name, timeout=45.0):
+        """Boolean wrapper preserved for compatibility; returns True only when explicitly approved."""
+        return self.confirm_account_replacement_status(current_uid, current_name, new_uid, new_name, timeout=timeout) == "approved"
 
     # --- Local Pairing Listener (1-Click Web Pairing) ---
     def start_pairing_listener(self):
@@ -1172,7 +1176,7 @@ class TelemetryBridge:
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'error': 'Too many failed pairing attempts. Cooldown active.'}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': 'COOLDOWN_ACTIVE', 'error': 'Too many failed pairing attempts. Cooldown active.'}).encode('utf-8'))
                                 return
 
                             if not bridge_self.pairing_pin or not bridge_self.pairing_nonce or now_ts > bridge_self.pairing_pin_expiry:
@@ -1183,7 +1187,7 @@ class TelemetryBridge:
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'error': 'Pairing PIN expired. Click Pair again to generate a new PIN.'}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': 'PIN_EXPIRED', 'error': 'Pairing PIN expired. Click Pair again to generate a new PIN.'}).encode('utf-8'))
                                 return
 
                             nonce_ok = bool(req_nonce) and secrets.compare_digest(req_nonce, bridge_self.pairing_nonce)
@@ -1191,19 +1195,21 @@ class TelemetryBridge:
                             if not nonce_ok or not pin_ok:
                                 bridge_self.pairing_failed_attempts += 1
                                 status_out = 403
-                                msg_out = 'Invalid pairing credentials'
+                                code_out = 'INVALID_NONCE' if not nonce_ok else 'INVALID_PIN'
+                                msg_out = 'Invalid pairing nonce' if not nonce_ok else 'Incorrect 6-digit Pairing PIN'
                                 if bridge_self.pairing_failed_attempts >= PAIRING_MAX_FAILURES:
                                     bridge_self.pairing_cooldown_until = now_ts + PAIRING_COOLDOWN_SECONDS
                                     bridge_self.pairing_pin = ""
                                     bridge_self.pairing_nonce = ""
                                     status_out = 429
+                                    code_out = 'COOLDOWN_ACTIVE'
                                     msg_out = 'Too many failed pairing attempts. Cooldown active.'
                                 bridge_self.log(f"[Pairing] Rejected invalid /pair attempt ({bridge_self.pairing_failed_attempts}/{PAIRING_MAX_FAILURES}).")
                                 self.send_response(status_out)
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'error': msg_out}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': code_out, 'error': msg_out}).encode('utf-8'))
                                 return
 
                             # Single-use: immediately invalidate current PIN & nonce before applying
@@ -1219,13 +1225,13 @@ class TelemetryBridge:
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'error': 'Account replacement approval already in progress'}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': 'APPROVAL_IN_PROGRESS', 'error': 'Account replacement approval already in progress'}).encode('utf-8'))
                                 return
                             existing_uid = str(bridge_self.config.get('driverUid', '')).strip()
                             if existing_uid and existing_uid != driver_uid:
                                 bridge_self._approval_in_progress = True
                                 try:
-                                    approved = bridge_self.confirm_account_replacement(
+                                    decision = bridge_self.confirm_account_replacement_status(
                                         existing_uid,
                                         bridge_self.config.get('driverName', 'Current Driver'),
                                         driver_uid,
@@ -1233,13 +1239,20 @@ class TelemetryBridge:
                                     )
                                 finally:
                                     bridge_self._approval_in_progress = False
-                                if not approved:
-                                    bridge_self.log("[Pairing] Account replacement declined or timed out.")
-                                    self.send_response(403)
-                                    self._send_cors_headers(allowed)
-                                    self.send_header('Content-Type', 'application/json')
-                                    self.end_headers()
-                                    self.wfile.write(json.dumps({'error': 'Account replacement declined by user'}).encode('utf-8'))
+                                if decision != 'approved':
+                                    if decision == 'timeout':
+                                        self.send_response(408)
+                                        self._send_cors_headers(allowed)
+                                        self.send_header('Content-Type', 'application/json')
+                                        self.end_headers()
+                                        self.wfile.write(json.dumps({'code': 'REPLACEMENT_TIMEOUT', 'error': 'Account replacement approval timed out'}).encode('utf-8'))
+                                    else:
+                                        bridge_self.log("[Pairing] Account replacement declined by user.")
+                                        self.send_response(403)
+                                        self._send_cors_headers(allowed)
+                                        self.send_header('Content-Type', 'application/json')
+                                        self.end_headers()
+                                        self.wfile.write(json.dumps({'code': 'REPLACEMENT_DECLINED', 'error': 'Account replacement declined by user'}).encode('utf-8'))
                                     return
 
                         if driver_name:
