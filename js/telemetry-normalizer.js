@@ -363,8 +363,90 @@
         return out;
     }
 
+    function formatLapTime(secs) {
+        const val = toFiniteNumber(secs);
+        if (val === null || val <= 0) return '--:--.---';
+        const m = Math.floor(val / 60);
+        const s = Math.floor(val % 60);
+        const ms = Math.floor((val % 1) * 1000);
+        return `${m}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+    }
+
+    function formatDuration(secs) {
+        const val = toFiniteNumber(secs);
+        if (val === null || val < 0) return '--';
+        const h = Math.floor(val / 3600);
+        const m = Math.floor((val % 3600) / 60);
+        const s = Math.floor(val % 60);
+        return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
+    }
+
+    function assessLiveFuel(tel, session, averagingWindow) {
+        const t = (tel && typeof tel === 'object') ? tel : {};
+        const s = (session && typeof session === 'object') ? session : {};
+        const rawFuel = toFiniteNumber(t.fuel ?? s.fuel_level);
+        const fuelValid = (t.fuel_data_valid !== false) && rawFuel !== null && rawFuel >= 0;
+        const fuelLevel = fuelValid ? rawFuel : null;
+        const fuelCapacity = toFiniteNumber(t.fuel_capacity ?? s.fuel_capacity);
+
+        let fuelPerLap = toFiniteNumber(t.fuel_per_lap);
+        if (averagingWindow === 3 && toFiniteNumber(t.fuel_avg_3) > 0.1) fuelPerLap = toFiniteNumber(t.fuel_avg_3);
+        else if (averagingWindow === 10 && toFiniteNumber(t.fuel_avg_10) > 0.1) fuelPerLap = toFiniteNumber(t.fuel_avg_10);
+        else if (toFiniteNumber(t.fuel_avg_5) > 0.1) fuelPerLap = toFiniteNumber(t.fuel_avg_5);
+        if (fuelPerLap !== null && fuelPerLap <= 0.1) fuelPerLap = null;
+
+        const rawAvgLap = toFiniteNumber(t.avg_lap_time);
+        const avgLapTime = (rawAvgLap !== null && rawAvgLap > 15) ? rawAvgLap : null;
+        const rawFph = toFiniteNumber(t.fuel_per_hour);
+        const fuelPerHour = (rawFph !== null && rawFph > 0.5)
+            ? rawFph
+            : (fuelPerLap !== null && avgLapTime !== null ? Number(((fuelPerLap / avgLapTime) * 3600).toFixed(2)) : null);
+
+        const lapsRemaining = (fuelValid && fuelLevel !== null && fuelLevel > 0 && fuelPerLap !== null && fuelPerLap > 0.1)
+            ? Number((fuelLevel / fuelPerLap).toFixed(1))
+            : null;
+        const timeRemainingSec = (fuelValid && fuelLevel !== null && fuelLevel > 0)
+            ? (fuelPerHour !== null ? Number(((fuelLevel / fuelPerHour) * 3600).toFixed(1)) : (lapsRemaining !== null && avgLapTime !== null ? Number((lapsRemaining * avgLapTime).toFixed(1)) : null))
+            : null;
+        const rawSessRem = toFiniteNumber(t.session_time_remain ?? s.session_time_remain);
+        const sessionTimeRemain = (rawSessRem !== null && rawSessRem >= 0) ? rawSessRem : null;
+
+        return {
+            fuelValid,
+            fuelLevel,
+            fuelCapacity,
+            fuelPerLap,
+            avgLapTime,
+            fuelPerHour,
+            lapsRemaining,
+            timeRemainingSec,
+            sessionTimeRemain,
+        };
+    }
+
+    function assessStreamFreshness(stream, nowMs) {
+        const now = toFiniteNumber(nowMs) ?? Date.now();
+        const rawTs = toFiniteNumber(stream && stream.timestamp);
+        if (rawTs === null || rawTs <= 0) {
+            return { isFresh: false, isStale: true, ageSecs: null, status: 'UNKNOWN', label: 'No timestamp' };
+        }
+        const tsMs = rawTs < 1e12 ? rawTs * 1000 : rawTs;
+        const ageSecs = Math.max(0, Math.round((now - tsMs) / 1000));
+        if (ageSecs <= 15) {
+            return { isFresh: true, isStale: false, ageSecs, status: 'LIVE', label: `Live (${ageSecs}s ago)` };
+        }
+        if (ageSecs <= 45) {
+            return { isFresh: false, isStale: true, ageSecs, status: 'STALE', label: `Stale (${ageSecs}s ago)` };
+        }
+        return { isFresh: false, isStale: true, ageSecs, status: 'OFFLINE', label: `Offline (${ageSecs}s ago)` };
+    }
+
     return {
         normalizeRaceLog,
         downsampleSeries,
+        formatLapTime,
+        formatDuration,
+        assessLiveFuel,
+        assessStreamFreshness,
     };
 });

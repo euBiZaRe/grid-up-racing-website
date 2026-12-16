@@ -596,6 +596,7 @@
                 <li><a href="driver-stats.html">Driver Stats</a></li>
                 <li><a href="data-center.html">Race Control</a></li>
                 <li><a href="setup.html">AI Setups</a></li>
+                <li><a href="race-report.html">Race Reports</a></li>
                 <li><a href="profile.html">Profile</a></li>
             </ul>
         </div>
@@ -895,6 +896,7 @@
     </main>
 
     <!-- SCRIPT ENGINE -->
+    <script src="js/telemetry-normalizer.js?v=20261216v2"></script>
     <script>
         // State Configuration
         let isManualMode = false;
@@ -977,6 +979,7 @@
 
             if (streamsRef) streamsRef.off();
             if (driversRef) driversRef.off();
+            if (driversRef) driversRef.off();
 
             streamsRef = database.ref(`teams/${activeTeamId}/streams`);
             driversRef = database.ref(`teams/${activeTeamId}/drivers`);
@@ -994,6 +997,9 @@
 
         // Format Utilities
         function formatLapTime(seconds) {
+            if (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.formatLapTime === 'function') {
+                return window.GridUpTelemetryNormalizer.formatLapTime(seconds);
+            }
             if (!seconds || seconds <= 0 || isNaN(seconds) || seconds >= 3599) return "--:--.---";
             const mins = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
@@ -1083,6 +1089,7 @@
                     setupFirebaseListeners();
                 } else {
                     if (streamsRef) streamsRef.off();
+            if (driversRef) driversRef.off();
                 }
                 renderAll();
             });
@@ -1195,28 +1202,25 @@
             document.getElementById('active-driver-name').textContent = `${activeDriverName} (#${activeCarNum})`;
             document.getElementById('active-session-meta').textContent = `${session.trackName || tel.trackName || 'iRacing'} | ${targetDriver?.className || 'GT3'} | Lap ${targetDriver?.lap || tel.lap || 0}`;
 
-            // Resolve Fuel Metrics
-            const fuelCurrent = typeof tel.fuel === 'number' ? tel.fuel : (typeof session.fuel_level === 'number' ? session.fuel_level : 0.0);
-            const fuelCapacity = tel.fuel_capacity || session.fuel_capacity || 100.0;
-            const fuelPct = fuelCapacity > 0 ? Math.min(Math.max((fuelCurrent / fuelCapacity) * 100, 0), 100) : (tel.fuel_pct || 0);
-
-            // Select rolling average based on window
-            let fuelPerLap = tel.fuel_per_lap || 3.15;
-            if (averagingWindow === 3 && typeof tel.fuel_avg_3 === 'number' && tel.fuel_avg_3 > 0.1) fuelPerLap = tel.fuel_avg_3;
-            else if (averagingWindow === 10 && typeof tel.fuel_avg_10 === 'number' && tel.fuel_avg_10 > 0.1) fuelPerLap = tel.fuel_avg_10;
-            else if (typeof tel.fuel_avg_5 === 'number' && tel.fuel_avg_5 > 0.1) fuelPerLap = tel.fuel_avg_5;
-
-            // Lap times
+            const assessed = (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.assessLiveFuel === 'function')
+                ? window.GridUpTelemetryNormalizer.assessLiveFuel(tel, session, averagingWindow)
+                : null;
+            const fuelCurrent = assessed ? (assessed.fuelLevel ?? 0.0) : (typeof tel.fuel === 'number' ? tel.fuel : 0.0);
+            const fuelCapacity = (assessed && assessed.fuelCapacity) || tel.fuel_capacity || session.fuel_capacity || 100.0;
+            const fuelPct = (assessed && !assessed.fuelValid) ? 0 : (fuelCapacity > 0 ? Math.min(Math.max((fuelCurrent / fuelCapacity) * 100, 0), 100) : (tel.fuel_pct || 0));
+            const fuelPerLap = assessed ? (assessed.fuelPerLap ?? 0) : (tel.fuel_per_lap || 0);
             const lastLap = targetDriver?.lastLap > 15 ? targetDriver.lastLap : (tel.lastLap || 0);
-            const avgLapTime = tel.avg_lap_time || (lastLap > 15 ? lastLap : 95.0);
+            const avgLapTime = assessed ? (assessed.avgLapTime ?? (lastLap > 15 ? lastLap : 0)) : (tel.avg_lap_time || (lastLap > 15 ? lastLap : 0));
             const currentLap = Number(tel.lap ?? targetDriver?.lap ?? session.current_lap ?? 0) || 0;
+            const fuelPerHour = assessed ? (assessed.fuelPerHour ?? 0) : (tel.fuel_per_hour || 0);
+            const lapsRem = assessed ? (assessed.lapsRemaining ?? 0) : (fuelPerLap > 0 ? (fuelCurrent / fuelPerLap) : 0);
+            const timeRemSec = assessed ? (assessed.timeRemainingSec ?? 0) : 0;
+            const sessionTimeRemain = assessed ? (assessed.sessionTimeRemain ?? 0) : (tel.session_time_remain || session.session_time_remain || 0);
 
-            const fuelPerHour = tel.fuel_per_hour || (fuelPerLap > 0 && avgLapTime > 0 ? (fuelPerLap / avgLapTime) * 3600 : 0);
-            const lapsRem = fuelPerLap > 0 ? (fuelCurrent / fuelPerLap) : 0;
-            const timeRemSec = fuelPerHour > 0 ? (fuelCurrent / fuelPerHour) * 3600 : (lapsRem * avgLapTime);
-
-            // Session remaining
-            const sessionTimeRemain = tel.session_time_remain || session.session_time_remain || 2700; // default 45m
+            window.addEventListener('pagehide', () => {
+                if (streamsRef) streamsRef.off();
+                if (driversRef) driversRef.off();
+            }, { once: true });
 
             renderDashboardValues({
                 fuelCurrent,

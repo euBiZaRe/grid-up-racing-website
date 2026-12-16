@@ -1430,6 +1430,7 @@
     </main>
 
     <!-- LOGIC SCRIPTS -->
+    <script src="js/telemetry-normalizer.js?v=20261216v2"></script>
     <script>
         // State variables
         let database = null;
@@ -1660,12 +1661,20 @@
 
         // Format Utilities
         function formatLapTime(seconds) {
+            if (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.formatLapTime === 'function') {
+                return window.GridUpTelemetryNormalizer.formatLapTime(seconds);
+            }
             if (!seconds || seconds <= 0 || isNaN(seconds) || seconds >= 3599) return "--:--.---";
             const mins = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
             const ms = Math.floor((seconds % 1) * 1000);
             return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')}`;
         }
+
+        window.addEventListener('pagehide', () => {
+            if (streamsRef) streamsRef.off();
+            if (driversRef) driversRef.off();
+        });
 
         function formatSector(sec) {
             if (!sec || sec <= 0 || isNaN(sec)) return "--.---";
