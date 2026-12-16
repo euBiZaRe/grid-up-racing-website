@@ -897,12 +897,12 @@
                                 DOWNLOAD RECORDER (.ZIP)
                             </button>
                             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; font-size: 0.68rem; color: var(--text-muted); font-family: monospace;">
-                                <span style="color: #00ff88; font-weight: 700;">✓ v2.3.6 (System Tray Edition) • 64-bit EXE</span>
+                                <span style="color: #00ff88; font-weight: 700;">✓ v2.3.7 (System Tray Edition) • 64-bit EXE</span>
                                 <div style="display: flex; gap: 0.4rem; align-items: center;">
                                     <span>Direct links:</span>
                                     <a href="https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/downloads/GridUpTelemetryRecorder.zip" target="_blank" rel="noopener noreferrer" style="color: var(--primary); text-decoration: underline;" title="Download directly from official GitHub CDN">GitHub CDN</a>
                                     <span>•</span>
-                                    <a href="downloads/GridUpTelemetryRecorder.zip?v=2.3.6" download="GridUpTelemetryRecorder.zip" style="color: var(--text-muted); text-decoration: underline;" title="Local server mirror">Local Mirror</a>
+                                    <a href="downloads/GridUpTelemetryRecorder.zip?v=2.3.7" download="GridUpTelemetryRecorder.zip" style="color: var(--text-muted); text-decoration: underline;" title="Local server mirror">Local Mirror</a>
                                 </div>
                             </div>
                         </div>
@@ -1457,10 +1457,11 @@
             try { idToken = await user.getIdToken(); } catch (e) {}
             const apiKey = (typeof firebase !== 'undefined' && firebase.app && firebase.app().options) ? (firebase.app().options.apiKey || '') : '';
 
+            // Attempt local loopback handshake on port 9099 (Telemetry Bridge pairing port)
             const mapPairingHttpError = (status, body) => {
                 const code = String((body && body.code) || '').toUpperCase();
                 if (status === 429 || code === 'COOLDOWN_ACTIVE') {
-                    return 'Too many pairing requests. Please wait 60 seconds and try again.';
+                    return 'Too many failed pairing attempts or requests. Please wait 60 seconds and try again.';
                 }
                 if (status === 408 || code === 'REPLACEMENT_TIMEOUT' || code === 'APPROVAL_TIMEOUT') {
                     return 'Desktop confirmation timed out (45s). Click 1-Click Pair again and click Yes on the popup on your PC.';
@@ -1484,7 +1485,7 @@
                     return 'Firebase authentication verification failed in the Telemetry Recorder. Please refresh this page and sign in again.';
                 }
                 if (status === 403) {
-                    return 'Pairing rejected by the local Telemetry Recorder.';
+                    return 'Pairing rejected by the local Telemetry Recorder (check Origin or Pairing PIN).';
                 }
                 if (status >= 500) {
                     return `Unexpected Telemetry Recorder server error (HTTP ${status}).`;
@@ -1517,7 +1518,7 @@
                 const nonceData = await nonceResp.json();
                 const pairingNonce = nonceData && nonceData.nonce ? String(nonceData.nonce) : '';
                 if (!pairingNonce) {
-                    throw new Error('HTTP_MAPPED:Your Telemetry Recorder appears outdated. Please download v2.3.6 above.');
+                    throw new Error('HTTP_MAPPED:Your Telemetry Recorder appears outdated. Please download v2.3.0 above.');
                 }
 
                 if (btn) {
@@ -1537,6 +1538,7 @@
                 };
 
                 const controller = new AbortController();
+                // 55s timeout (> 45s desktop account-replacement approval window)
                 pairTimeoutId = setTimeout(() => controller.abort(), 55000);
 
                 let response;
@@ -1601,8 +1603,8 @@
                 btn.disabled = true;
             }
 
-            // Direct download from GitHub CDN to ensure latest v2.3.6 windowed tray binary
-            const cdnUrl = 'https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/downloads/GridUpTelemetryRecorder.zip?v=2.3.6';
+            // Direct download from GitHub CDN to ensure latest v2.3.7 windowed tray binary
+            const cdnUrl = 'https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/downloads/GridUpTelemetryRecorder.zip?v=2.3.7';
             const a = document.createElement('a');
             a.href = cdnUrl;
             a.download = 'GridUpTelemetryRecorder.zip';

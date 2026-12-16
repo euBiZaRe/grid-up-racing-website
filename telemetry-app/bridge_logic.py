@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.6"
+BRIDGE_VERSION = "2.3.7"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -455,6 +455,9 @@ class TelemetryBridge:
         self.pairing_nonce_req_count = 0
         self.auth_state = "LOCAL_ONLY" if self.is_local_only else "OK"
         self.auth_error_msg = ""
+        self._loop_tick_count = 0
+        self._last_stream_write_path = "None"
+        self._last_stream_write_status = "Not attempted"
         self.pending_race_logs = {}
         self.uploaded_sessions = set()
         self.load_config()
@@ -1104,7 +1107,7 @@ class TelemetryBridge:
             except Exception:
                 pass
         data_bytes = json.dumps(payload).encode('utf-8')
-        ok, _, _ = self._http_request_with_retry(
+        ok, status_code, _ = self._http_request_with_retry(
             lambda tok: self._rtdb_url(path, token=tok),
             method='PUT',
             data_bytes=data_bytes,
@@ -1112,6 +1115,7 @@ class TelemetryBridge:
             timeout=2.5,
             max_retries=1,
         )
+        self._last_rtdb_put_status = f"{'OK' if ok else 'FAIL'} (HTTP {status_code})"
         return ok
 
     def rtdb_patch(self, path, payload):
@@ -3128,6 +3132,7 @@ class TelemetryBridge:
 
         while self.running:
             loop_start = time.time()
+            self._loop_tick_count = getattr(self, '_loop_tick_count', 0) + 1
             try:
                 if (loop_start - last_routing_sync) >= 30.0:
                     last_routing_sync = loop_start
@@ -3368,7 +3373,10 @@ class TelemetryBridge:
                             'diag': {'status': 'OK', 'msg': diag_msg},
                             'uid': self.config.get('driverUid', '')
                         }
-                        self.send_rtdb_payload(f"teams/{team_target}/streams/{stream_identifier}", heartbeat)
+                        stream_path = f"teams/{team_target}/streams/{stream_identifier}"
+                        self._last_stream_write_path = stream_path
+                        ok_stream = self.send_rtdb_payload(stream_path, heartbeat)
+                        self._last_stream_write_status = getattr(self, '_last_rtdb_put_status', str(ok_stream))
                         last_fb_update = loop_start
 
             except Exception as loop_err:
@@ -4509,6 +4517,9 @@ class GridUpTelemetryTray:
                 f"Driver: {self.bridge.config.get('driverName', 'Unknown')}\n"
                 f"Team: {self.bridge.config.get('teamId', 'solo')}\n"
                 f"Auth State: {getattr(self.bridge, 'auth_state', 'OK')}\n"
+                f"Loop Ticks: {getattr(self.bridge, '_loop_tick_count', 0)}\n"
+                f"Stream Path: {getattr(self.bridge, '_last_stream_write_path', 'None')}\n"
+                f"Last Stream Write: {getattr(self.bridge, '_last_stream_write_status', 'Not attempted')}\n"
                 f"Log File: {log_path}"
             )
             self.bridge._show_update_messagebox(msg, "GRiD UP Telemetry - Diagnostics")
