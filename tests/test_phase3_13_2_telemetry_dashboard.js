@@ -724,5 +724,15 @@ test('Phase 3.13.3.5.1 admin overview, responsive split grids, sticky summary ba
     assert.ok(m2rcHtml.includes('m2rc-admin-actions'), 'm2rc-admin.html must include responsive .m2rc-admin-actions');
 });
 
+test('Website testing readiness: analysis.html defers firebase-database-compat.js and staging-pairing.html defines icon', () => {
+    const analysisHtml = fs.readFileSync(path.join(__dirname, '..', 'analysis.html'), 'utf8');
+    const stagingHtml = fs.readFileSync(path.join(__dirname, '..', 'staging-pairing.html'), 'utf8');
+    assert.ok(
+        analysisHtml.includes('<script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"'),
+        'analysis.html must defer firebase-database-compat.js so it loads after firebase-app-compat.js'
+    );
+    assert.ok(stagingHtml.includes('assets/G_2.png'), 'staging-pairing.html must define favicon to prevent 404');
+});
+
 console.log(`\nPhase 3.13.2.2 Summary: ${passed} Passed, ${failed} Failed`);
 if (failed > 0) process.exit(1);
