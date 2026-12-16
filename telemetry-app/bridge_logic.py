@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.10"
+BRIDGE_VERSION = "2.3.11"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2856,7 +2856,7 @@ class TelemetryBridge:
             self._loop_stage = "get_telemetry:car_setup"
             car_setup_snap = self.get_car_setup_snapshot()
             fuel_capacity = resolve_fuel_capacity(
-                self.ir['DriverInfo'] if 'DriverInfo' in self.ir else None,
+                driver_info,
                 target_car_str=target_car_str,
                 car_setup_snap=car_setup_snap,
                 is_spectating=is_spectating,
