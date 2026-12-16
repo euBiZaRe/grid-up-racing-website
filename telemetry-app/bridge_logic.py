@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.8"
+BRIDGE_VERSION = "2.3.9"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2359,6 +2359,7 @@ class TelemetryBridge:
             return None
             
         try:
+            self._loop_stage = "get_telemetry:start"
             f2_times = self.get_safe('CarIdxF2Time', [])
             my_idx = self.get_safe('PlayerCarIdx', -1)
             cam_car_idx = self.get_safe('CamCarIdx', -1)
@@ -2389,6 +2390,7 @@ class TelemetryBridge:
                 if behind: gap_behind = f"{round(max(behind), 1)}"
 
             # Weekend / Track info
+            self._loop_stage = "get_telemetry:weekend_info"
             weekend_info = self.ir['WeekendInfo']
             track_id = 1
             track_name = 'iRacing UI'
@@ -2449,6 +2451,7 @@ class TelemetryBridge:
                 track_len = 4000
 
             # Drivers Info & Arrays
+            self._loop_stage = "get_telemetry:driver_info"
             drivers = {}
             driver_info = self.ir['DriverInfo']
             
@@ -2784,6 +2787,7 @@ class TelemetryBridge:
                         i_dr['projIR'] = proj_delta
 
             self.car_prev_time = now_ts
+            self._loop_stage = "get_telemetry:freeze_buffer"
             self.ir.freeze_var_buffer_latest()
 
             fuel_current = self.get_safe('FuelLevel', 0)
@@ -2836,6 +2840,7 @@ class TelemetryBridge:
             target_car_name = target_driver_meta.get('CarScreenName', '') if target_driver_meta else ''
             target_class = target_driver_meta.get('CarClassShortName', '') if target_driver_meta else ''
             target_car_str = f"{target_car_name} {target_class}".lower()
+            self._loop_stage = "get_telemetry:car_setup"
             car_setup_snap = self.get_car_setup_snapshot()
             fuel_capacity = resolve_fuel_capacity(
                 self.ir['DriverInfo'] if 'DriverInfo' in self.ir else None,
@@ -3097,6 +3102,7 @@ class TelemetryBridge:
                 'session_time_remain': self.get_safe('SessionTimeRemain', 0),
                 'is_live': True
             }
+            self._loop_stage = "get_telemetry:done"
             return telemetry, session
         except Exception as e:
             import traceback
@@ -3151,6 +3157,7 @@ class TelemetryBridge:
         while self.running:
             loop_start = time.time()
             self._loop_tick_count = getattr(self, '_loop_tick_count', 0) + 1
+            self._loop_stage = "loop:start"
             try:
                 if (loop_start - last_routing_sync) >= 30.0:
                     last_routing_sync = loop_start
@@ -3179,6 +3186,7 @@ class TelemetryBridge:
                 current_interval = 0.2 if (curr_conn and (self.is_on_track or getattr(self, 'is_spectating_active', False))) else 1.0
                 should_consume = (loop_start - last_fb_update) >= current_interval
             
+                self._loop_stage = "loop:get_telemetry"
                 result = self.get_telemetry_data(consume=should_consume)
                 if result:
                     telemetry, session = result
@@ -3186,6 +3194,7 @@ class TelemetryBridge:
                     # Initialize race log if session changes or starts
                     sid = session.get('sid', -1)
                     if sid != -1:
+                        self._loop_stage = "loop:check_session_init"
                         self.check_session_init(sid, telemetry, session)
                         # Periodically re-sync local dashboard session status (every 5 seconds)
                         if not hasattr(self, 'last_local_start_post'):
@@ -3355,10 +3364,12 @@ class TelemetryBridge:
                     'is_live': session.get('is_live', False),
                     'v': BRIDGE_VERSION
                 }
+                self._loop_stage = "loop:broadcast"
                 self.broadcast(packet)
 
                 # Cloud Realtime Telemetry & Presence Streaming
                 if curr_conn:
+                    self._loop_stage = "loop:cloud_prep"
                     stream_identifier = self.config.get('streamKey') or self.config['machineId']
                     team_target = self._normalize_team_id(self.config.get('teamId') or 'solo')
                     is_spec = telemetry.get('isSpectating', False) if isinstance(telemetry, dict) else False
@@ -3366,6 +3377,7 @@ class TelemetryBridge:
                     spec_num = telemetry.get('carNum') if is_spec else self.get_safe('CarNumber', '-')
 
                     if (loop_start - last_presence_update) >= 5.0:
+                        self._loop_stage = "loop:presence_put"
                         presence = {
                             'name': spec_name or self.config['driverName'],
                             'status': 'online',
@@ -3381,6 +3393,7 @@ class TelemetryBridge:
                         last_presence_update = loop_start
 
                     if should_consume:
+                        self._loop_stage = "loop:stream_put"
                         diag_msg = f"Streaming Spectating (#{spec_num} {spec_name})" if is_spec else 'Streaming Standalone'
                         heartbeat = {
                             'telemetry': telemetry,
@@ -3400,6 +3413,7 @@ class TelemetryBridge:
             except Exception as loop_err:
                 self.log(f"[Bridge] Loop error: {loop_err}")
             elapsed = time.time() - loop_start
+            self._loop_stage = "loop:sleep"
             sleep_time = max(0, (1.0 / 120.0) - elapsed)
             time.sleep(sleep_time)
 
@@ -4536,6 +4550,7 @@ class GridUpTelemetryTray:
                 f"Team: {self.bridge.config.get('teamId', 'solo')}\n"
                 f"Auth State: {getattr(self.bridge, 'auth_state', 'OK')}\n"
                 f"Loop Ticks: {getattr(self.bridge, '_loop_tick_count', 0)}\n"
+                f"Loop Stage: {getattr(self.bridge, '_loop_stage', 'unknown')}\n"
                 f"Stream Path: {getattr(self.bridge, '_last_stream_write_path', 'None')}\n"
                 f"Last Stream Write: {getattr(self.bridge, '_last_stream_write_status', 'Not attempted')}\n"
                 f"Log File: {log_path}"
