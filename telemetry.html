@@ -1217,7 +1217,8 @@
         }
         @media (max-width: 640px) {
             .telemetry-container { padding: 1rem 0.75rem 2.5rem; overflow-x: hidden; }
-            .eng-command-bar { padding: 0.85rem; max-width: 100%; box-sizing: border-box; overflow: hidden; }
+            .eng-command-bar { padding: 0.85rem; max-width: 100%; box-sizing: border-box; overflow: hidden; }
+            #global-conditions-bar { width: 100%; box-sizing: border-box; gap: 0.6rem !important; padding: 0.45rem 0.65rem !important; }
             .eng-command-controls { width: 100%; }
             .eng-command-controls > div { flex: 1 1 100%; min-width: 0; max-width: 100%; }
             .eng-command-controls .team-selector-wrapper,
@@ -1322,11 +1323,11 @@
                 <div id="global-conditions-bar" style="display: none; gap: 1rem; flex-wrap: wrap; align-items: center; background: rgba(15, 15, 15, 0.55); border: 1px solid rgba(255, 255, 255, 0.07); padding: 0.5rem 1rem; border-radius: 12px;">
                     <div style="display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
                         <i data-lucide="thermometer" style="width: 15px; height: 15px; color: #3b82f6;"></i>
-                        <span>Air: <strong id="cond-air-temp" style="color: #fff; font-size: 0.8rem;">--</strong>°C</span>
+                        <span>Air: <strong id="cond-air-temp" style="color: #fff; font-size: 0.8rem;">--</strong></span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
                         <i data-lucide="sun" style="width: 15px; height: 15px; color: #f59e0b;"></i>
-                        <span>Track: <strong id="cond-track-temp" style="color: #fff; font-size: 0.8rem;">--</strong>°C</span>
+                        <span>Track: <strong id="cond-track-temp" style="color: #fff; font-size: 0.8rem;">--</strong></span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 6px; font-size: 0.74rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
                         <i data-lucide="wind" style="width: 15px; height: 15px; color: #10b981;"></i>
@@ -1488,7 +1489,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script src="js/auth.js?v=20261211v5"></script>
     <script src="js/telemetry-normalizer.js?v=20261216v3"></script>
-    <script>window.addEventListener('pagehide', () => { try { if (typeof streamsRef !== 'undefined' && streamsRef) streamsRef.off(); if (typeof driversRef !== 'undefined' && driversRef) driversRef.off(); } catch (e) {} });</script>
+    <script>window.addEventListener('pagehide', () => { try { if (typeof window.cleanupTelemetryDashboard === 'function') window.cleanupTelemetryDashboard(); } catch (e) {} });</script>
     <script src="js/stint-planner.js?v=1"></script>
 
     <!-- Realtime Telemetry Sync Logic -->
@@ -2104,45 +2105,51 @@
         let currentDrivers = {};
         let renderedCardSignature = '';
         let pendingRenderFrame = null;
+        let activeTeamToken = 0;
 
         function getNormalizer() {
-            return window.TelemetryNormalizer || {};
+            return window.GridUpTelemetryNormalizer || window.TelemetryNormalizer || {};
         }
 
-        function getEngineVitalState(kind, rawVal, rpm) {
-            if (typeof rawVal !== 'number' || !Number.isFinite(rawVal) || rawVal <= 0) return '';
-            if (kind === 'water') {
-                if (rawVal >= 115) return 'is-danger';
-                if (rawVal >= 105) return 'is-warn';
-            } else if (kind === 'oilTemp') {
-                if (rawVal >= 128) return 'is-danger';
-                if (rawVal >= 115) return 'is-warn';
-            } else if (kind === 'oilPress') {
-                if ((rpm || 0) > 1000) {
-                    if (rawVal < 0.8) return 'is-danger';
-                    if (rawVal < 1.5) return 'is-warn';
-                }
+        function cancelFrame(id) {
+            if (id === null || id === undefined) return null;
+            if (typeof window.cancelAnimationFrame === 'function') {
+                window.cancelAnimationFrame(id);
+            } else {
+                clearTimeout(id);
             }
+            return null;
+        }
+
+        function cleanupTelemetryDashboard() {
+            pendingRenderFrame = cancelFrame(pendingRenderFrame);
+            traceAnimFrame = cancelFrame(traceAnimFrame);
+            trackMapAnimFrame = cancelFrame(trackMapAnimFrame);
+            if (presenceCheckInterval) {
+                clearInterval(presenceCheckInterval);
+                presenceCheckInterval = null;
+            }
+            try { if (streamsRef && typeof streamsRef.off === 'function') streamsRef.off(); } catch (e) {}
+            try { if (driversRef && typeof driversRef.off === 'function') driversRef.off(); } catch (e) {}
+            streamsRef = null;
+            driversRef = null;
+        }
+        window.cleanupTelemetryDashboard = cleanupTelemetryDashboard;
+
+        // Neutral engine reading state (iRacing does not provide per-car engine limits)
+        function getEngineVitalState() {
             return '';
         }
 
         function buildFuelSparklineSvg(fuelHistory, imperial) {
-            if (!Array.isArray(fuelHistory) || fuelHistory.length < 2) {
-                return '<div style="font-size:0.65rem; color:var(--text-muted); text-align:center; padding:0.4rem 0;">Collecting lap fuel history...</div>';
+            const norm = getNormalizer();
+            const sanitized = typeof norm.sanitizeFuelHistory === 'function'
+                ? norm.sanitizeFuelHistory(fuelHistory)
+                : { valid: false, values: [] };
+            if (!sanitized.valid) {
+                return '<div style="font-size:0.65rem; color:var(--text-muted); text-align:center; padding:0.4rem 0;">Fuel history unavailable</div>';
             }
-            const vals = fuelHistory
-                .map(entry => {
-                    if (typeof entry === 'number') return entry;
-                    if (entry && typeof entry.fuel_used === 'number') return entry.fuel_used;
-                    if (entry && typeof entry.fuel === 'number') return entry.fuel;
-                    return null;
-                })
-                .filter(v => typeof v === 'number' && Number.isFinite(v) && v > 0)
-                .slice(-20);
-            if (vals.length < 2) {
-                return '<div style="font-size:0.65rem; color:var(--text-muted); text-align:center; padding:0.4rem 0;">Collecting lap fuel history...</div>';
-            }
-            const converted = vals.map(v => imperial ? v * 0.264172 : v);
+            const converted = sanitized.values.map(v => imperial ? v * 0.264172 : v);
             const min = Math.min(...converted);
             const max = Math.max(...converted);
             const span = Math.max(max - min, 0.05);
@@ -2181,6 +2188,9 @@
 
         // Start listening to Firebase database events
         function setupFirebaseListeners(teamId) {
+            const myTeamToken = ++activeTeamToken;
+            pendingRenderFrame = cancelFrame(pendingRenderFrame);
+            renderedCardSignature = '';
             // Unsubscribe existing listeners if any
             if (streamsRef) streamsRef.off();
             if (driversRef) driversRef.off();
@@ -2342,9 +2352,21 @@
                     const targetBestLap = (targetDriver && targetDriver.bestLap > 15) ? targetDriver.bestLap : (tel.bestLap > 15 ? tel.bestLap : 0);
                     const targetLastLap = (targetDriver && targetDriver.lastLap > 15) ? targetDriver.lastLap : (tel.lastLap > 15 ? tel.lastLap : 0);
 
-                    let displayFuel = (isDriverSpectating && targetDriver && targetDriver.fuel !== undefined) ? targetDriver.fuel : (tel.fuel || 0);
-                    let fuelFormatted = useImperial ? ((displayFuel * 0.264172).toFixed(1)) : displayFuel.toFixed(1);
-                    let fuelUnit = useImperial ? "gal" : "L";
+                    const normApi = getNormalizer();
+                    const freshnessInfo = typeof normApi.assessStreamFreshness === 'function'
+                        ? normApi.assessStreamFreshness(streamData, now)
+                        : { status: 'LIVE', label: 'Live' };
+                    const isStreamUsable = freshnessInfo.status === 'LIVE';
+                    const rawCardFuel = (isDriverSpectating && targetDriver && typeof targetDriver.fuel === 'number') ? targetDriver.fuel : tel.fuel;
+                    const cardFuelInput = Object.assign({}, tel, { fuel: rawCardFuel });
+                    const cardFuelEval = typeof normApi.assessLiveFuel === 'function'
+                        ? normApi.assessLiveFuel(cardFuelInput, session)
+                        : { fuelValid: false, fuelLevel: null, fuelPerLap: null, lapsRemaining: null, timeRemainingSec: null };
+
+                    const fuelUnit = useImperial ? "gal" : "L";
+                    const fuelFormatted = (cardFuelEval.fuelValid && cardFuelEval.fuelLevel !== null)
+                        ? (useImperial ? (cardFuelEval.fuelLevel * 0.264172).toFixed(1) : cardFuelEval.fuelLevel.toFixed(1))
+                        : "--";
 
                     // Fuel Per-Lap Consumption & Laps Remaining Calculation
                     const currentLapNum = (isDriverSpectating && targetDriver && typeof targetDriver.lap === 'number')
@@ -2356,104 +2378,54 @@
                     const steerAngleDeg = Math.round(steerAngleRaw * (180 / Math.PI));
                     const steerPct = Math.min(Math.max((steerAngleDeg / 360) * 100, -100), 100);
 
-                    // Engine Vitals & Pit/Flag Classification (no tyre panels)
+                    // Engine Vitals & Pit/Flag Classification (no tyre panels, neutral engine display)
                     const health = tel.health || {};
-                    const waterTemp = health.waterTemp ? (useImperial ? `${Math.round(health.waterTemp * 1.8 + 32)}°F` : `${Math.round(health.waterTemp)}°C`) : '--';
-                    const oilTemp = health.oilTemp ? (useImperial ? `${Math.round(health.oilTemp * 1.8 + 32)}°F` : `${Math.round(health.oilTemp)}°C`) : '--';
-                    const oilPress = health.oilPress ? (useImperial ? `${(health.oilPress * 14.5038).toFixed(1)} PSI` : `${health.oilPress.toFixed(1)} bar`) : '--';
+                    const isValidVital = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+                    const waterTemp = isValidVital(health.waterTemp) ? (useImperial ? `${Math.round(health.waterTemp * 1.8 + 32)}°F` : `${Math.round(health.waterTemp)}°C`) : '--';
+                    const oilTemp = isValidVital(health.oilTemp) ? (useImperial ? `${Math.round(health.oilTemp * 1.8 + 32)}°F` : `${Math.round(health.oilTemp)}°C`) : '--';
+                    const oilPress = isValidVital(health.oilPress) ? (useImperial ? `${(health.oilPress * 14.5038).toFixed(1)} PSI` : `${health.oilPress.toFixed(1)} bar`) : '--';
                     const waterState = getEngineVitalState('water', health.waterTemp, displayRpm);
                     const oilTempState = getEngineVitalState('oilTemp', health.oilTemp, displayRpm);
                     const oilPressState = getEngineVitalState('oilPress', health.oilPress, displayRpm);
-                    const normApi = getNormalizer();
                     const pitInfo = typeof normApi.classifyPitState === 'function'
                         ? normApi.classifyPitState(targetDriver || {}, tel)
                         : { code: 'UNKNOWN', label: 'Unknown', inPit: false, approachingPits: false, offTrack: false, lapHadPit: Boolean(tel.lap_had_pit) };
-                    const driverFlagsHtml = renderSimulatorFlagsHtml(tel.session_flags, tel.target_flags || tel.target_flag_bitmask);
-                    const freshnessInfo = typeof normApi.assessStreamFreshness === 'function'
-                        ? normApi.assessStreamFreshness(streamData, now)
-                        : { status: 'LIVE', label: 'Live' };
+                    const driverFlagsHtml = renderSimulatorFlagsHtml(tel.session_flags || tel.target_flag_bitmask, tel.target_flags);
 
-                    const fuelTrackerKey = `${mid}_${targetDriver?.carIdx !== undefined ? targetDriver.carIdx : (tel.playerIdx !== undefined ? tel.playerIdx : 'player')}`;
-
-                    if (!fuelTrackers[fuelTrackerKey]) {
-                        fuelTrackers[fuelTrackerKey] = {
-                            lastLap: currentLapNum,
-                            lastFuel: displayFuel,
-                            burnHistory: []
-                        };
-                    }
-                    const fTracker = fuelTrackers[fuelTrackerKey];
-
-                    // Track fuel burn across completed racing laps
-                    if (currentLapNum > fTracker.lastLap && fTracker.lastLap > 0 && fTracker.lastFuel !== null && fTracker.lastFuel > 0 && displayFuel > 0) {
-                        const lapDelta = currentLapNum - fTracker.lastLap;
-                        const fuelBurned = fTracker.lastFuel - displayFuel;
-                        // Plausible consumption check: 0.3L to 15L per lap (ignores refuelling / resets)
-                        if (fuelBurned > 0.3 && fuelBurned < (15.0 * lapDelta)) {
-                            fTracker.burnHistory.push(fuelBurned / lapDelta);
-                            if (fTracker.burnHistory.length > 5) {
-                                fTracker.burnHistory.shift();
-                            }
-                        }
-                        fTracker.lastLap = currentLapNum;
-                        fTracker.lastFuel = displayFuel;
-                    } else if (fTracker.lastLap === -1 || (displayFuel > (fTracker.lastFuel + 1.5))) {
-                        // Out-lap initialization or refuel in pit
-                        fTracker.lastLap = currentLapNum;
-                        fTracker.lastFuel = displayFuel;
-                    }
-
-                    // Fallback hierarchy for burn rate (in Liters)
-                    let avgBurnLiters = 0;
-                    let isEstimatedBurn = false;
-
-                    if (fTracker.burnHistory.length > 0) {
-                        avgBurnLiters = fTracker.burnHistory.reduce((a, b) => a + b, 0) / fTracker.burnHistory.length;
-                    } else if (typeof tel.fuel_per_lap === 'number' && tel.fuel_per_lap > 0.2) {
-                        avgBurnLiters = tel.fuel_per_lap;
-                    } else if (typeof session?.fuel_per_lap === 'number' && session.fuel_per_lap > 0.2) {
-                        avgBurnLiters = session.fuel_per_lap;
-                    } else {
-                        // Baseline road/GT3 consumption estimate until 1 full lap is completed
-                        avgBurnLiters = 3.2;
-                        isEstimatedBurn = true;
-                    }
-
-                    // Compute display values
+                    const burnRateUnit = useImperial ? "gal/lap" : "L/lap";
                     let burnRateDisplay = "--";
-                    let lapsRemainingDisplay = "--";
+                    let lapsRemainingDisplay = "Unavailable";
                     let lapsColorClass = "fuel-ok";
                     let minsRemainingDisplay = null;
 
-                    const burnRateUnit = useImperial ? "gal/lap" : "L/lap";
-                    const burnRateVal = useImperial ? (avgBurnLiters * 0.264172) : avgBurnLiters;
-
-                    if (displayFuel <= 0.05) {
-                        burnRateDisplay = `0.0 ${burnRateUnit}`;
+                    if (!isStreamUsable) {
+                        lapsRemainingDisplay = freshnessInfo.status === 'STALE' ? 'Stale Stream' : 'Stream Offline';
+                        lapsColorClass = "fuel-caution";
+                    } else if (!cardFuelEval.fuelValid) {
+                        lapsRemainingDisplay = "Unverified Fuel";
+                        lapsColorClass = "fuel-caution";
+                    } else if (cardFuelEval.fuelLevel !== null && cardFuelEval.fuelLevel <= 0.05) {
                         lapsRemainingDisplay = "0.0 Laps (Empty)";
                         lapsColorClass = "fuel-critical";
-                    } else {
-                        const estPrefix = isEstimatedBurn ? "~" : "";
+                    } else if (cardFuelEval.fuelPerLap !== null && cardFuelEval.lapsRemaining !== null) {
+                        const burnRateVal = useImperial ? (cardFuelEval.fuelPerLap * 0.264172) : cardFuelEval.fuelPerLap;
+                        const estPrefix = tel.fuel_is_estimated === true ? "~" : "";
                         burnRateDisplay = `${estPrefix}${burnRateVal.toFixed(2)} ${burnRateUnit}`;
-
-                        const lapsRemaining = displayFuel / Math.max(avgBurnLiters, 0.1);
-
-                        if (lapsRemaining <= 1.5) {
+                        if (cardFuelEval.lapsRemaining <= 1.5) {
                             lapsColorClass = "fuel-critical";
-                            lapsRemainingDisplay = `⚠️ ${estPrefix}${lapsRemaining.toFixed(1)} Laps Left`;
-                        } else if (lapsRemaining <= 3.5) {
+                            lapsRemainingDisplay = `${estPrefix}${cardFuelEval.lapsRemaining.toFixed(1)} Laps Left`;
+                        } else if (cardFuelEval.lapsRemaining <= 3.5) {
                             lapsColorClass = "fuel-caution";
-                            lapsRemainingDisplay = `${estPrefix}${lapsRemaining.toFixed(1)} Laps Left`;
+                            lapsRemainingDisplay = `${estPrefix}${cardFuelEval.lapsRemaining.toFixed(1)} Laps Left`;
                         } else {
                             lapsColorClass = "fuel-ok";
-                            lapsRemainingDisplay = `${estPrefix}${lapsRemaining.toFixed(1)} Laps Left`;
+                            lapsRemainingDisplay = `${estPrefix}${cardFuelEval.lapsRemaining.toFixed(1)} Laps Left`;
                         }
-
-                        // Calculate estimated stint time if lap time is available
-                        const lapTimeSec = (targetLastLap > 15 ? targetLastLap : (targetBestLap > 15 ? targetBestLap : (tel.lastLap > 15 ? tel.lastLap : 0)));
-                        if (lapTimeSec > 15) {
-                            minsRemainingDisplay = Math.round((lapsRemaining * lapTimeSec) / 60);
+                        if (cardFuelEval.timeRemainingSec !== null) {
+                            minsRemainingDisplay = Math.round(cardFuelEval.timeRemainingSec / 60);
                         }
+                    } else {
+                        lapsRemainingDisplay = "Collecting burn data";
                     }
 
                     let deltaVal = null;
@@ -3184,7 +3156,7 @@
                     }
                 }
                 if (cmdFlagsBar && primaryTel) {
-                    const flagsMarkup = renderSimulatorFlagsHtml(primaryTel.session_flags, primaryTel.target_flags || primaryTel.target_flag_bitmask);
+                    const flagsMarkup = renderSimulatorFlagsHtml(primaryTel.session_flags || primaryTel.target_flag_bitmask, primaryTel.target_flags);
                     if (flagsMarkup) {
                         cmdFlagsBar.innerHTML = `<span style="font-size:0.65rem; color:var(--text-muted); font-weight:700; text-transform:uppercase; margin-right:4px;">Race Control Flags:</span>${flagsMarkup}`;
                         cmdFlagsBar.style.display = 'flex';
@@ -3298,68 +3270,99 @@
                 }
 
                 if (stintLapEl && primaryTel) {
-                    const fuel = typeof primaryTel.fuel === 'number' ? primaryTel.fuel : 0;
-                    const fuelCap = primaryTel.fuel_capacity || 100.0;
-                    const fuelPct = fuelCap > 0 ? Math.min(Math.max((fuel / fuelCap) * 100, 0), 100) : 0;
+                    const primaryFresh = typeof normHelper.assessStreamFreshness === 'function'
+                        ? normHelper.assessStreamFreshness(primaryStream, now)
+                        : { status: 'LIVE' };
+                    const primaryStreamLive = primaryFresh.status === 'LIVE';
+                    const liveFuelEval = typeof normHelper.assessLiveFuel === 'function'
+                        ? normHelper.assessLiveFuel(primaryTel, primaryStream?.session || {})
+                        : { fuelValid: false, fuelLevel: null, fuelCapacity: null, fuelPerLap: null, fuelPerHour: null, lapsRemaining: null, timeRemainingSec: null };
+
                     const rawLap = primaryTel.lap || 0;
                     const lap = rawLap > 0 ? rawLap : 0;
-                    const primaryTrackerKey = `${primaryMid}_${primaryTel.playerIdx !== undefined ? primaryTel.playerIdx : 'player'}`;
-                    const primaryTracker = fuelTrackers[primaryTrackerKey];
-                    const burn = (primaryTracker && primaryTracker.burnHistory.length > 0)
-                        ? (primaryTracker.burnHistory.reduce((a, b) => a + b, 0) / primaryTracker.burnHistory.length)
-                        : ((typeof primaryTel.fuel_per_lap === 'number' && primaryTel.fuel_per_lap > 0.2) ? primaryTel.fuel_per_lap : 3.2);
-                    const lapsLeft = burn > 0 ? (fuel / burn) : 0;
-                    const minsLeft = Math.round((lapsLeft * (primaryTel.lastLap || 90)) / 60);
-
                     stintLapEl.textContent = lap > 0 ? lap : '0 (Out Lap)';
-                    stintFuelEl.textContent = useImperial ? `${(fuel * 0.264172).toFixed(1)} gal` : `${fuel.toFixed(1)} L`;
-                    
+
+                    const fuelCapValid = liveFuelEval.fuelCapacity !== null && liveFuelEval.fuelCapacity > 0;
+                    const fuelValidNow = primaryStreamLive && liveFuelEval.fuelValid && liveFuelEval.fuelLevel !== null;
+                    const fuelPct = (fuelValidNow && fuelCapValid)
+                        ? Math.min(Math.max((liveFuelEval.fuelLevel / liveFuelEval.fuelCapacity) * 100, 0), 100)
+                        : null;
+
+                    stintFuelEl.textContent = fuelValidNow
+                        ? (useImperial ? `${(liveFuelEval.fuelLevel * 0.264172).toFixed(1)} gal` : `${liveFuelEval.fuelLevel.toFixed(1)} L`)
+                        : '--';
+
+                    const minsLeft = (fuelValidNow && liveFuelEval.timeRemainingSec !== null)
+                        ? Math.round(liveFuelEval.timeRemainingSec / 60)
+                        : null;
+
                     if (fuelTimeRemEl) {
-                        const h = Math.floor(minsLeft / 60);
-                        const m = minsLeft % 60;
-                        fuelTimeRemEl.textContent = h > 0 ? `${h}h ${m}m` : `${m}m 00s`;
+                        if (fuelValidNow && liveFuelEval.timeRemainingSec !== null) {
+                            const totalSec = Math.round(liveFuelEval.timeRemainingSec);
+                            const h = Math.floor(totalSec / 3600);
+                            const m = Math.floor((totalSec % 3600) / 60);
+                            const s = totalSec % 60;
+                            fuelTimeRemEl.textContent = h > 0 ? `${h}h ${m}m` : `${m}m ${String(s).padStart(2, '0')}s`;
+                        } else {
+                            fuelTimeRemEl.textContent = '--:--';
+                        }
                     }
                     if (fuelLapsRemEl) {
-                        fuelLapsRemEl.textContent = lapsLeft.toFixed(1);
+                        fuelLapsRemEl.textContent = (fuelValidNow && liveFuelEval.lapsRemaining !== null)
+                            ? liveFuelEval.lapsRemaining.toFixed(1)
+                            : '--';
                     }
                     if (fuelBurnRateEl) {
-                        fuelBurnRateEl.textContent = useImperial ? `${(burn * 0.264172).toFixed(2)}g` : `${burn.toFixed(2)}L`;
+                        fuelBurnRateEl.textContent = (fuelValidNow && liveFuelEval.fuelPerLap !== null)
+                            ? (useImperial ? `${(liveFuelEval.fuelPerLap * 0.264172).toFixed(2)}g` : `${liveFuelEval.fuelPerLap.toFixed(2)}L`)
+                            : '--';
                     }
                     if (fuelHourlyRateEl) {
-                        const hourly = primaryTel.fuel_per_hour || ((burn / 90) * 3600);
-                        fuelHourlyRateEl.textContent = useImperial ? `${(hourly * 0.264172).toFixed(0)}g/h` : `${hourly.toFixed(0)}L/h`;
+                        const sdkHourly = (typeof primaryTel.fuel_per_hour_sdk === 'number' && Number.isFinite(primaryTel.fuel_per_hour_sdk) && primaryTel.fuel_per_hour_sdk > 0.5)
+                            ? primaryTel.fuel_per_hour_sdk
+                            : null;
+                        const hourlyVal = liveFuelEval.fuelPerHour !== null ? liveFuelEval.fuelPerHour : sdkHourly;
+                        fuelHourlyRateEl.textContent = (fuelValidNow && hourlyVal !== null)
+                            ? (useImperial ? `${(hourlyVal * 0.264172).toFixed(1)}g/h` : `${hourlyVal.toFixed(1)}L/h`)
+                            : '--';
                     }
                     if (fuelCapacityEl) {
-                        fuelCapacityEl.textContent = useImperial ? `${(fuelCap * 0.264172).toFixed(0)} gal` : `${fuelCap.toFixed(0)} L`;
+                        fuelCapacityEl.textContent = fuelCapValid
+                            ? (useImperial ? `${(liveFuelEval.fuelCapacity * 0.264172).toFixed(0)} gal` : `${liveFuelEval.fuelCapacity.toFixed(0)} L`)
+                            : '--';
                     }
                     if (fuelPctEl) {
-                        fuelPctEl.textContent = `${fuelPct.toFixed(0)}%`;
+                        fuelPctEl.textContent = fuelPct !== null ? `${fuelPct.toFixed(0)}%` : '--%';
                     }
                     if (fuelGaugeFillEl) {
-                        fuelGaugeFillEl.style.width = `${fuelPct}%`;
+                        fuelGaugeFillEl.style.width = fuelPct !== null ? `${fuelPct}%` : '0%';
                     }
                     const fuelAvg3El = document.getElementById('tel-fuel-avg3');
                     const fuelAvg5El = document.getElementById('tel-fuel-avg5');
                     const fuelAvg10El = document.getElementById('tel-fuel-avg10');
                     const fuelQualityEl = document.getElementById('tel-fuel-quality');
                     const fuelSparkEl = document.getElementById('tel-fuel-sparkline');
-                    const fmtWin = (v) => (typeof v === 'number' && v > 0)
+                    const fmtWin = (v) => (fuelValidNow && typeof v === 'number' && Number.isFinite(v) && v > 0.1)
                         ? (useImperial ? `${(v * 0.264172).toFixed(2)}g` : `${v.toFixed(2)}L`)
                         : '--';
                     if (fuelAvg3El) fuelAvg3El.textContent = fmtWin(primaryTel.fuel_avg_3);
                     if (fuelAvg5El) fuelAvg5El.textContent = fmtWin(primaryTel.fuel_avg_5);
                     if (fuelAvg10El) fuelAvg10El.textContent = fmtWin(primaryTel.fuel_avg_10);
                     if (fuelQualityEl) {
-                        const isEst = primaryTel.fuel_is_estimated === true || (primaryTracker && primaryTracker.burnHistory.length === 0 && typeof primaryTel.fuel_per_lap !== 'number');
-                        const isInvalid = primaryTel.fuel_data_valid === false;
-                        if (isInvalid) {
+                        if (!primaryStreamLive) {
+                            fuelQualityEl.textContent = primaryFresh.status === 'STALE' ? 'STALE' : 'OFFLINE';
+                            fuelQualityEl.style.color = '#fbbf24';
+                        } else if (!liveFuelEval.fuelValid) {
                             fuelQualityEl.textContent = 'UNVERIFIED';
                             fuelQualityEl.style.color = '#f87171';
-                        } else if (isEst) {
+                        } else if (liveFuelEval.fuelPerLap === null) {
+                            fuelQualityEl.textContent = 'UNAVAILABLE';
+                            fuelQualityEl.style.color = '#94a3b8';
+                        } else if (primaryTel.fuel_is_estimated === true) {
                             fuelQualityEl.textContent = 'ESTIMATED';
                             fuelQualityEl.style.color = '#fbbf24';
                         } else {
-                            fuelQualityEl.textContent = 'VERIFIED';
+                            fuelQualityEl.textContent = 'MEASURED';
                             fuelQualityEl.style.color = '#34d399';
                         }
                     }
@@ -3367,10 +3370,14 @@
                         fuelSparkEl.innerHTML = buildFuelSparklineSvg(primaryTel.fuel_history, useImperial);
                     }
 
-                    if (fuel <= 0.05) {
-                        stintPitEl.textContent = `-- (In Pit)`;
+                    if (!fuelValidNow || liveFuelEval.lapsRemaining === null) {
+                        stintPitEl.textContent = '--';
+                    } else if (liveFuelEval.fuelLevel <= 0.05) {
+                        stintPitEl.textContent = '-- (Empty)';
+                    } else if (minsLeft !== null) {
+                        stintPitEl.textContent = `~${minsLeft}m (${liveFuelEval.lapsRemaining.toFixed(1)} Laps)`;
                     } else {
-                        stintPitEl.textContent = `~${minsLeft}m (${lapsLeft.toFixed(1)} Laps)`;
+                        stintPitEl.textContent = `${liveFuelEval.lapsRemaining.toFixed(1)} Laps`;
                     }
 
                     if (stintTagEl) {
@@ -3417,21 +3424,13 @@
                     if (primaryTel.air_temp !== undefined) {
                         airVal = useImperial ? Math.round(primaryTel.air_temp * 1.8 + 32) : primaryTel.air_temp;
                     }
-                    if (condAir) {
-                        condAir.innerText = airVal;
-                        const airSpan = condAir.closest('div');
-                        if (airSpan) airSpan.innerHTML = `<i data-lucide="thermometer" style="width: 15px; height: 15px; color: #3b82f6;"></i><span>Air: <strong id="cond-air-temp" style="color: #fff; font-size: 0.8rem;">${airVal}</strong>°${useImperial ? "F" : "C"}</span>`;
-                    }
+                    if (condAir) condAir.textContent = `${airVal}°${useImperial ? 'F' : 'C'}`;
 
                     let trackVal = '--';
                     if (primaryTel.track_temp !== undefined) {
                         trackVal = useImperial ? Math.round(primaryTel.track_temp * 1.8 + 32) : primaryTel.track_temp;
                     }
-                    if (condTrack) {
-                        condTrack.innerText = trackVal;
-                        const trackSpan = condTrack.closest('div');
-                        if (trackSpan) trackSpan.innerHTML = `<i data-lucide="sun" style="width: 15px; height: 15px; color: #f59e0b;"></i><span>Track: <strong id="cond-track-temp" style="color: #fff; font-size: 0.8rem;">${trackVal}</strong>°${useImperial ? "F" : "C"}</span>`;
-                    }
+                    if (condTrack) condTrack.textContent = `${trackVal}°${useImperial ? 'F' : 'C'}`;
 
                     if (condWind) {
                         let windSpd = '--';
@@ -3440,12 +3439,8 @@
                                 ? `${Math.round(primaryTel.wind_vel / 1.60934)} MPH` 
                                 : `${primaryTel.wind_vel} KM/H`;
                         }
-                        condWind.innerText = windSpd;
-                        const windSpan = condWind.closest('div');
-                        if (windSpan) windSpan.innerHTML = `<i data-lucide="wind" style="width: 15px; height: 15px; color: #10b981;"></i><span>Wind: <strong id="cond-wind" style="color: #fff; font-size: 0.8rem;">${windSpd}</strong></span>`;
+                        condWind.textContent = windSpd;
                     }
-                    
-                    lucide.createIcons();
                 }
 
                 // Update Global/Primary Driver Progression Bar (under track map)
@@ -3524,7 +3519,6 @@
                 }
 
                 window.forceRenderDashboard = renderDashboard;
-                lucide.createIcons();
                 } catch (dashboardError) {
                     console.error("Dashboard render crash:", dashboardError);
                     const errorContainer = document.getElementById('telemetry-content');
@@ -3547,11 +3541,13 @@
                 });
             }
 
-            // Bind values
+            // Bind values (guarded by activeTeamToken to reject stale callbacks after team switch)
             streamsRef.on('value', snapshot => {
+                if (myTeamToken !== activeTeamToken) return;
                 currentStreams = snapshot.val() || {};
                 scheduleRender();
             }, error => {
+                if (myTeamToken !== activeTeamToken) return;
                 console.error("Streams subscription failed:", error);
                 telemetryContent.innerHTML = `
                     <div class="empty-wrapper">
@@ -3560,10 +3556,11 @@
                         <div class="empty-desc">Unable to subscribe to telemetry streams. Please check your connection.</div>
                     </div>
                 `;
-                lucide.createIcons();
+                if (window.lucide) lucide.createIcons();
             });
 
             driversRef.on('value', snapshot => {
+                if (myTeamToken !== activeTeamToken) return;
                 currentDrivers = snapshot.val() || {};
                 scheduleRender();
             }, error => {

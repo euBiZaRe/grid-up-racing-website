@@ -397,10 +397,15 @@
 
         const rawAvgLap = toFiniteNumber(t.avg_lap_time);
         const avgLapTime = (rawAvgLap !== null && rawAvgLap > 15) ? rawAvgLap : null;
-        const rawFph = toFiniteNumber(t.fuel_per_hour);
-        const fuelPerHour = (rawFph !== null && rawFph > 0.5)
-            ? rawFph
-            : (fuelPerLap !== null && avgLapTime !== null ? Number(((fuelPerLap / avgLapTime) * 3600).toFixed(2)) : null);
+        const rawFph = toFiniteNumber(t.fuel_per_hour ?? t.fuel_per_hour_sdk);
+        const fuelPerHour = fuelValid
+            ? ((rawFph !== null && rawFph > 0.5)
+                ? rawFph
+                : (fuelPerLap !== null && avgLapTime !== null ? Number(((fuelPerLap / avgLapTime) * 3600).toFixed(2)) : null))
+            : null;
+        if (!fuelValid) {
+            fuelPerLap = null;
+        }
 
         const lapsRemaining = (fuelValid && fuelLevel !== null && fuelLevel > 0 && fuelPerLap !== null && fuelPerLap > 0.1)
             ? Number((fuelLevel / fuelPerLap).toFixed(1))
@@ -521,17 +526,24 @@
         { mask: 0x100000, code: 'REPAIR', label: 'Meatball / Repair', tone: 'danger' },
     ];
 
+    const BRIDGE_FLAG_ALIASES = {
+        MEATBALL: 'REPAIR',
+        DQ: 'DISQUALIFY',
+        BLACK_WHITE: 'FURLED',
+        BLACK_AND_WHITE: 'FURLED',
+    };
+
     /**
      * Decodes iRacing session and target flag bitmasks or string/array flag lists.
+     * Deduplicates equivalent flags across sources while preserving distinct active flags.
      */
     function decodeSimulatorFlags(sessionFlags, targetFlags) {
         const flags = [];
-        const seen = new Set();
+        const seenCodes = new Set();
 
         function addFlag(code, label, tone, source) {
-            const key = `${source}:${code}`;
-            if (seen.has(key)) return;
-            seen.add(key);
+            if (seenCodes.has(code)) return;
+            seenCodes.add(code);
             flags.push({ code, label, tone, source });
         }
 
@@ -549,13 +561,18 @@
                 ? val
                 : String(val).split(/[,|]+/).map(s => s.trim()).filter(Boolean);
             for (const rawItem of items) {
-                const upper = String(rawItem).toUpperCase().replace(/[\s-]+/g, '_');
+                if (typeof rawItem !== 'string' && typeof rawItem !== 'number') continue;
+                const trimmed = String(rawItem).trim();
+                const upper = trimmed.toUpperCase().replace(/[\s-]+/g, '_');
                 if (!upper || upper === 'NONE' || upper === 'CLEAR') continue;
-                const matched = IRACING_FLAG_DEFS.find(d => d.code === upper || d.label.toUpperCase().replace(/[\s-]+/g, '_') === upper);
+                const aliased = BRIDGE_FLAG_ALIASES[upper] || upper;
+                const matched = IRACING_FLAG_DEFS.find(
+                    d => d.code === aliased || d.label.toUpperCase().replace(/[\s-]+/g, '_') === aliased
+                );
                 if (matched) {
                     addFlag(matched.code, matched.label, matched.tone, source);
                 } else {
-                    addFlag(upper, String(rawItem).trim(), 'info', source);
+                    addFlag(`UNKNOWN_${upper}`, `Unknown: ${trimmed}`, 'info', source);
                 }
             }
         }
@@ -573,6 +590,42 @@
         };
     }
 
+    /**
+     * Validates per-lap fuel consumption history without mixing remaining-fuel fields (`entry.fuel`).
+     * Preserves chronological order when lap numbers are present.
+     */
+    function sanitizeFuelHistory(fuelHistory) {
+        if (!Array.isArray(fuelHistory) || fuelHistory.length === 0) {
+            return { valid: false, values: [] };
+        }
+        const entries = [];
+        for (let i = 0; i < fuelHistory.length; i++) {
+            const item = fuelHistory[i];
+            if (typeof item === 'number') {
+                if (Number.isFinite(item) && item > 0 && item <= 50) {
+                    entries.push({ idx: i, lap: null, val: item });
+                }
+            } else if (item && typeof item === 'object' && !Array.isArray(item)) {
+                const used = toFiniteNumber(item.fuel_used);
+                if (used !== null && used > 0 && used <= 50) {
+                    const lap = toFiniteNumber(item.lap);
+                    entries.push({ idx: i, lap, val: used });
+                }
+            }
+        }
+        if (entries.length < 2) {
+            return { valid: false, values: [] };
+        }
+        const allHaveLap = entries.every(e => e.lap !== null);
+        if (allHaveLap) {
+            entries.sort((a, b) => (a.lap - b.lap) || (a.idx - b.idx));
+        }
+        return {
+            valid: true,
+            values: entries.map(e => e.val).slice(-20),
+        };
+    }
+
     return {
         normalizeRaceLog,
         downsampleSeries,
@@ -582,5 +635,6 @@
         assessStreamFreshness,
         classifyPitState,
         decodeSimulatorFlags,
+        sanitizeFuelHistory,
     };
 });

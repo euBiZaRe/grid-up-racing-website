@@ -3,6 +3,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 const normalizer = require('../js/telemetry-normalizer');
 
 let passed = 0;
@@ -19,110 +20,450 @@ function test(name, fn) {
     }
 }
 
-console.log('--- Phase 3.13.2 Live Engineering Dashboard Tests ---');
+console.log('--- Phase 3.13.2.2 Behavioural Engineering Dashboard Tests ---');
 
-// 1. Pit state classification (TrkLoc enum & surface === 2 bug fix)
-test('classifyPitState treats surface=2 (approaching_pits) as approachingPits, NOT inPit', () => {
-    const res = normalizer.classifyPitState({ surface: 2 }, { lap_had_pit: false });
-    assert.strictEqual(res.code, 'APPROACHING_PITS');
-    assert.strictEqual(res.approachingPits, true);
-    assert.strictEqual(res.inPit, false);
+// 1. Fuel Integrity & Fuel History
+test('assessLiveFuel rejects invalid fuel_data_valid and never invents burn/laps/time', () => {
+    const res = normalizer.assessLiveFuel({
+        fuel: 42.5,
+        fuel_capacity: 100,
+        fuel_per_lap: 3.1,
+        fuel_per_hour: 115,
+        avg_lap_time: 95,
+        fuel_data_valid: false,
+    });
+    assert.strictEqual(res.fuelValid, false);
+    assert.strictEqual(res.fuelLevel, null);
+    assert.strictEqual(res.fuelPerLap, null);
+    assert.strictEqual(res.fuelPerHour, null);
+    assert.strictEqual(res.lapsRemaining, null);
+    assert.strictEqual(res.timeRemainingSec, null);
 });
 
-test('classifyPitState handles TrkLoc enum values -1, 0, 1, 3 and explicit inPit', () => {
+test('assessLiveFuel handles null/zero fuel, invalid consumption, and missing lap time', () => {
+    const nullFuel = normalizer.assessLiveFuel({ fuel: null, fuel_per_lap: 3.0, avg_lap_time: 92 });
+    assert.strictEqual(nullFuel.fuelValid, false);
+    assert.strictEqual(nullFuel.lapsRemaining, null);
+
+    const zeroFuel = normalizer.assessLiveFuel({ fuel: 0, fuel_per_lap: 3.0, avg_lap_time: 92 });
+    assert.strictEqual(zeroFuel.fuelValid, true);
+    assert.strictEqual(zeroFuel.fuelLevel, 0);
+    assert.strictEqual(zeroFuel.lapsRemaining, null);
+
+    const noBurn = normalizer.assessLiveFuel({ fuel: 50, fuel_per_lap: 0, avg_lap_time: 92 });
+    assert.strictEqual(noBurn.fuelPerLap, null);
+    assert.strictEqual(noBurn.lapsRemaining, null);
+    assert.strictEqual(noBurn.timeRemainingSec, null);
+
+    const noLapTime = normalizer.assessLiveFuel({ fuel: 30, fuel_per_lap: 3.0 });
+    assert.strictEqual(noLapTime.lapsRemaining, 10);
+    assert.strictEqual(noLapTime.fuelPerHour, null);
+    assert.strictEqual(noLapTime.timeRemainingSec, null);
+});
+
+test('assessLiveFuel uses fuel_per_hour_sdk and rolling averages when valid', () => {
+    const res = normalizer.assessLiveFuel({
+        fuel: 45,
+        fuel_capacity: 110,
+        fuel_per_lap: 3.5,
+        fuel_avg_3: 3.0,
+        fuel_per_hour_sdk: 120,
+        avg_lap_time: 90,
+        fuel_data_valid: true,
+    }, {}, 3);
+    assert.strictEqual(res.fuelValid, true);
+    assert.strictEqual(res.fuelPerLap, 3.0);
+    assert.strictEqual(res.fuelPerHour, 120);
+    assert.strictEqual(res.lapsRemaining, 15);
+    assert.strictEqual(res.timeRemainingSec, 1350);
+});
+
+test('sanitizeFuelHistory rejects malformed, non-finite, insufficient, and remaining-fuel (entry.fuel) fields', () => {
+    assert.strictEqual(normalizer.sanitizeFuelHistory(null).valid, false);
+    assert.strictEqual(normalizer.sanitizeFuelHistory([]).valid, false);
+    assert.strictEqual(normalizer.sanitizeFuelHistory([3.1]).valid, false);
+    assert.strictEqual(normalizer.sanitizeFuelHistory([NaN, -1, 0, Infinity, 'bad']).valid, false);
+    assert.strictEqual(normalizer.sanitizeFuelHistory([{ fuel: 45.2 }, { fuel: 42.1 }]).valid, false);
+
+    const mixed = normalizer.sanitizeFuelHistory([
+        { lap: 5, fuel_used: 3.1 },
+        { lap: 3, fuel_used: 3.3 },
+        { lap: 4, fuel: 40.0 }, // ignored because it is remaining fuel, not fuel_used
+        { lap: 4, fuel_used: 3.2 },
+    ]);
+    assert.strictEqual(mixed.valid, true);
+    assert.deepStrictEqual(mixed.values, [3.3, 3.2, 3.1]);
+});
+
+// 2. Simulator Flags
+test('decodeSimulatorFlags maps all bridge_logic tokens and deduplicates against bitmasks', () => {
+    const tokens = normalizer.decodeSimulatorFlags(0, ['meatball', 'black', 'dq', 'black_white', 'blue', 'yellow']);
+    assert.strictEqual(tokens.hasRepair, true);
+    assert.strictEqual(tokens.hasPenalty, true);
+    assert.strictEqual(tokens.hasBlue, true);
+    assert.strictEqual(tokens.hasCaution, true);
+    assert.ok(tokens.flags.some(f => f.code === 'REPAIR'));
+    assert.ok(tokens.flags.some(f => f.code === 'BLACK'));
+    assert.ok(tokens.flags.some(f => f.code === 'DISQUALIFY'));
+    assert.ok(tokens.flags.some(f => f.code === 'FURLED'));
+
+    // Equivalent bitmask + string tokens must not duplicate, while distinct flags are preserved
+    const dedup = normalizer.decodeSimulatorFlags(0x00100000 | 0x00004000, ['meatball', 'yellow']);
+    assert.strictEqual(dedup.flags.filter(f => f.code === 'REPAIR').length, 1);
+    assert.ok(dedup.flags.some(f => f.code === 'CAUTION'));
+    assert.ok(dedup.flags.some(f => f.code === 'YELLOW'));
+
+    // Unknown token stays clearly labelled as unknown
+    const unk = normalizer.decodeSimulatorFlags(0, ['mystery_flag']);
+    assert.strictEqual(unk.flags.length, 1);
+    assert.strictEqual(unk.flags[0].tone, 'info');
+    assert.ok(unk.flags[0].label.startsWith('Unknown:'));
+});
+
+// 3. Pit Classification
+test('classifyPitState handles TrkLoc enum, approaching_pits (2), spectating, and missing values', () => {
+    assert.strictEqual(normalizer.classifyPitState({ surface: 2 }).inPit, false);
+    assert.strictEqual(normalizer.classifyPitState({ surface: 2 }).approachingPits, true);
+    assert.strictEqual(normalizer.classifyPitState({ surface: 1 }).inPit, true);
+    assert.strictEqual(normalizer.classifyPitState({ surface: 3, inPit: true }).inPit, true);
+    assert.strictEqual(normalizer.classifyPitState({ surface: 0 }).offTrack, true);
     assert.strictEqual(normalizer.classifyPitState({ surface: -1 }).code, 'NOT_IN_WORLD');
-    const off = normalizer.classifyPitState({ surface: 0 });
-    assert.strictEqual(off.code, 'OFF_TRACK');
-    assert.strictEqual(off.offTrack, true);
-    assert.strictEqual(off.inPit, false);
-
-    const stall = normalizer.classifyPitState({ surface: 1 });
-    assert.strictEqual(stall.code, 'IN_PIT_STALL');
-    assert.strictEqual(stall.inPit, true);
-
-    const lane = normalizer.classifyPitState({ surface: 3, inPit: true });
-    assert.strictEqual(lane.code, 'PIT_LANE');
-    assert.strictEqual(lane.inPit, true);
-
-    const track = normalizer.classifyPitState({ surface: 3 });
-    assert.strictEqual(track.code, 'ON_TRACK');
-    assert.strictEqual(track.inPit, false);
-
-    const unk = normalizer.classifyPitState({});
-    assert.strictEqual(unk.code, 'UNKNOWN');
-    assert.strictEqual(unk.inPit, false);
+    assert.strictEqual(normalizer.classifyPitState({}, { isSpectating: true, lap_had_pit: true }).isSpectating, true);
 });
 
-// 2. Simulator flags decoding
-test('decodeSimulatorFlags decodes bitmasks and string/array flags', () => {
-    const bitRes = normalizer.decodeSimulatorFlags(0x0008 | 0x4000, 0x100000);
-    assert.strictEqual(bitRes.hasCaution, true);
-    assert.strictEqual(bitRes.hasRepair, true);
-    assert.strictEqual(bitRes.hasPenalty, false);
-    assert.ok(bitRes.flags.some(f => f.code === 'YELLOW'));
-    assert.ok(bitRes.flags.some(f => f.code === 'CAUTION'));
-    assert.ok(bitRes.flags.some(f => f.code === 'REPAIR'));
+// 4. Behavioural Execution of telemetry.html Runtime (Lifecycle, Rendering, Fuel, Engine)
+function makeFakeEl(id) {
+    return {
+        id: id || '',
+        innerHTML: '',
+        innerText: '',
+        textContent: '',
+        value: 'gridUp_sim',
+        checked: false,
+        disabled: false,
+        href: '',
+        className: '',
+        classList: { toggle() {}, add() {}, remove() {}, contains() { return false; } },
+        style: {},
+        children: [],
+        addEventListener() {},
+        querySelector() { return null; },
+        closest() { return null; },
+        scrollIntoView() {},
+        scrollTo() {},
+        setAttribute() {},
+        appendChild() {},
+        getBoundingClientRect: () => ({ width: 300, height: 100 }),
+        getContext: () => ({
+            clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {},
+            stroke() {}, fillRect() {}, arc() {}, fill() {}, fillText() {}, scale() {},
+            save() {}, restore() {}, translate() {}, setLineDash() {}, createLinearGradient: () => ({ addColorStop() {} }),
+        }),
+    };
+}
 
-    const strRes = normalizer.decodeSimulatorFlags('blue, black', ['FURLED']);
-    assert.strictEqual(strRes.hasBlue, true);
-    assert.strictEqual(strRes.hasPenalty, true);
+function createTelemetryHarness() {
+    const htmlPath = path.join(__dirname, '..', 'telemetry.html');
+    const html = fs.readFileSync(htmlPath, 'utf8');
+    // Extract the main inline dashboard script (largest <script> block)
+    const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const pagehideScript = scripts.find(s => s.includes('pagehide')) || '';
+    const mainScript = scripts.reduce((a, b) => (b.length > a.length ? b : a), '');
 
-    const emptyRes = normalizer.decodeSimulatorFlags(0, null);
-    assert.strictEqual(emptyRes.flags.length, 0);
+    const elements = new Map();
+    const getEl = (id) => {
+        if (id === 'telemetry-layout-container') {
+            const tc = elements.get('telemetry-content');
+            if (!tc || !tc.innerHTML.includes('telemetry-layout-container')) return null;
+        }
+        if (!elements.has(id)) {
+            const el = makeFakeEl(id);
+            if (id === 'drivers-container') {
+                el.querySelector = (sel) => (sel === '.telemetry-driver-card' && el.innerHTML.includes('telemetry-driver-card')) ? makeFakeEl('card') : null;
+            }
+            elements.set(id, el);
+        }
+        return elements.get(id);
+    };
+
+    const listenersByPath = new Map();
+    let offCount = 0;
+    let rafCounter = 1;
+    const rafQueue = new Map();
+    const cancelledRafs = new Set();
+    let intervalCounter = 1;
+    const clearedIntervals = new Set();
+    const eventHandlers = {};
+
+    const fakeDocument = {
+        readyState: 'complete',
+        body: makeFakeEl('body'),
+        getElementById: (id) => getEl(id),
+        createElement: (tag) => {
+            const el = makeFakeEl(tag);
+            el.querySelector = () => makeFakeEl('card');
+            return el;
+        },
+        createElementNS: () => makeFakeEl('svg'),
+        addEventListener: (ev, fn) => { eventHandlers[ev] = fn; },
+    };
+
+    const fakeFirebaseApp = {
+        name: 'telemetry',
+        database: () => ({
+            ref: (dbPath) => ({
+                on: (ev, cb) => {
+                    listenersByPath.set(dbPath, cb);
+                },
+                once: (ev, cb) => {
+                    cb({ val: () => null });
+                },
+                off: () => { offCount++; },
+            }),
+        }),
+    };
+
+    const sandbox = {
+        console: { log() {}, warn() {}, error: (...a) => console.error('[VM]', ...a) },
+        Math,
+        Number,
+        String,
+        Boolean,
+        Array,
+        Object,
+        Set,
+        Map,
+        JSON,
+        Date,
+        CSS: { escape: (s) => s },
+        encodeURIComponent,
+        GridUpTelemetryNormalizer: normalizer,
+        lucide: { createIcons() {} },
+        localStorage: { getItem: () => null, setItem() {} },
+        document: fakeDocument,
+        firebase: {
+            apps: [fakeFirebaseApp],
+            database: () => fakeFirebaseApp.database(),
+        },
+        requestAnimationFrame: (cb) => {
+            const id = rafCounter++;
+            rafQueue.set(id, cb);
+            return id;
+        },
+        cancelAnimationFrame: (id) => {
+            cancelledRafs.add(id);
+            rafQueue.delete(id);
+        },
+        setInterval: () => intervalCounter++,
+        clearInterval: (id) => { clearedIntervals.add(id); },
+        setTimeout,
+        clearTimeout,
+        fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) }),
+    };
+    sandbox.window = sandbox;
+    sandbox.window.addEventListener = (ev, fn) => { eventHandlers[ev] = fn; };
+
+    vm.runInNewContext(pagehideScript + '\n' + mainScript, sandbox);
+    sandbox.setupFirebaseListeners('gridUp_sim');
+
+    return {
+        sandbox,
+        getEl,
+        listenersByPath,
+        getOffCount: () => offCount,
+        rafQueue,
+        cancelledRafs,
+        clearedIntervals,
+        eventHandlers,
+        flushRaf() {
+            const entries = [...rafQueue.entries()];
+            rafQueue.clear();
+            for (const [, cb] of entries) cb();
+        },
+    };
+}
+
+test('telemetry.html runtime: neutral engine state, invalid fuel suppression, and populated multi-driver state', () => {
+    const h = createTelemetryHarness();
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    // Trigger stream for team gridUp_sim with 2 drivers: one valid, one invalid fuel
+    const streamsCb = h.listenersByPath.get('teams/gridUp_sim/streams');
+    assert.ok(typeof streamsCb === 'function', 'streams listener should be registered');
+
+    streamsCb({
+        val: () => ({
+            m1: {
+                timestamp: nowSec,
+                is_live: true,
+                session: { sid: 101, trackName: 'Spa', trackId: 47 },
+                telemetry: {
+                    timestamp: nowSec,
+                    speed: 65,
+                    gear: 4,
+                    rpm: 7200,
+                    lap: 5,
+                    carNum: '64',
+                    fuel: 42.0,
+                    fuel_capacity: 100,
+                    fuel_per_lap: 3.0,
+                    fuel_avg_3: 2.95,
+                    fuel_avg_5: 3.02,
+                    fuel_avg_10: 3.05,
+                    fuel_data_valid: false, // INVALID FUEL
+                    fuel_history: [3.1, 3.0, 2.9],
+                    session_flags: 0x0008,
+                    target_flags: ['meatball', 'yellow'],
+                    health: { waterTemp: 130, oilTemp: 140, oilPress: 0.4 },
+                    playerIdx: 0,
+                    drivers: {
+                        0: { carIdx: 0, name: 'Driver A', carNum: '64', surface: 2, pos: 1, classPos: 1, lap: 5, progress: 0.4, isPlayer: true },
+                    },
+                },
+            },
+            m2: {
+                timestamp: nowSec,
+                is_live: true,
+                session: { sid: 101, trackName: 'Spa', trackId: 47 },
+                telemetry: {
+                    timestamp: nowSec,
+                    speed: 55,
+                    gear: 3,
+                    rpm: 6500,
+                    lap: 4,
+                    carNum: '65',
+                    fuel: 60.0,
+                    fuel_data_valid: true,
+                    playerIdx: 1,
+                    drivers: {
+                        1: { carIdx: 1, name: 'Driver B', carNum: '65', surface: 1, pos: 2, classPos: 2, lap: 4, progress: 0.2, isPlayer: true },
+                    },
+                },
+            },
+        }),
+    });
+
+    h.flushRaf();
+
+    // Verify invalid fuel does NOT fall back to 3.2 L/lap or 90s lap time
+    assert.strictEqual(h.getEl('tel-fuel-burn-rate').textContent, '--');
+    assert.strictEqual(h.getEl('tel-fuel-lapsrem-val').textContent, '--');
+    assert.strictEqual(h.getEl('tel-fuel-timerem-val').textContent, '--:--');
+    assert.strictEqual(h.getEl('tel-fuel-quality').textContent, 'UNVERIFIED');
+
+    // Verify Engine monitoring produces no danger/warn classes even at extreme temps
+    const driversHtml = h.getEl('drivers-container').innerHTML;
+    assert.strictEqual(driversHtml.includes('is-danger'), false);
+    assert.strictEqual(driversHtml.includes('is-warn'), false);
+
+    // Verify Team Strip rendered both drivers and Standings fixed surface===2 (APP, not PIT)
+    assert.ok(h.getEl('team-drivers-strip').innerHTML.includes('#64'));
+    assert.ok(h.getEl('team-drivers-strip').innerHTML.includes('#65'));
+    assert.ok(h.getEl('standings-body').innerHTML.includes('pit-badge-app'));
+
+    // Verify duplicate flags suppressed while distinct flags preserved
+    const flagsHtml = h.getEl('cmd-flags-bar').innerHTML;
+    assert.strictEqual((flagsHtml.match(/Yellow Flag/g) || []).length, 1);
+    assert.ok(flagsHtml.includes('Meatball / Repair'));
 });
 
-// 3. Fuel & freshness boundaries
-test('assessStreamFreshness enforces mutually exclusive LIVE/STALE/OFFLINE boundaries', () => {
-    const now = 1790000000000;
-    assert.strictEqual(normalizer.assessStreamFreshness({ timestamp: now / 1000 }, now).status, 'LIVE');
-    assert.strictEqual(normalizer.assessStreamFreshness({ timestamp: now / 1000 - 15 }, now).status, 'LIVE');
-    assert.strictEqual(normalizer.assessStreamFreshness({ timestamp: now / 1000 - 15.001 }, now).status, 'STALE');
-    assert.strictEqual(normalizer.assessStreamFreshness({ timestamp: now / 1000 - 45 }, now).status, 'STALE');
-    assert.strictEqual(normalizer.assessStreamFreshness({ timestamp: now / 1000 - 45.001 }, now).status, 'OFFLINE');
-    assert.strictEqual(normalizer.assessStreamFreshness({ timestamp: now / 1000 + 5 }, now).status, 'UNKNOWN');
-    assert.strictEqual(normalizer.assessStreamFreshness({}, now).status, 'UNKNOWN');
+test('telemetry.html runtime: team switch cancels pending rAF, rejects old-team callbacks, and pagehide cleanup is idempotent', () => {
+    const h = createTelemetryHarness();
+    const oldStreamsCb = h.listenersByPath.get('teams/gridUp_sim/streams');
+
+    // Queue a pending rAF render on old team, then switch team
+    const baseRafCount = h.rafQueue.size;
+    oldStreamsCb({ val: () => ({ mOld: { timestamp: Math.floor(Date.now() / 1000), is_live: true, telemetry: {} } }) });
+    assert.strictEqual(h.rafQueue.size, baseRafCount + 1);
+
+    h.sandbox.setupFirebaseListeners('gridUp_red');
+    assert.ok(h.cancelledRafs.size >= 1, 'pendingRenderFrame must be cancelled on team switch');
+
+    // Old-team callback firing after team switch must be ignored
+    const afterSwitchRafCount = h.rafQueue.size;
+    oldStreamsCb({ val: () => ({ mOld: { timestamp: Math.floor(Date.now() / 1000), is_live: true, telemetry: {} } }) });
+    assert.strictEqual(h.rafQueue.size, afterSwitchRafCount, 'stale team callback must not schedule render');
+
+    // Trigger pagehide cleanup twice (idempotent)
+    h.eventHandlers.pagehide();
+    const offAfterFirst = h.getOffCount();
+    const cancelledAfterFirst = h.cancelledRafs.size;
+    h.eventHandlers.pagehide();
+    assert.ok(offAfterFirst >= 2, 'RTDB listeners detached on pagehide');
+    assert.strictEqual(h.getOffCount(), offAfterFirst, 'repeated cleanup must be idempotent');
+    assert.ok(cancelledAfterFirst >= 2, 'traceAnimFrame and trackMapAnimFrame cancelled on pagehide');
+    assert.ok(h.clearedIntervals.size >= 1, 'presenceCheckInterval cleared on pagehide');
 });
 
-// 4. telemetry.html engineering dashboard structure & constraints
-const htmlPath = path.join(__dirname, '..', 'telemetry.html');
-const html = fs.readFileSync(htmlPath, 'utf8');
+test('telemetry.html runtime: valid fuel strategy, stale stream suppression, spectating, and 5Hz canvas preservation', () => {
+    const h = createTelemetryHarness();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const streamsCb = h.listenersByPath.get('teams/gridUp_sim/streams');
 
-test('telemetry.html loads tokens.css, core.css, and normalizer v3', () => {
-    assert.ok(html.includes('css/tokens.css'), 'missing tokens.css');
-    assert.ok(html.includes('css/core.css'), 'missing core.css');
-    assert.ok(html.includes('js/telemetry-normalizer.js?v=20261216v3'), 'missing normalizer v3');
+    // Valid fuel + spectating driver
+    streamsCb({
+        val: () => ({
+            mSpec: {
+                timestamp: nowSec,
+                is_live: true,
+                session: { sid: 202, trackName: 'Monza', trackId: 12 },
+                telemetry: {
+                    timestamp: nowSec,
+                    speed: 70,
+                    gear: 5,
+                    rpm: 7800,
+                    lap: 10,
+                    carNum: '88',
+                    isSpectating: true,
+                    spectatingCarNum: '88',
+                    spectatingDriverName: 'Alex Spec',
+                    fuel: 45.0,
+                    fuel_capacity: 100,
+                    fuel_per_lap: 3.0,
+                    fuel_avg_3: 3.0,
+                    fuel_avg_5: 3.0,
+                    fuel_avg_10: 3.0,
+                    fuel_per_hour_sdk: 120,
+                    avg_lap_time: 90,
+                    fuel_data_valid: true,
+                    fuel_history: [3.1, 3.0, 2.9],
+                    playerIdx: 0,
+                    drivers: {
+                        0: { carIdx: 0, name: 'Alex Spec', carNum: '88', surface: 3, pos: 1, classPos: 1, lap: 10, progress: 0.5, isPlayer: false },
+                    },
+                },
+            },
+        }),
+    });
+    h.flushRaf();
+
+    assert.strictEqual(h.getEl('tel-fuel-burn-rate').textContent, '3.00L');
+    assert.strictEqual(h.getEl('tel-fuel-lapsrem-val').textContent, '15.0');
+    assert.strictEqual(h.getEl('tel-fuel-quality').textContent, 'MEASURED');
+    assert.ok(h.getEl('tel-fuel-sparkline').innerHTML.includes('<svg'));
+    assert.ok(h.getEl('drivers-container').innerHTML.includes('Spectating'));
+
+    // Stale stream (30s old): must suppress live fuel strategy numbers
+    streamsCb({
+        val: () => ({
+            mSpec: {
+                timestamp: nowSec - 30,
+                is_live: true,
+                session: { sid: 202, trackName: 'Monza', trackId: 12 },
+                telemetry: {
+                    timestamp: nowSec - 30,
+                    fuel: 45.0,
+                    fuel_capacity: 100,
+                    fuel_per_lap: 3.0,
+                    fuel_data_valid: true,
+                },
+            },
+        }),
+    });
+    h.flushRaf();
+    assert.strictEqual(h.getEl('tel-fuel-quality').textContent, 'STALE');
+    assert.strictEqual(h.getEl('tel-fuel-lapsrem-val').textContent, '--');
 });
 
-test('telemetry.html contains ZERO tyre monitoring panels or tyre fields', () => {
-    assert.strictEqual(html.includes('Chassis & Tyre Telemetry'), false, 'tyre panel heading must be removed');
-    assert.strictEqual(html.includes('health.tyres'), false, 'health.tyres must be removed');
-    assert.strictEqual(html.includes('lfPress'), false, 'lfPress must be removed');
-    assert.strictEqual(html.includes('rfPress'), false, 'rfPress must be removed');
-    assert.strictEqual(html.includes('lrPress'), false, 'lrPress must be removed');
-    assert.strictEqual(html.includes('rrPress'), false, 'rrPress must be removed');
-});
-
-test('telemetry.html includes Engine Monitoring, Fuel 3/5/10 averages & sparkline, and Team Strip', () => {
-    assert.ok(html.includes('engine-monitoring-panel'), 'missing engine monitoring panel');
-    assert.ok(html.includes('eng-water-'), 'missing water temp element');
-    assert.ok(html.includes('eng-oilt-'), 'missing oil temp element');
-    assert.ok(html.includes('eng-oilp-'), 'missing oil press element');
-    assert.ok(html.includes('tel-fuel-avg3'), 'missing 3-lap fuel avg');
-    assert.ok(html.includes('tel-fuel-avg5'), 'missing 5-lap fuel avg');
-    assert.ok(html.includes('tel-fuel-avg10'), 'missing 10-lap fuel avg');
-    assert.ok(html.includes('tel-fuel-quality'), 'missing fuel quality indicator');
-    assert.ok(html.includes('tel-fuel-sparkline'), 'missing fuel sparkline');
-    assert.ok(html.includes('team-drivers-strip'), 'missing team drivers comparison strip');
-});
-
-test('telemetry.html fixes surface===2 pit bug and uses rAF coalescing + targeted DOM updates', () => {
-    assert.strictEqual(html.includes('d.surface === 2 || d.surface === 1'), false, 'legacy surface===2 pit bug still present');
-    assert.ok(html.includes('classifyPitState'), 'missing classifyPitState usage');
-    assert.ok(html.includes('decodeSimulatorFlags'), 'missing decodeSimulatorFlags usage');
-    assert.ok(html.includes('scheduleRender'), 'missing rAF scheduleRender coalescing');
-    assert.ok(html.includes('renderedCardSignature'), 'missing targeted DOM card signature');
-    assert.ok(html.includes('pagehide'), 'missing pagehide listener cleanup');
-});
-
-console.log(`\nPhase 3.13.2 Summary: ${passed} Passed, ${failed} Failed`);
+console.log(`\nPhase 3.13.2.2 Summary: ${passed} Passed, ${failed} Failed`);
 if (failed > 0) process.exit(1);
