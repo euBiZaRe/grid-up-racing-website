@@ -173,19 +173,17 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                     else:
                         self.assertEqual(r.status, 429)
                 self.assertEqual(len(set(nonces)), 1)
-                self.assertEqual(b.status_callback.call_count, 1)
 
                 # Reset /nonce window and test concurrent /pair attempts (only 1 succeeds)
                 b.pairing_nonce_req_count = 0
                 nonce_c = nonces[0]
-                pin_c = b.pairing_pin
                 statuses = []
                 lock = threading.Lock()
 
                 def send_pair():
                     hc = http.client.HTTPConnection('127.0.0.1', port)
                     hc.request('POST', '/pair', body=json.dumps({
-                        'uid': 'uid-driver-1', 'nonce': nonce_c, 'pin': pin_c,
+                        'uid': 'uid-driver-1', 'nonce': nonce_c,
                         'idToken': 'stub-tok', 'apiKey': 'stub-key'
                     }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                     st = hc.getresponse().status
@@ -194,26 +192,30 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                         statuses.append(st)
 
                 b.verify_pairing_credentials = MagicMock(return_value={'sub': 'uid-driver-1'})
+                b.confirm_pairing_approval_status = MagicMock(return_value='approved')
                 t1 = threading.Thread(target=send_pair)
                 t2 = threading.Thread(target=send_pair)
                 t1.start(); t2.start(); t1.join(); t2.join()
                 self.assertEqual(sorted(statuses), [200, 403])
 
-                # Brute-force 3 wrong PINs -> 429 cooldown
+                # Desktop pairing declined -> 403 PAIRING_DECLINED, no lockout
                 c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
-                nonce_bf = json.loads(c.getresponse().read().decode())['nonce']
-                for attempt in range(3):
-                    c.request('POST', '/pair', body=json.dumps({
-                        'uid': 'attacker', 'nonce': nonce_bf, 'pin': f'00000{attempt}',
-                        'idToken': 'stub-tok', 'apiKey': 'stub-key'
-                    }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
-                    resp = c.getresponse()
-                    resp.read()
-                    self.assertEqual(resp.status, 429 if attempt == 2 else 403)
+                nonce_dec1 = json.loads(c.getresponse().read().decode())['nonce']
+                b.confirm_pairing_approval_status = MagicMock(return_value='declined')
+                b.config['driverUid'] = ''
+                c.request('POST', '/pair', body=json.dumps({
+                    'uid': 'uid-driver-1', 'nonce': nonce_dec1,
+                    'idToken': 'stub-tok', 'apiKey': 'stub-key'
+                }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
+                resp_dec = c.getresponse()
+                self.assertEqual(resp_dec.status, 403)
+                self.assertEqual(json.loads(resp_dec.read().decode())['code'], 'PAIRING_DECLINED')
+                self.assertEqual(b.config['driverUid'], '')
+
+                # Restore driver-1 for account replacement tests
+                b.config['driverUid'] = 'uid-driver-1'
 
                 # Approval timeout -> returns False without blocking or overwriting
-                b.pairing_cooldown_until = 0.0
-                b.pairing_failed_attempts = 0
                 b.pairing_nonce_req_count = 0
                 with patch.object(b, '_prompt_account_replacement_dialog', side_effect=lambda *a: time.sleep(0.25) or True):
                     self.assertFalse(b.confirm_account_replacement('uid-driver-1', 'Old', 'uid-NEW', 'New', timeout=0.05))
@@ -222,11 +224,10 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 # Declined replacement preserves existing credentials
                 c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
                 nonce_dec = json.loads(c.getresponse().read().decode())['nonce']
-                pin_dec = b.pairing_pin
                 b.confirm_account_replacement_status = MagicMock(return_value='declined')
                 b.config['firebaseRefreshToken'] = 'existing-refresh'
                 c.request('POST', '/pair', body=json.dumps({
-                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_dec, 'pin': pin_dec,
+                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_dec,
                     'refreshToken': 'new-ref', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
                 }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                 self.assertEqual(c.getresponse().status, 403)
@@ -236,17 +237,13 @@ class TestPhase3SecurityAndReliability(unittest.TestCase):
                 # Approved replacement -> 200
                 c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
                 nonce_ok = json.loads(c.getresponse().read().decode())['nonce']
-                pin_ok = b.pairing_pin
                 b.confirm_account_replacement_status = MagicMock(return_value='approved')
                 c.request('POST', '/pair', body=json.dumps({
-                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_ok, 'pin': pin_ok,
+                    'uid': 'uid-NEW', 'driverName': 'New', 'nonce': nonce_ok,
                     'refreshToken': 'new-ref', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
                 }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
                 self.assertEqual(c.getresponse().status, 200)
                 self.assertEqual(b.config['driverUid'], 'uid-NEW')
-                self.assertNotIn(pin_c, '\n'.join(b.log_messages))
-                self.assertNotIn(pin_dec, '\n'.join(b.log_messages))
-                self.assertNotIn(pin_ok, '\n'.join(b.log_messages))
             finally:
                 captured_server['srv'].shutdown()
                 captured_server['srv'].server_close()
@@ -410,36 +407,34 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
         try:
             c = http.client.HTTPConnection('127.0.0.1', port)
 
-            # Wrong PIN -> 403 INVALID_PIN, credentials untouched
+            # Invalid nonce -> 403 INVALID_NONCE, credentials untouched
             c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
             nonce = json.loads(c.getresponse().read().decode())['nonce']
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce, 'pin': '000000', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
+                'uid': 'uid-new', 'nonce': 'wrong-nonce', 'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
             self.assertEqual(r.status, 403)
-            self.assertEqual(json.loads(r.read().decode())['code'], 'INVALID_PIN')
+            self.assertEqual(json.loads(r.read().decode())['code'], 'INVALID_NONCE')
             self.assertEqual(b.config['driverUid'], 'uid-existing')
 
-            # Expired PIN -> 403 PIN_EXPIRED, credentials untouched
-            b.pairing_failed_attempts = 0
+            # Expired nonce -> 403 NONCE_EXPIRED, credentials untouched
             b.pairing_pin_expiry = time.time() - 5
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce, 'pin': b.pairing_pin, 'idToken': 'stub-tok', 'apiKey': 'stub-key'
+                'uid': 'uid-new', 'nonce': nonce, 'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
             self.assertEqual(r.status, 403)
-            self.assertEqual(json.loads(r.read().decode())['code'], 'PIN_EXPIRED')
+            self.assertEqual(json.loads(r.read().decode())['code'], 'NONCE_EXPIRED')
             self.assertEqual(b.config['driverUid'], 'uid-existing')
 
             # Timed-out replacement -> 408 REPLACEMENT_TIMEOUT, credentials untouched
             b.pairing_nonce_req_count = 0
             c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
             nonce2 = json.loads(c.getresponse().read().decode())['nonce']
-            pin2 = b.pairing_pin
             b.confirm_account_replacement_status = MagicMock(return_value='timeout')
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce2, 'pin': pin2, 'refreshToken': 'new-tok',
+                'uid': 'uid-new', 'nonce': nonce2, 'refreshToken': 'new-tok',
                 'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
@@ -451,10 +446,9 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
             # Declined replacement -> 403 REPLACEMENT_DECLINED, credentials untouched
             c.request('GET', '/nonce', headers={'Origin': 'https://gridup.online'})
             nonce3 = json.loads(c.getresponse().read().decode())['nonce']
-            pin3 = b.pairing_pin
             b.confirm_account_replacement_status = MagicMock(return_value='declined')
             c.request('POST', '/pair', body=json.dumps({
-                'uid': 'uid-new', 'nonce': nonce3, 'pin': pin3, 'refreshToken': 'new-tok',
+                'uid': 'uid-new', 'nonce': nonce3, 'refreshToken': 'new-tok',
                 'idToken': 'stub-tok', 'apiKey': 'stub-key'
             }), headers={'Origin': 'https://gridup.online', 'Content-Type': 'application/json'})
             r = c.getresponse()
@@ -470,7 +464,7 @@ class TestPhase371PairingUXAndCompatibility(unittest.TestCase):
         with open(os.path.join(root, 'profile.html'), 'r', encoding='utf-8') as f:
             html = f.read()
         self.assertIn('55000', html)
-        for code in ['COOLDOWN_ACTIVE', 'REPLACEMENT_TIMEOUT', 'APPROVAL_IN_PROGRESS', 'PIN_EXPIRED', 'INVALID_PIN', 'INVALID_NONCE', 'REPLACEMENT_DECLINED']:
+        for code in ['APPROVAL_TIMEOUT', 'REPLACEMENT_TIMEOUT', 'APPROVAL_IN_PROGRESS', 'NONCE_EXPIRED', 'INVALID_NONCE', 'PAIRING_DECLINED', 'REPLACEMENT_DECLINED']:
             self.assertIn(code, html)
 
 
