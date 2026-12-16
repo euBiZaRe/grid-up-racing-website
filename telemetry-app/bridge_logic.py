@@ -365,6 +365,9 @@ def update_driver_fuel_tracker(
                         if len(tracker['lap_times']) > 30:
                             tracker['lap_times'].pop(0)
 
+        tracker['completed_lap_num'] = target_lap
+        tracker['completed_lap_had_pit'] = bool(tracker.get('lap_had_pit', False) or is_on_pit_road)
+        tracker['completed_lap_had_caution'] = bool(tracker.get('lap_had_caution', False) or caution_active)
         tracker['last_fuel'] = target_fuel if fuel_data_valid else tracker['last_fuel']
         tracker['last_lap'] = target_lap
         tracker['last_lap_time'] = target_last_lap
@@ -690,19 +693,25 @@ class TelemetryBridge:
         except Exception:
             pass
 
-    def retry_pending_uploads(self, include_action_required=True):
-        """Resets backoff (and optionally requires_action entries) so pending uploads retry immediately."""
+    def retry_pending_uploads(self, include_action_required=True, include_partial=False):
+        """Resets backoff (and optionally requires_action/partial entries) so pending uploads retry immediately."""
         changed = False
         with self._get_queue_lock():
             for sid, entry in self.pending_race_logs.items():
                 if not isinstance(entry, dict):
                     continue
-                if entry.get("status") in ("permanent_error", "requires_action") and include_action_required:
+                st = entry.get("status")
+                if st in ("permanent_error", "requires_action") and include_action_required:
                     entry["status"] = "pending"
                     entry["attempts"] = 0
                     entry["next_retry_ts"] = 0
                     changed = True
-                elif entry.get("status") == "pending":
+                elif st == "partial" and include_partial:
+                    entry["status"] = "pending"
+                    entry["attempts"] = 0
+                    entry["next_retry_ts"] = 0
+                    changed = True
+                elif st == "pending":
                     entry["next_retry_ts"] = 0
                     changed = True
         if changed:
@@ -868,6 +877,27 @@ class TelemetryBridge:
             pass
         if self.status_callback:
             self.status_callback("log", message)
+
+    def close_logger(self):
+        """Flushes and closes the RotatingFileHandler safely under _log_lock."""
+        log_lock = getattr(self, "_log_lock", None)
+        if log_lock is None:
+            return
+        with log_lock:
+            logger = getattr(self, "_file_logger", None)
+            if logger is not None:
+                for h in list(logger.handlers):
+                    try:
+                        h.flush()
+                        h.close()
+                    except Exception:
+                        pass
+                    try:
+                        logger.removeHandler(h)
+                    except Exception:
+                        pass
+                self._file_logger = None
+                self._file_logger_dir = None
 
     def is_safe_websocket_origin(self, origin):
         if not origin:
@@ -1150,6 +1180,54 @@ class TelemetryBridge:
     def firestore_set_document(self, collection, doc_id, data, merge=False):
         ok, _ = self.firestore_set_document_detailed(collection, doc_id, data, merge=merge)
         return ok
+
+    @staticmethod
+    def _from_firestore_value(val):
+        if not isinstance(val, dict):
+            return None
+        if "nullValue" in val:
+            return None
+        if "booleanValue" in val:
+            return bool(val["booleanValue"])
+        if "integerValue" in val:
+            try:
+                return int(val["integerValue"])
+            except Exception:
+                return 0
+        if "doubleValue" in val:
+            try:
+                return float(val["doubleValue"])
+            except Exception:
+                return 0.0
+        if "stringValue" in val:
+            return str(val["stringValue"])
+        if "arrayValue" in val:
+            return [TelemetryBridge._from_firestore_value(x) for x in (val["arrayValue"].get("values") or [])]
+        if "mapValue" in val:
+            return {k: TelemetryBridge._from_firestore_value(v) for k, v in (val["mapValue"].get("fields") or {}).items()}
+        return None
+
+    def firestore_get_document(self, collection, doc_id):
+        """Fetches a Firestore document dict if it exists, or None."""
+        proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
+        target_url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
+        ok, status, body = self._http_request_with_retry(
+            lambda _tok: target_url,
+            method='GET',
+            timeout=4.0,
+            max_retries=1,
+            use_bearer=True,
+        )
+        if not ok or status != 200 or not body:
+            return None
+        try:
+            parsed = json.loads(body.decode('utf-8'))
+            fields = parsed.get('fields') if isinstance(parsed, dict) else None
+            if not isinstance(fields, dict):
+                return None
+            return {k: self._from_firestore_value(v) for k, v in fields.items()}
+        except Exception:
+            return None
 
     # --- Dynamic Telemetry Channel Routing from Firestore ---
     def sync_telemetry_routing(self):
@@ -2672,6 +2750,9 @@ class TelemetryBridge:
                 'fuel_laps_rem': laps_remaining,
                 'fuel_data_valid': fuel_data_valid,
                 'fuel_is_estimated': fuel_is_estimated,
+                'lap_had_pit': bool(tracker.get('completed_lap_had_pit', tracker.get('lap_had_pit', False))) if not is_spectating else False,
+                'lap_had_caution': bool(tracker.get('completed_lap_had_caution', tracker.get('lap_had_caution', False))) if not is_spectating else False,
+                'pit_caution_valid': bool(not is_spectating and (type(pit_road_arr) in (list, tuple) and target_car_idx < len(pit_road_arr))) if fuel_data_valid else False,
                 'fuel_history': c_history[-10:],
                 'avg_lap_time': avg_lap_time,
                 'telemetry_state': telemetry_state,
@@ -3200,6 +3281,12 @@ class TelemetryBridge:
             doc["car_setup"]["setups"] = compact_setups
             doc["summary"]["setup_yaml_omitted_cloud"] = True
 
+        is_partial = bool(
+            doc["summary"].get("laps_truncated")
+            or doc["summary"].get("events_truncated")
+            or doc["summary"].get("setup_yaml_omitted_cloud")
+        )
+        doc["summary"]["upload_completeness"] = "partial" if is_partial else "complete"
         return doc
 
     def log_completed_lap(self, lap_num, lap_time, telemetry):
@@ -3227,8 +3314,9 @@ class TelemetryBridge:
                     prev_fuel = self.race_log['laps'][-1].get('fuel_level')
                 elif getattr(self, 'stint_start_fuel', None) is not None:
                     prev_fuel = self.stint_start_fuel
+            refuel_thresh = 0.25 if is_pit_lap else 0.5
             if prev_fuel is not None:
-                if current_fuel > prev_fuel + 0.5:
+                if current_fuel > prev_fuel + refuel_thresh:
                     fuel_added = round(current_fuel - prev_fuel, 3)
                     fuel_used = 0.0
                 elif prev_fuel > current_fuel:
@@ -3247,6 +3335,7 @@ class TelemetryBridge:
             'fuel_level': current_fuel,
             'fuel_used': round(max(0.0, fuel_used), 3),
             'fuel_added': round(max(0.0, fuel_added), 3),
+            'fuel_used_is_partial': bool(fuel_added > 0.0),
             'fuel_valid': fuel_valid,
             'is_pit_lap': is_pit_lap,
             'is_caution_lap': is_caution_lap,
@@ -3420,22 +3509,52 @@ class TelemetryBridge:
         uploaded = False
         status_code = 0
         cloud_payload = self._prepare_firestore_race_log_payload(self.race_log)
+        is_partial = (cloud_payload.get("summary", {}).get("upload_completeness") == "partial")
+        skipped_overwrite_complete = False
         if self.has_cloud_auth():
-            uploaded, status_code = self.firestore_set_document_detailed("race_logs", str(sid), cloud_payload, merge=False)
-            if uploaded:
-                with self._get_queue_lock():
-                    self.uploaded_sessions.add(str(sid))
-                self._save_uploaded_sessions()
-                self.log(f"Uploaded race log to Cloud Firestore collection 'race_logs' document ID: {sid}")
-            else:
-                self.log(f"Failed to upload race log to Firestore (HTTP {status_code}); queued.")
-        if not uploaded:
+            if is_partial:
+                existing_doc = self.firestore_get_document("race_logs", str(sid))
+                existing_sum = existing_doc.get("summary") if isinstance(existing_doc, dict) else None
+                if isinstance(existing_sum, dict) and existing_sum.get("upload_completeness") == "complete":
+                    skipped_overwrite_complete = True
+                    self.log(f"[Sync] Preserving existing complete cloud race log for {sid}; skipping partial overwrite.")
+            if not skipped_overwrite_complete:
+                uploaded, status_code = self.firestore_set_document_detailed("race_logs", str(sid), cloud_payload, merge=False)
+                if uploaded:
+                    if not is_partial:
+                        with self._get_queue_lock():
+                            self.uploaded_sessions.add(str(sid))
+                            self.pending_race_logs.pop(str(sid), None)
+                        self._save_uploaded_sessions()
+                        self._save_pending_uploads()
+                        self.log(f"Uploaded complete race log to Cloud Firestore collection 'race_logs' document ID: {sid}")
+                    else:
+                        with self._get_queue_lock():
+                            self.pending_race_logs[str(sid)] = {
+                                'file': log_file,
+                                'attempts': 0,
+                                'status': 'partial',
+                                'upload_completeness': 'partial',
+                                'laps_truncated': bool(cloud_payload['summary'].get('laps_truncated')),
+                                'events_truncated': bool(cloud_payload['summary'].get('events_truncated')),
+                                'setup_yaml_omitted_cloud': bool(cloud_payload['summary'].get('setup_yaml_omitted_cloud')),
+                                'last_status': status_code,
+                                'error_ts': time.time(),
+                                'last_error': 'Partial cloud upload (truncated to Firestore document limits)',
+                                'next_retry_ts': 0,
+                            }
+                        self._save_pending_uploads()
+                        self.log(f"[Sync] Uploaded PARTIAL cloud summary for {sid}; full log retained locally at {log_file}.")
+                else:
+                    self.log(f"Failed to upload race log to Firestore (HTTP {status_code}); queued.")
+        if not uploaded and not skipped_overwrite_complete:
             is_perm = status_code in (400, 403)
             with self._get_queue_lock():
                 self.pending_race_logs[str(sid)] = {
                     'file': log_file,
                     'attempts': 1 if not is_perm else 0,
                     'status': 'requires_action' if is_perm else 'pending',
+                    'upload_completeness': 'failed' if is_perm else 'pending',
                     'last_status': status_code,
                     'error_ts': time.time() if is_perm else 0,
                     'last_error': f"HTTP {status_code}" if is_perm else "",
@@ -3531,6 +3650,7 @@ class TelemetryBridge:
         self.ir.shutdown()
         self.send_local_post("/api/bridge/end_session", {})
         self.log("Telemetry Recorder Bridge Stopped")
+        self.close_logger()
 
     # ==========================================
     # iRACING SETUP INSTALLATION ENGINE
@@ -3845,7 +3965,7 @@ class TelemetryBridge:
                                 (p_sid, dict(entry))
                                 for p_sid, entry in self.pending_race_logs.items()
                                 if isinstance(entry, dict)
-                                and entry.get('status') not in ('permanent_error', 'requires_action')
+                                and entry.get('status') not in ('permanent_error', 'requires_action', 'partial')
                                 and now_ts >= entry.get('next_retry_ts', 0)
                             ]
                         for p_sid, entry in due_items:
@@ -3855,14 +3975,41 @@ class TelemetryBridge:
                                     with open(p_file, 'r', encoding='utf-8') as pf:
                                         p_data = json.load(pf)
                                     cloud_doc = self._prepare_firestore_race_log_payload(p_data)
+                                    is_partial = (cloud_doc.get("summary", {}).get("upload_completeness") == "partial")
+                                    if is_partial:
+                                        existing_doc = self.firestore_get_document("race_logs", str(p_sid))
+                                        existing_sum = existing_doc.get("summary") if isinstance(existing_doc, dict) else None
+                                        if isinstance(existing_sum, dict) and existing_sum.get("upload_completeness") == "complete":
+                                            with self._get_queue_lock():
+                                                self.pending_race_logs.pop(p_sid, None)
+                                            self._save_pending_uploads()
+                                            continue
                                     ok, st = self.firestore_set_document_detailed("race_logs", str(p_sid), cloud_doc, merge=False)
                                     if ok:
-                                        with self._get_queue_lock():
-                                            self.uploaded_sessions.add(str(p_sid))
-                                            self.pending_race_logs.pop(p_sid, None)
-                                        self._save_uploaded_sessions()
-                                        self._save_pending_uploads()
-                                        self.log(f"[Sync] Uploaded queued race log {p_sid} to Firestore.")
+                                        if not is_partial:
+                                            with self._get_queue_lock():
+                                                self.uploaded_sessions.add(str(p_sid))
+                                                self.pending_race_logs.pop(p_sid, None)
+                                            self._save_uploaded_sessions()
+                                            self._save_pending_uploads()
+                                            self.log(f"[Sync] Uploaded complete queued race log {p_sid} to Firestore.")
+                                        else:
+                                            with self._get_queue_lock():
+                                                self.pending_race_logs[p_sid] = {
+                                                    'file': p_file,
+                                                    'attempts': 0,
+                                                    'status': 'partial',
+                                                    'upload_completeness': 'partial',
+                                                    'laps_truncated': bool(cloud_doc['summary'].get('laps_truncated')),
+                                                    'events_truncated': bool(cloud_doc['summary'].get('events_truncated')),
+                                                    'setup_yaml_omitted_cloud': bool(cloud_doc['summary'].get('setup_yaml_omitted_cloud')),
+                                                    'last_status': st,
+                                                    'error_ts': now_ts,
+                                                    'last_error': 'Partial cloud upload (truncated to Firestore document limits)',
+                                                    'next_retry_ts': 0,
+                                                }
+                                            self._save_pending_uploads()
+                                            self.log(f"[Sync] Uploaded PARTIAL queued summary for {p_sid}; full local log preserved.")
                                     elif st in (400, 403):
                                         with self._get_queue_lock():
                                             if p_sid in self.pending_race_logs:

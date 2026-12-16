@@ -194,6 +194,7 @@
     </header>
 
     <main class="container page-main">
+        <div id="incomplete-record-banner" style="display:none; margin-bottom:1.25rem; padding:1rem 1.25rem; border-radius:10px; border:1px solid #f59e0b; background:rgba(245,158,11,0.12); color:#fde68a; font-size:0.9rem; line-height:1.5;"></div>
         <!-- Summary stats -->
         <div class="stats-grid">
             <div class="stat-card">
@@ -408,6 +409,26 @@
                 document.getElementById('report-type-badge').textContent = data.session_info.sessionType;
 
                 const summ = data.summary || {};
+                const incompleteParts = [];
+                if (summ.laps_truncated) {
+                    incompleteParts.push(`lap table truncated to the most recent ${data.laps ? data.laps.length : 1000} of ${summ.total_laps_local || summ.total_laps || 'total'} local laps`);
+                }
+                if (summ.events_truncated) {
+                    incompleteParts.push(`events prioritized to ${data.events ? data.events.length : 500} of ${summ.total_events_local || 'total'} local events`);
+                }
+                if (summ.setup_yaml_omitted_cloud) {
+                    incompleteParts.push('full garage setup YAML omitted from cloud summary');
+                }
+                if (incompleteParts.length > 0 || summ.upload_completeness === 'partial') {
+                    const banner = document.getElementById('incomplete-record-banner');
+                    if (banner) {
+                        const detailTxt = incompleteParts.length > 0 ? incompleteParts.join('; ') : 'partial cloud summary uploaded';
+                        banner.textContent = `Incomplete Cloud Record: ${detailTxt}. The full race log remains stored locally on the recording PC.`;
+                        banner.style.display = 'block';
+                    }
+                    document.getElementById('report-type-badge').textContent = `${data.session_info.sessionType} (Partial Cloud Record)`;
+                }
+
                 document.getElementById('stat-total-laps').textContent = summ.total_laps || 0;
                 document.getElementById('stat-best-lap').textContent = formatLapTime(summ.fastest_lap);
                 document.getElementById('stat-avg-lap').textContent = formatLapTime(summ.avg_lap_time);
