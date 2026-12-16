@@ -1276,11 +1276,21 @@
             document.getElementById('active-driver-name').textContent = 'Motorsport Fuel Calculator';
             document.getElementById('active-session-meta').textContent = 'Offline planning & race strategy simulation';
 
-            const raceMins = parseFloat(document.getElementById('manual-race-mins').value) || 45;
-            const avgLapTime = parseFloat(document.getElementById('manual-lap-time').value) || 96.5;
-            const fuelCurrent = parseFloat(document.getElementById('manual-fuel-current').value) || 42.5;
-            const fuelPerLap = parseFloat(document.getElementById('manual-fuel-burn').value) || 3.15;
-            const fuelCapacity = parseFloat(document.getElementById('manual-tank-cap').value) || 100.0;
+            const parseStrict = (id) => {
+                const raw = document.getElementById(id)?.value;
+                if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+                const n = Number(raw);
+                return Number.isFinite(n) ? n : null;
+            };
+            const raceMins = parseStrict('manual-race-mins');
+            const avgLapTime = parseStrict('manual-lap-time');
+            const fuelCurrent = parseStrict('manual-fuel-current');
+            const fuelPerLap = parseStrict('manual-fuel-burn');
+            const fuelCapacity = parseStrict('manual-tank-cap');
+            if (raceMins === null || raceMins <= 0 || avgLapTime === null || avgLapTime <= 15 || fuelCurrent === null || fuelCurrent < 0 || fuelPerLap === null || fuelPerLap <= 0.1 || fuelCapacity === null || fuelCapacity <= 0) {
+                renderUnavailableFuelState('INVALID MANUAL INPUT', 'Enter valid positive race, lap, burn, and tank values (fuel remaining >= 0).');
+                return;
+            }
 
             const fuelPct = fuelCapacity > 0 ? Math.min(Math.max((fuelCurrent / fuelCapacity) * 100, 0), 100) : 0;
             const fuelPerHour = (fuelPerLap / avgLapTime) * 3600;

@@ -476,6 +476,7 @@ test('fuel.html eliminates idle SAFE TO FINISH / 58m defaults and suppresses inv
 test('data-center.html removes all tyre-health/thermal UI and uses Engine Monitoring + classifyPitState', () => {
     const dcHtml = fs.readFileSync(path.join(__dirname, '..', 'data-center.html'), 'utf8');
     assert.strictEqual(dcHtml.includes('TYRE & BRAKE THERMAL CENTRE'), false, 'tyre panel heading must be removed');
+    assert.strictEqual(dcHtml.includes('Tyre & Brake Thermal Centre'), false, 'stale tyre comment must be removed');
     assert.strictEqual(dcHtml.includes('tyre-card-'), false, 'tyre cards must be removed');
     assert.strictEqual(dcHtml.includes('health.tyres'), false, 'health.tyres must be removed');
     assert.strictEqual(dcHtml.includes('renderTyreThermal'), false, 'renderTyreThermal must be removed');
@@ -484,6 +485,208 @@ test('data-center.html removes all tyre-health/thermal UI and uses Engine Monito
     assert.ok(dcHtml.includes('engine-oil-press'), 'data-center.html must include engine-oil-press');
     assert.ok(dcHtml.includes('dc-flags-strip'), 'data-center.html must include dc-flags-strip');
     assert.ok(dcHtml.includes('classifyPitState'), 'data-center.html must use classifyPitState');
+});
+
+test('fuel.html behavioural verification: manual validation, zero fuel, invalid/stale/offline, and stream recovery', () => {
+    const fuelHtml = fs.readFileSync(path.join(__dirname, '..', 'fuel.html'), 'utf8');
+    const scriptMatch = fuelHtml.match(/<!-- SCRIPT ENGINE -->[\s\S]*?<script>([\s\S]*?)<\/script>\s*<\/body>/);
+    assert.ok(scriptMatch, 'fuel.html inline script must be present');
+
+    // Strip firebase/DOM boot if any, expose renderAll/renderManualMode/state setters
+    let code = scriptMatch[1].replace(/\/\/ Boot[\s\S]*$/m, '');
+
+    const elements = new Map();
+    const getEl = (id) => {
+        if (!elements.has(id)) {
+            elements.set(id, {
+                id,
+                textContent: '',
+                innerHTML: '',
+                value: '',
+                className: '',
+                style: {},
+                dataset: {},
+                width: 300,
+                height: 150,
+                parentElement: { clientWidth: 300, clientHeight: 150 },
+                getBoundingClientRect: () => ({ width: 300, height: 150 }),
+                getContext: () => ({
+                    clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+                    fillRect() {}, fillText() {}, arc() {}, fill() {}, closePath() {},
+                    setLineDash() {}, scale() {},
+                    createLinearGradient: () => ({ addColorStop() {} }),
+                }),
+                classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+                addEventListener() {},
+                querySelectorAll() { return []; },
+                querySelector() { return null; },
+                appendChild() {},
+            });
+        }
+        return elements.get(id);
+    };
+
+    const normalizer = require(path.join(__dirname, '..', 'js', 'telemetry-normalizer.js'));
+    const ctx = {
+        console: { log() {}, warn() {}, error() {} },
+        Date,
+        Math,
+        Number,
+        String,
+        Boolean,
+        Array,
+        Object,
+        JSON,
+        URL,
+        URLSearchParams,
+        document: {
+            getElementById: getEl,
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            addEventListener: () => {},
+        },
+        window: {
+            location: { search: '', pathname: '/fuel.html', href: 'https://gridup.online/fuel.html', toString: () => 'https://gridup.online/fuel.html' },
+            history: { replaceState() {} },
+            GridUpTelemetryNormalizer: normalizer,
+            addEventListener() {},
+        },
+        localStorage: { getItem: () => null, setItem() {} },
+        fetch: async () => ({ ok: true, json: async () => ({}) }),
+        requestAnimationFrame: (fn) => fn(),
+        setTimeout,
+        clearTimeout,
+    };
+    ctx.window.document = ctx.document;
+    ctx.location = ctx.window.location;
+    ctx.history = ctx.window.history;
+    vm.createContext(ctx);
+    vm.runInContext(
+        code + `\n;this.__fuelTest = { setStreams: (s, d) => { currentStreams = s; currentDrivers = d || {}; }, setManual: (v) => { isManualMode = v; }, renderAll, renderManualMode };`,
+        ctx
+    );
+
+    const api = ctx.__fuelTest;
+
+    // 1. Idle / no stream
+    api.setManual(false);
+    api.setStreams({}, {});
+    api.renderAll();
+    assert.strictEqual(getEl('strategy-status-title').textContent, 'FUEL DATA UNAVAILABLE');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+
+    // 2. Invalid live fuel
+    const nowSec = Math.floor(Date.now() / 1000);
+    api.setStreams(
+        { m1: { timestamp: nowSec, driver: 'Driver A', telemetry: { timestamp: nowSec, fuel: 0, fuel_capacity: 100, fuel_data_valid: false, drivers: { 0: { carNum: '7', name: 'Driver A', isPlayer: true } } } } },
+        { m1: { status: 'online', lastActive: Date.now() } }
+    );
+    api.renderAll();
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+    assert.strictEqual(getEl('strategy-status-title').textContent, 'UNVERIFIED FUEL DATA');
+
+    // 3. Stale stream (30s old)
+    api.setStreams(
+        { m1: { timestamp: nowSec - 30, driver: 'Driver A', telemetry: { timestamp: nowSec - 30, fuel: 40, fuel_capacity: 100, fuel_per_lap: 3.0, fuel_data_valid: true } } },
+        { m1: { status: 'online', lastActive: Date.now() } }
+    );
+    api.renderAll();
+    assert.strictEqual(getEl('strategy-status-title').textContent, 'STALE TELEMETRY STREAM');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+
+    // 4. Offline stream (60s old)
+    api.setStreams(
+        { m1: { timestamp: nowSec - 60, driver: 'Driver A', telemetry: { timestamp: nowSec - 60, fuel: 40, fuel_capacity: 100, fuel_per_lap: 3.0, fuel_data_valid: true } } },
+        { m1: { status: 'online', lastActive: Date.now() } }
+    );
+    api.renderAll();
+    assert.strictEqual(getEl('strategy-status-title').textContent, 'STREAM OFFLINE');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+
+    // 5. Missing fuel_per_lap must not fabricate 3.2 L/lap burn
+    api.setStreams(
+        { m1: { timestamp: nowSec, driver: 'Driver A', telemetry: { timestamp: nowSec, fuel: 40, fuel_capacity: 100, fuel_per_lap: null, fuel_data_valid: true, avg_lap_time: 90, drivers: { 0: { carNum: '7', name: 'Driver A', isPlayer: true } } } } },
+        { m1: { status: 'online', lastActive: Date.now() } }
+    );
+    api.renderAll();
+    assert.strictEqual(getEl('hero-fuel-per-lap').textContent, '--');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+
+    // 6. Zero measured fuel (valid): fuelLevel is 0.0 L, lapsRemaining is null ('--') per assessLiveFuel
+    api.setStreams(
+        { m1: { timestamp: nowSec, driver: 'Driver A', telemetry: { timestamp: nowSec, fuel: 0, fuel_capacity: 100, fuel_per_lap: 3.0, fuel_data_valid: true, avg_lap_time: 90, session_time_remain: 600, drivers: { 0: { carNum: '7', name: 'Driver A', isPlayer: true } } } } },
+        { m1: { status: 'online', lastActive: Date.now() } }
+    );
+    api.renderAll();
+    assert.strictEqual(getEl('hero-fuel-rem').textContent, '0.0 L');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+
+    // 7. Stream recovery after offline interruption
+    api.setStreams(
+        { m1: { timestamp: nowSec, driver: 'Driver A', telemetry: { timestamp: nowSec, fuel: 45, fuel_capacity: 100, fuel_per_lap: 3.0, fuel_data_valid: true, avg_lap_time: 90, session_time_remain: 600, drivers: { 0: { carNum: '7', name: 'Driver A', isPlayer: true } } } } },
+        { m1: { status: 'online', lastActive: Date.now() } }
+    );
+    api.renderAll();
+    assert.strictEqual(getEl('hero-fuel-rem').textContent, '45.0 L');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '15.0');
+
+    // 8. Valid manual mode with 0 fuel remaining (must NOT fall back to 42.5)
+    api.setManual(true);
+    getEl('manual-race-mins').value = '45';
+    getEl('manual-lap-time').value = '90';
+    getEl('manual-fuel-current').value = '0';
+    getEl('manual-fuel-burn').value = '3.0';
+    getEl('manual-tank-cap').value = '100';
+    api.renderManualMode();
+    assert.strictEqual(getEl('hero-fuel-rem').textContent, '0.0 L');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '0.0');
+
+    // 9. Invalid manual inputs (empty / negative / NaN) must render INVALID MANUAL INPUT
+    getEl('manual-fuel-current').value = '';
+    api.renderManualMode();
+    assert.strictEqual(getEl('strategy-status-title').textContent, 'INVALID MANUAL INPUT');
+    assert.strictEqual(getEl('hero-fuel-rem').textContent, '--');
+
+    getEl('manual-fuel-current').value = '-5';
+    api.renderManualMode();
+    assert.strictEqual(getEl('strategy-status-title').textContent, 'INVALID MANUAL INPUT');
+    assert.strictEqual(getEl('hero-laps-rem').textContent, '--');
+});
+
+test('data-center.html renderEngineAndFlags renders 0 bar oil pressure and masks null/NaN/negative', () => {
+    const dcHtml = fs.readFileSync(path.join(__dirname, '..', 'data-center.html'), 'utf8');
+    const fnMatch = dcHtml.match(/function renderEngineAndFlags\(tel, targetDriver\) \{[\s\S]*?\n        \}/);
+    assert.ok(fnMatch, 'renderEngineAndFlags must exist in data-center.html');
+
+    const els = new Map();
+    const getEl = (id) => {
+        if (!els.has(id)) els.set(id, { textContent: '', innerHTML: '', className: '' });
+        return els.get(id);
+    };
+    const normalizer = require(path.join(__dirname, '..', 'js', 'telemetry-normalizer.js'));
+    const ctx = {
+        useImperial: false,
+        document: { getElementById: getEl },
+        window: { GridUpTelemetryNormalizer: normalizer },
+        escapeHtml: (s) => String(s),
+    };
+    vm.createContext(ctx);
+    vm.runInContext(fnMatch[0], ctx);
+
+    ctx.renderEngineAndFlags({ health: { waterTemp: 85, oilTemp: 95, oilPress: 0 } }, {});
+    assert.strictEqual(getEl('engine-water-temp').textContent, '85°C');
+    assert.strictEqual(getEl('engine-oil-temp').textContent, '95°C');
+    assert.strictEqual(getEl('engine-oil-press').textContent, '0.0 bar');
+
+    ctx.useImperial = true;
+    ctx.renderEngineAndFlags({ health: { waterTemp: null, oilTemp: NaN, oilPress: 0 } }, {});
+    assert.strictEqual(getEl('engine-water-temp').textContent, '--');
+    assert.strictEqual(getEl('engine-oil-temp').textContent, '--');
+    assert.strictEqual(getEl('engine-oil-press').textContent, '0.0 PSI');
+
+    ctx.renderEngineAndFlags({ health: { waterTemp: -1, oilTemp: undefined, oilPress: -0.5 } }, {});
+    assert.strictEqual(getEl('engine-water-temp').textContent, '--');
+    assert.strictEqual(getEl('engine-oil-press').textContent, '--');
 });
 
 console.log(`\nPhase 3.13.2.2 Summary: ${passed} Passed, ${failed} Failed`);
