@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.5"
+BRIDGE_VERSION = "2.3.6"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -1277,6 +1277,30 @@ class TelemetryBridge:
         except Exception:
             return None
 
+    @staticmethod
+    def _normalize_team_id(team_id):
+        raw = str(team_id or 'solo').strip()
+        key = raw.lower().replace('-', '_')
+        aliases = {
+            'grid_up_sim_racing': 'gridUp_sim',
+            'gridup_sim_racing': 'gridUp_sim',
+            'grid_up_sim': 'gridUp_sim',
+            'gridup_sim': 'gridUp_sim',
+            'grid_up_black': 'gridUp_black',
+            'gridup_black': 'gridUp_black',
+            'grid_up_blue': 'gridUp_blue',
+            'gridup_blue': 'gridUp_blue',
+            'grid_up_red': 'gridUp_red',
+            'gridup_red': 'gridUp_red',
+            'grid_up_white': 'gridUp_white',
+            'gridup_white': 'gridUp_white',
+            'grid_up_purple': 'gridUp_purple',
+            'gridup_purple': 'gridUp_purple',
+            'grid_up_practice': 'gridUp_practice',
+            'gridup_practice': 'gridUp_practice',
+        }
+        return aliases.get(key, raw or 'solo')
+
     # --- Dynamic Telemetry Channel Routing from Firestore ---
     def sync_telemetry_routing(self):
         """Checks Firestore settings/telemetry_routing and dynamically sets destination teamId."""
@@ -1300,7 +1324,7 @@ class TelemetryBridge:
 
                         if driver_name_clean in drivers_map_val:
                             entry = drivers_map_val[driver_name_clean].get('mapValue', {}).get('fields', {})
-                            target_team = entry.get('teamId', {}).get('stringValue', 'solo')
+                            target_team = self._normalize_team_id(entry.get('teamId', {}).get('stringValue', 'solo'))
                             target_team_name = entry.get('teamName', {}).get('stringValue', target_team)
 
                             if self.config.get('teamId') != target_team:
@@ -3313,7 +3337,7 @@ class TelemetryBridge:
                 # Cloud Realtime Telemetry & Presence Streaming
                 if curr_conn:
                     stream_identifier = self.config.get('streamKey') or self.config['machineId']
-                    team_target = self.config.get('teamId') or 'solo'
+                    team_target = self._normalize_team_id(self.config.get('teamId') or 'solo')
                     is_spec = telemetry.get('isSpectating', False) if isinstance(telemetry, dict) else False
                     spec_name = telemetry.get('driverName') if is_spec else self.config['driverName']
                     spec_num = telemetry.get('carNum') if is_spec else self.get_safe('CarNumber', '-')
