@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.7"
+BRIDGE_VERSION = "2.3.8"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2074,24 +2074,42 @@ class TelemetryBridge:
                         target_exe = sys.executable
                         pid = os.getpid()
                         bat_path = os.path.join(local_app_dir, 'apply_update.cmd')
+                        update_log = os.path.join(local_app_dir, 'update.log')
                         bat_content = (
                             "@echo off\r\n"
                             "setlocal\r\n"
+                            f"set \"LOG={update_log}\"\r\n"
+                            f"echo [%date% %time%] Starting update to v{remote_ver} (PID={pid}) > \"%LOG%\"\r\n"
                             f"set PID={pid}\r\n"
-                            "for /L %%i in (1,1,40) do (\r\n"
+                            "for /L %%i in (1,1,30) do (\r\n"
                             "  tasklist /FI \"PID eq %PID%\" 2>NUL | find /I \"%PID%\" >NUL\r\n"
-                            "  if errorlevel 1 goto copy_exe\r\n"
-                            "  timeout /t 1 /nobreak >NUL\r\n"
+                            "  if errorlevel 1 goto wait_unlock\r\n"
+                            "  ping -n 2 127.0.0.1 >NUL\r\n"
                             ")\r\n"
-                            ":copy_exe\r\n"
-                            f"copy /Y \"{new_exe_path}\" \"{target_exe}\" >NUL\r\n"
+                            ":wait_unlock\r\n"
+                            "ping -n 2 127.0.0.1 >NUL\r\n"
+                            "for /L %%j in (1,1,20) do (\r\n"
+                            f"  copy /Y \"{new_exe_path}\" \"{target_exe}\" >> \"%LOG%\" 2>&1\r\n"
+                            "  if not errorlevel 1 goto launch_exe\r\n"
+                            "  ping -n 2 127.0.0.1 >NUL\r\n"
+                            ")\r\n"
+                            "echo [%date% %time%] ERROR: Failed to overwrite target exe >> \"%LOG%\"\r\n"
+                            "goto cleanup\r\n"
+                            ":launch_exe\r\n"
+                            f"echo [%date% %time%] Copy succeeded, launching v{remote_ver} >> \"%LOG%\"\r\n"
+                            "set \"_MEIPASS2=\"\r\n"
+                            "set \"_PYI_APPLICATION_HOME_DIR=\"\r\n"
                             f"start \"\" \"{target_exe}\"\r\n"
+                            ":cleanup\r\n"
                             "del \"%~f0\" >NUL 2>&1\r\n"
                         )
                         with open(bat_path, 'w', encoding='utf-8') as f:
                             f.write(bat_content)
-                        creation_flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000) | getattr(subprocess, 'DETACHED_PROCESS', 0x00000008)
-                        subprocess.Popen(['cmd.exe', '/c', bat_path], creationflags=creation_flags, close_fds=True)
+                        clean_env = os.environ.copy()
+                        for pyi_var in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
+                            clean_env.pop(pyi_var, None)
+                        creation_flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000)
+                        subprocess.Popen(['cmd.exe', '/c', bat_path], env=clean_env, creationflags=creation_flags, close_fds=True)
                         self.log(f"[OTA] Installing v{remote_ver} and restarting...")
                         self.running = False
                         if self.status_callback:
