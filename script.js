@@ -524,7 +524,7 @@ async function loadDynamicContent() {
     const fullEventList = document.getElementById('full-event-list');
     
     // Tier 1: Attempt to load from localStorage cache first for instant UI
-    const SCRIPT_VER = '20261126v2';
+    const SCRIPT_VER = '20261216v1';
     if (localStorage.getItem('gridup_script_ver') !== SCRIPT_VER) {
         localStorage.removeItem('gridup_upcoming_events');
         localStorage.removeItem('gridup_past_events');
@@ -629,6 +629,14 @@ async function loadDynamicContent() {
                 }
                 allEvents.push({ id: doc.id, ...data });
             });
+            if (Array.isArray(window.__SPECIAL_EVENTS_DATA__)) {
+                const existingIds = new Set(allEvents.map(ev => ev.id));
+                window.__SPECIAL_EVENTS_DATA__.forEach(ev => {
+                    if (ev && ev.id && !existingIds.has(ev.id)) {
+                        allEvents.push(ev);
+                    }
+                });
+            }
 
             const { upcomingEvents, pastEvents } = partitionEventsData(allEvents);
 
@@ -1683,7 +1691,15 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
         '992-endurance-cup': 'Endurance',
         'winter-derby': 'Derby Format',
         'chili-bowl': 'National Format',
-        'production-car-challenge': 'Multi-hour Endurance'
+        'production-car-challenge': 'Multi-hour Endurance',
+        'grand-prix-of-ohio-2027': 'Endurance',
+        'texas-8h-2027': '8 Hours',
+        'indy-500-fixed-2027': '500 Miles',
+        'indy-500-open-2027': '500 Miles',
+        'legends-summer-shootout-2027': 'Shootout Format',
+        'hungaroring-1000km-2027': '1000km',
+        'silverstone-24hr-2027': '24 Hours',
+        'iracing-runoffs-2027': 'Championship Format'
     };
 
     const eventSeriesNames = {
@@ -1717,8 +1733,21 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
         '992-endurance-cup': 'iRacing 992 Endurance Cup',
         'winter-derby': 'iRacing Winter Derby',
         'chili-bowl': 'iRacing Chili Bowl',
-        'production-car-challenge': 'iRacing Production Car Challenge'
+        'production-car-challenge': 'iRacing Production Car Challenge',
+        'grand-prix-of-ohio-2027': 'iRacing 1989 Grand Prix of Ohio',
+        'texas-8h-2027': 'iRacing Texas 8 Hour',
+        'indy-500-fixed-2027': 'iRacing Indy 500 - Fixed',
+        'indy-500-open-2027': 'iRacing Indy 500 - Open',
+        'legends-summer-shootout-2027': 'iRacing Legends Summer Shootout',
+        'hungaroring-1000km-2027': 'iRacing Hungaroring 1000km',
+        'silverstone-24hr-2027': 'iRacing Silverstone 24 Hour',
+        'iracing-runoffs-2027': 'iRacing Runoffs'
     };
+
+    const getBaseEventId = (id) => String(id || '').replace(/-2027$/, '');
+    const getEventBanner = (id) => eventBanners[id] || eventBanners[getBaseEventId(id)] || '';
+    const getEventLength = (ev) => eventLengths[ev.id] || eventLengths[getBaseEventId(ev.id)] || ev.distance || '';
+    const getEventSeriesName = (ev) => eventSeriesNames[ev.id] || eventSeriesNames[getBaseEventId(ev.id)] || '';
 
     let nextEvent = featuredOverride || (upcomingEvents.length > 0 ? upcomingEvents[0] : null);
     // Prioritize Road America 6h if it is upcoming/active
@@ -1803,11 +1832,12 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                     const tile = document.createElement('a');
                     tile.href = staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id);
                     tile.className = `race-tile tile-${colors[i % 3]}`;
-                    const bannerUrl = eventBanners[e.id];
+                    const bannerUrl = getEventBanner(e.id);
+                    const lenText = getEventLength(e);
                     tile.innerHTML = `
                         ${bannerUrl ? `<div class="tile-banner" style="background-image: url('${esc(bannerUrl)}')"></div>` : ''}
                         <h3>${esc((e.name || 'TBA').toUpperCase())}</h3>
-                        <div class="race-meta">${esc(e.date)}${eventLengths[e.id] ? ` | ${esc(eventLengths[e.id])}` : ''}</div>
+                        <div class="race-meta">${esc(e.date)}${lenText ? ` | ${esc(lenText)}` : ''}</div>
                     `;
                     upcomingTrack.appendChild(tile);
                 });
@@ -1836,7 +1866,9 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                         card.id = `event-${e.id}`;
                         card.className = 'glass event-horizontal-card reveal active';
                         card.style.borderLeft = `4px solid ${eventColors[i % 3]}`;
-                        const bannerUrl = eventBanners[e.id];
+                        const bannerUrl = getEventBanner(e.id);
+                        const seriesName = getEventSeriesName(e);
+                        const lenText = getEventLength(e);
                         const safeIdEnc = encodeURIComponent(String(e.id || ''));
                         const safeNameEnc = encodeURIComponent(String(e.name || 'Event'));
                         const classesText = Array.isArray(e.classes) ? 'Classes: ' + e.classes.join(', ') : (e.classes ? 'Classes: ' + e.classes : 'Details coming soon.');
@@ -1844,8 +1876,8 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                             ${bannerUrl ? `<div class="event-card-banner" style="background-image: url('${esc(bannerUrl)}')"></div>` : ''}
                             <div class="event-info">
                                 <h3>${esc(e.name || 'TBA')}</h3>
-                                ${eventSeriesNames[e.id] ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${esc(eventSeriesNames[e.id])}</p>` : ''}
-                                <p class="event-meta">${esc(e.date)}${eventLengths[e.id] ? ` &bull; ${esc(eventLengths[e.id])}` : ''}</p>
+                                ${seriesName ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${esc(seriesName)}</p>` : ''}
+                                <p class="event-meta">${esc(e.date)}${lenText ? ` &bull; ${esc(lenText)}` : ''}</p>
                                 <p class="event-desc">${esc(classesText)}</p>
                             </div>
                             <div class="event-action">
@@ -1875,7 +1907,9 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
             card.id = `event-${e.id}`;
             card.className = 'glass event-horizontal-card reveal active';
             card.style.borderLeft = `4px solid ${eventColors[(i + hardcodedIds.length) % 3]}`;
-            const bannerUrl = eventBanners[e.id];
+            const bannerUrl = getEventBanner(e.id);
+            const seriesName = getEventSeriesName(e);
+            const lenText = getEventLength(e);
             const safeIdEnc = encodeURIComponent(String(e.id || ''));
             const safeNameEnc = encodeURIComponent(String(e.name || 'Event'));
             const classesText = Array.isArray(e.classes) ? 'Classes: ' + e.classes.join(', ') : (e.classes ? 'Classes: ' + e.classes : 'Race event completed.');
@@ -1883,8 +1917,8 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                 ${bannerUrl ? `<div class="event-card-banner" style="background-image: url('${esc(bannerUrl)}')"></div>` : ''}
                 <div class="event-info">
                     <h3>${esc(e.name || 'TBA')}</h3>
-                    ${eventSeriesNames[e.id] ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${esc(eventSeriesNames[e.id])}</p>` : ''}
-                    <p class="event-meta">${esc(e.date)}${eventLengths[e.id] ? ` &bull; ${esc(eventLengths[e.id])}` : ''}</p>
+                    ${seriesName ? `<p style="color: var(--primary); font-size: 0.8rem; font-weight: 700; margin-top: -0.25rem; margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 1px;">Series: ${esc(seriesName)}</p>` : ''}
+                    <p class="event-meta">${esc(e.date)}${lenText ? ` &bull; ${esc(lenText)}` : ''}</p>
                     <p class="event-desc">${esc(classesText)}</p>
                 </div>
                 <div class="event-action">
