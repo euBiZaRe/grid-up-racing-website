@@ -730,12 +730,75 @@ async function loadRaceLineup(slug) {
                 return `${escapeHtml(name)}${socialHtml}`;
             };
 
+            let driverStatsMap = {};
+            try {
+                const statsResp = await fetch('../driver_stats_2.json');
+                if (statsResp.ok) driverStatsMap = await statsResp.json();
+            } catch (_) {
+                try {
+                    const statsRespRoot = await fetch('/driver_stats_2.json');
+                    if (statsRespRoot.ok) driverStatsMap = await statsRespRoot.json();
+                } catch (_) {}
+            }
+
+            const getLineupTeamSof = (team) => {
+                if (typeof team.teamSOF === 'number' && team.teamSOF > 0) return Math.round(team.teamSOF);
+                const cLow = String(team.car_class || team.carClass || '').toLowerCase();
+                const names = new Set();
+                if (team.captain) names.add(team.captain);
+                if (Array.isArray(team.drivers)) team.drivers.forEach(d => { if (d) names.add(d); });
+                const ratings = [];
+                names.forEach(rawName => {
+                    const target = String(rawName).trim().toLowerCase();
+                    let entry = driverStatsMap[rawName];
+                    if (!entry) {
+                        const matchedKey = Object.keys(driverStatsMap).find(k => k.trim().toLowerCase() === target);
+                        if (matchedKey) entry = driverStatsMap[matchedKey];
+                    }
+                    if (!entry) return;
+                    let ir = null;
+                    if (cLow.includes('formula') || cLow.includes('indy')) {
+                        ir = entry['Formula Car']?.irating || entry['Sports Car']?.irating;
+                    } else if (cLow.includes('nascar') || cLow.includes('oval')) {
+                        ir = entry['Oval']?.irating;
+                    } else if (cLow.includes('dirt')) {
+                        ir = entry['Dirt Road']?.irating || entry['Dirt Oval']?.irating;
+                    } else {
+                        ir = entry['Sports Car']?.irating || entry['Road']?.irating;
+                    }
+                    if (!ir) ir = entry['Sports Car']?.irating || entry['Road']?.irating || entry['Formula Car']?.irating || entry['Oval']?.irating;
+                    if (typeof ir === 'number' && ir > 0) ratings.push(Math.round(ir));
+                });
+                if (ratings.length === 0) return null;
+                return Math.round(ratings.reduce((a, b) => a + b, 0) / ratings.length);
+            };
+
+            const formatLineupCar = (team) => {
+                const rawModel = String(team.carModel || '').trim();
+                const rawClass = String(team.car_class || team.carClass || '').trim();
+                const hasModel = rawModel && !rawModel.toLowerCase().includes('select car');
+                if (hasModel && rawClass && rawModel.toLowerCase() !== rawClass.toLowerCase() && !rawModel.toLowerCase().includes(rawClass.toLowerCase())) {
+                    return `${rawModel} (${rawClass})`;
+                }
+                return hasModel ? rawModel : (rawClass || 'Car TBD');
+            };
+
             let html = "";
             teams.forEach(team => {
+                const carLabel = formatLineupCar(team);
+                const teamSof = getLineupTeamSof(team);
+                const carNum = team.carNumber ? `#${team.carNumber} ` : '';
+                const sofBadge = teamSof
+                    ? `<span class="mono" style="font-size: 0.72rem; font-weight: 700; color: #38bdf8; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); padding: 2px 7px; border-radius: 4px; white-space: nowrap;">SOF ${teamSof.toLocaleString()} iR</span>`
+                    : `<span class="mono" style="font-size: 0.72rem; color: var(--text-muted); background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); padding: 2px 7px; border-radius: 4px; white-space: nowrap;">SOF TBD</span>`;
+
                 html += `
-                    <div class="lineup-item" style="margin-top: 1rem;">
-                        <span style="color: var(--primary); font-weight: 600;">${escapeHtml(team.name || team.teamName || 'GRiD UP Team')}</span><br>
-                        <span style="font-size: 0.9rem; color: var(--text-muted);">${escapeHtml(team.car_class || team.carClass || "")}</span>
+                    <div class="lineup-item" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 4px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span style="color: var(--primary); font-weight: 600;">${escapeHtml(carNum + (team.name || team.teamName || 'GRiD UP Team'))}</span>
+                            ${sofBadge}
+                        </div>
+                        <span style="font-size: 0.84rem; color: var(--ink-secondary, #cbd5e1); font-weight: 500;">${escapeHtml(carLabel)}</span>
                     </div>
                     <ul style="list-style: none; margin-top: 0.5rem; padding-left: 1rem; border-left: 2px solid var(--primary);">
                 `;

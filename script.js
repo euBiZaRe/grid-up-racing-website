@@ -2210,30 +2210,82 @@ function normalizeEventSlug(slug) {
         .trim();
 }
 
-function resultMatchesTargetYear(docData, targetYear) {
+function getEventPageDateContext() {
+    const rawText = (
+        document.getElementById('event-date')?.textContent ||
+        document.querySelector('.page-header-desc')?.textContent ||
+        ''
+    ).trim();
+    if (!rawText) return null;
+
+    const yearMatch = rawText.match(/\b(202[5-9])\b/);
+    const year = yearMatch ? yearMatch[1] : null;
+    if (!year) return null;
+
+    const months = {
+        jan: 0, january: 0,
+        feb: 1, february: 1,
+        mar: 2, march: 2,
+        apr: 3, april: 3,
+        may: 4,
+        jun: 5, june: 5,
+        jul: 6, july: 6,
+        aug: 7, august: 7,
+        sep: 8, sept: 8, september: 8,
+        oct: 9, october: 9,
+        nov: 10, november: 10,
+        dec: 11, december: 11
+    };
+
+    const mMatch = rawText.toLowerCase().match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\b(?:\s+(\d{1,2}))?/);
+    let startMs = null;
+    if (mMatch && months[mMatch[1]] !== undefined) {
+        const monthIdx = months[mMatch[1]];
+        const day = mMatch[2] ? parseInt(mMatch[2], 10) : 1;
+        startMs = Date.UTC(Number(year), monthIdx, day, 0, 0, 0);
+    }
+
+    return { rawText, year, startMs };
+}
+
+function resultMatchesTargetYear(docData, targetYear, dateCtx = null) {
     if (!docData) return false;
     const docIdYear = extractEventYear(docData.eventId);
     const explicitYear = docIdYear ||
         (docData.seasonYear ? String(docData.seasonYear).trim() : null) ||
         (docData.year ? String(docData.year).trim() : null);
 
-    if (!targetYear) {
-        // Legacy yearless event pages (2025/2026) should not display 2027+ results
-        return !docIdYear || Number(docIdYear) <= 2026;
-    }
-
-    if (explicitYear) {
-        return explicitYear === String(targetYear);
-    }
-
     const rawDate = docData.eventDate || docData.date || docData.createdAt || docData.timestamp;
+    let parsedDocMs = null;
     if (rawDate) {
         const parsed = typeof rawDate.toDate === 'function'
             ? rawDate.toDate()
             : (rawDate.seconds ? new Date(rawDate.seconds * 1000) : new Date(rawDate));
         if (!Number.isNaN(parsed.getTime())) {
-            return String(parsed.getUTCFullYear()) === String(targetYear);
+            parsedDocMs = parsed.getTime();
         }
+    }
+
+    // Reject results from before the page's scheduled event window (e.g. prior edition/season)
+    if (dateCtx && dateCtx.startMs && parsedDocMs !== null) {
+        const fourteenDaysMs = 14 * 24 * 60 * 60 * 1000;
+        if (parsedDocMs < (dateCtx.startMs - fourteenDaysMs)) {
+            return false;
+        }
+    }
+
+    const effectiveYear = targetYear || (dateCtx && dateCtx.year) || null;
+    if (!effectiveYear) {
+        // Legacy yearless event pages (2025/2026) should not display 2027+ results
+        return !docIdYear || Number(docIdYear) <= 2026;
+    }
+
+    if (explicitYear) {
+        return explicitYear === String(effectiveYear);
+    }
+
+    if (parsedDocMs !== null) {
+        return String(new Date(parsedDocMs).getUTCFullYear()) === String(effectiveYear);
     }
 
     // Yearless legacy results without a matching target-year timestamp belong to prior seasons
@@ -2241,8 +2293,13 @@ function resultMatchesTargetYear(docData, targetYear) {
 }
 
 // Unified, robust event results fetcher
-async function fetchEventResults(eventId, eventName = '') {
+async function fetchEventResults(eventId, eventName = '', dateCtx = null) {
     if (!eventId && !eventName) return [];
+
+    // Upcoming events that have not started yet cannot have official results
+    if (dateCtx && dateCtx.startMs && Date.now() < dateCtx.startMs) {
+        return [];
+    }
 
     const targetYear = extractEventYear(eventId);
     const candidateIds = getEventResultCandidateIds(eventId);
@@ -2256,7 +2313,7 @@ async function fetchEventResults(eventId, eventName = '') {
                 .get();
             snap.forEach(doc => {
                 const d = doc.data();
-                if (resultMatchesTargetYear(d, targetYear)) {
+                if (resultMatchesTargetYear(d, targetYear, dateCtx)) {
                     docs.push(d);
                 }
             });
@@ -2274,7 +2331,7 @@ async function fetchEventResults(eventId, eventName = '') {
 
             allResultsSnap.forEach(doc => {
                 const d = doc.data();
-                if (!resultMatchesTargetYear(d, targetYear)) return;
+                if (!resultMatchesTargetYear(d, targetYear, dateCtx)) return;
 
                 const rNorm = normalizeEventSlug(d.eventId);
                 const rEventNameNorm = d.eventName ? normalizeEventSlug(d.eventName) : '';
@@ -2320,7 +2377,8 @@ async function renderEventResults(eventId, targetElement) {
                           document.getElementById('event-title')?.textContent.trim() || 
                           document.querySelector('h1')?.textContent.trim() || '';
 
-        const docs = await fetchEventResults(eventId, eventName);
+        const dateCtx = document.body.classList.contains('event-detail-page') ? getEventPageDateContext() : null;
+        const docs = await fetchEventResults(eventId, eventName, dateCtx);
 
         if (docs.length === 0) {
             console.log(`No results found for event keyword: ${eventId}`);
@@ -2429,7 +2487,8 @@ async function openEventResultsModal(eventId, eventName = '') {
     `;
 
     try {
-        const docs = await fetchEventResults(eventId, eventName);
+        const dateCtx = document.body.classList.contains('event-detail-page') ? getEventPageDateContext() : null;
+        const docs = await fetchEventResults(eventId, eventName, dateCtx);
 
         if (docs.length === 0) {
             content.innerHTML = `
