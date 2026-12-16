@@ -1089,15 +1089,50 @@
                     }
 
                     if (teamId === "any") {
-                        const teamIds = ['gridUp_sim', 'gridUp_black', 'gridUp_blue', 'gridUp_red', 'gridUp_white', 'gridUp_practice', 'solo'];
-                        const promises = teamIds.map(tKey => {
-                            return database.ref(`teams/${tKey}/laps_analysis`).once('value')
-                                .then(snap => snap.val())
-                                .catch(err => {
-                                    console.warn(`Could not read team ${tKey}:`, err);
-                                    return null;
+                        const user = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : null;
+                        if (!user) {
+                            console.warn("Sign in required to discover authorised teams.");
+                            processLoadedData({});
+                            return;
+                        }
+                        const promises = [
+                            database.ref('teams/meta_teams').once('value').then(metaSnap => {
+                                const metaVal = metaSnap.val() || {};
+                                const candidateTeams = Object.keys(metaVal).filter(k => k && k !== 'meta_teams');
+                                return Promise.all(candidateTeams.map(tKey =>
+                                    database.ref(`teams/${tKey}/members/${user.uid}`).once('value')
+                                        .then(mSnap => (mSnap.val() === true ? tKey : null))
+                                        .catch(() => null)
+                                ));
+                            }).then(verified => {
+                                const authorised = verified.filter(Boolean);
+                                if (!authorised.includes('solo')) authorised.push('solo');
+                                return Promise.all(authorised.map(tKey =>
+                                    database.ref(`teams/${tKey}/laps_analysis`).once('value')
+                                        .then(snap => snap.val())
+                                        .catch(err => {
+                                            console.warn(`Could not read team ${tKey}:`, err);
+                                            return null;
+                                        })
+                                ));
+                            }).then(teamResults => {
+                                const merged = {};
+                                teamResults.forEach(lapsAnalysis => {
+                                    if (!lapsAnalysis) return;
+                                    Object.keys(lapsAnalysis).forEach(mId => {
+                                        if (!merged[mId]) merged[mId] = lapsAnalysis[mId];
+                                        else {
+                                            if (lapsAnalysis[mId].laps) merged[mId].laps = { ...merged[mId].laps, ...lapsAnalysis[mId].laps };
+                                            if (lapsAnalysis[mId].best && (!merged[mId].best || lapsAnalysis[mId].best.lap_time < merged[mId].best.lap_time)) merged[mId].best = lapsAnalysis[mId].best;
+                                        }
+                                    });
                                 });
-                        });
+                                return merged;
+                            }).catch(err => {
+                                console.warn("Authorised team discovery failed:", err);
+                                return null;
+                            })
+                        ];
 
                         Promise.all(promises).then(results => {
                             let data = {};

@@ -424,6 +424,10 @@
         };
     }
 
+    /**
+     * Evaluates live stream freshness using the recorder-originated `stream.timestamp`
+     * (Unix epoch seconds or ms) against server-offset-adjusted `nowMs` (`Date.now() + serverTimeOffset`).
+     */
     function assessStreamFreshness(stream, nowMs) {
         const now = toFiniteNumber(nowMs) ?? Date.now();
         const rawTs = toFiniteNumber(stream && stream.timestamp);
@@ -431,14 +435,18 @@
             return { isFresh: false, isStale: true, ageSecs: null, status: 'UNKNOWN', label: 'No timestamp' };
         }
         const tsMs = rawTs < 1e12 ? rawTs * 1000 : rawTs;
-        const ageSecs = Math.max(0, Math.round((now - tsMs) / 1000));
+        const ageSecs = (now - tsMs) / 1000;
+        if (!Number.isFinite(ageSecs) || ageSecs < 0) {
+            return { isFresh: false, isStale: true, ageSecs: null, status: 'UNKNOWN', label: 'Invalid future timestamp' };
+        }
+        const displaySecs = Math.floor(ageSecs);
         if (ageSecs <= 15) {
-            return { isFresh: true, isStale: false, ageSecs, status: 'LIVE', label: `Live (${ageSecs}s ago)` };
+            return { isFresh: true, isStale: false, ageSecs, status: 'LIVE', label: `Live (${displaySecs}s ago)` };
         }
         if (ageSecs <= 45) {
-            return { isFresh: false, isStale: true, ageSecs, status: 'STALE', label: `Stale (${ageSecs}s ago)` };
+            return { isFresh: false, isStale: true, ageSecs, status: 'STALE', label: `Stale (${displaySecs}s ago)` };
         }
-        return { isFresh: false, isStale: true, ageSecs, status: 'OFFLINE', label: `Offline (${ageSecs}s ago)` };
+        return { isFresh: false, isStale: true, ageSecs, status: 'OFFLINE', label: `Offline (${displaySecs}s ago)` };
     }
 
     return {
