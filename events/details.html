@@ -29,8 +29,8 @@
         .loading-spinner {
             width: 40px;
             height: 40px;
-            border: 3px solid rgba(0, 207, 255, 0.1);
-            border-top-color: var(--primary);
+            border: 3px solid rgba(139, 92, 246, 0.15);
+            border-top-color: var(--brand-primary, #8b5cf6);
             border-radius: 50%;
             animation: spin 1s linear infinite;
         }
@@ -85,8 +85,9 @@
         <img src="../assets/hero.png" alt="Event Banner" id="event-hero-img" class="hero-img" style="opacity: 0.3;">
         <div class="hero-overlay"></div>
         <div class="hero-content">
-            <h1 class="glow-text" id="event-title">Loading Event...</h1>
-            <p id="event-date-display" style="color: var(--primary); font-weight: 600; text-transform: uppercase; letter-spacing: 2px;"></p>
+            <span class="eyebrow" id="event-eyebrow" style="margin-bottom: 0.6rem; display: inline-block;">iRacing Special Event</span>
+            <h1 id="event-title" style="margin-bottom: 0.5rem;">Loading Event...</h1>
+            <p id="event-date-display" style="color: var(--brand-accent, #c4b5fd); font-family: var(--font-mono); font-size: 0.88rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.12em;"></p>
         </div>
     </header>
 
@@ -106,6 +107,21 @@
         
         <div id="event-content" class="event-grid" style="display: none;">
             <div class="event-main">
+                <div class="event-meta-grid">
+                    <div class="meta-item">
+                        <span class="meta-label" style="font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted);">Event Dates</span>
+                        <strong id="meta-date-val" style="font-size: 1rem; color: var(--ink-primary); margin-top: 0.25rem;">TBA</strong>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label" style="font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted);">Circuit</span>
+                        <strong id="meta-track-val" style="font-size: 1rem; color: var(--ink-primary); margin-top: 0.25rem;">TBA</strong>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label" style="font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-muted);">Distance</span>
+                        <strong id="meta-distance-val" style="font-size: 1rem; color: var(--ink-primary); margin-top: 0.25rem;">Varies</strong>
+                    </div>
+                </div>
+
                 <section class="event-section">
                     <h2>Event Overview</h2>
                     <p id="event-overview">No description available for this event.</p>
@@ -133,10 +149,11 @@
             <aside class="event-sidebar">
                 <div class="glass sidebar-card">
                     <h3>Race Format</h3>
-                    <ul style="list-style: none; margin-top: 1rem;">
-                        <li style="margin-bottom: 0.5rem;"><strong style="color: var(--primary);">Type:</strong> <span id="event-type">N/A</span></li>
-                        <li style="margin-bottom: 0.5rem;"><strong style="color: var(--primary);">Distance:</strong> <span id="event-distance">N/A</span></li>
-                        <li style="margin-bottom: 0.5rem;"><strong style="color: var(--primary);">Classes:</strong> <span id="event-classes-list">N/A</span></li>
+                    <ul>
+                        <li><span style="color: var(--ink-muted);">Type</span><strong id="event-type">N/A</strong></li>
+                        <li><span style="color: var(--ink-muted);">Distance</span><strong id="event-distance">N/A</strong></li>
+                        <li><span style="color: var(--ink-muted);">Entry</span><strong id="event-entry-mode">N/A</strong></li>
+                        <li><span style="color: var(--ink-muted);">Classes</span><strong id="event-classes-list" style="text-align: right;">N/A</strong></li>
                     </ul>
                 </div>
 
@@ -144,15 +161,18 @@
                     <h3>Confirmed Lineup</h3>
                     <div id="confirmed-lineup">
                         <!-- LINEUP_START -->
-                        <div style="text-align: center; padding: 1rem; color: var(--text-muted);">Loading lineup...</div>
+                        <div style="text-align: center; padding: 1rem; color: var(--ink-muted);">Loading lineup...</div>
                         <!-- LINEUP_END -->
                     </div>
                 </div>
 
-                <div class="glass sidebar-card" style="border-color: var(--secondary);">
-                    <h3>Join the Team</h3>
-                    <p style="margin-bottom: 1.5rem;">Interested in racing this event with GRiD UP? Join our Discord to register.</p>
-                    <a href="https://discord.gg/gridup" class="btn" style="width: 100%; text-align: center;">Join Discord</a>
+                <div class="glass sidebar-card">
+                    <h3>Driver Registration</h3>
+                    <p style="margin-bottom: 1.25rem;">Submit your availability and preferred chassis in the Driver Portal, or coordinate with captains on Discord.</p>
+                    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                        <a href="../portal.html" class="gu-btn gu-btn--primary" style="width: 100%; justify-content: center;">Open Driver Portal &rarr;</a>
+                        <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-btn gu-btn--outline" style="width: 100%; justify-content: center;">Join Discord</a>
+                    </div>
                 </div>
             </aside>
         </div>
@@ -220,7 +240,7 @@
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="../assets/data/special_events.js?v=20261216v1"></script>
     <script defer src="../js/stint-planner.js?v=20261126v2"></script>
-    <script defer src="../script.js?v=20261216v1"></script>
+    <script defer src="../script.js?v=20261216v2"></script>
     <script defer src="../js/auth.js?v=20261211v5"></script>
     <script>
         // Ensure fresh content on back/forward cache navigation
@@ -268,22 +288,51 @@
                     error.style.display = 'block';
                 } else {
                     
+                    const esc = typeof window.escapeHtml === 'function'
+                        ? window.escapeHtml
+                        : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
+
                     // Populate UI
+                    const eventYear = (String(id).match(/-(20\d{2})$/) || [])[1] || (data.startDate ? String(new Date(data.startDate).getUTCFullYear()) : '2027');
                     document.title = `${data.name} | GRiD UP Sim Racing`;
+                    const eyebrowEl = document.getElementById('event-eyebrow');
+                    if (eyebrowEl) {
+                        eyebrowEl.textContent = `${eventYear} • ${(data.type || 'iRacing Special Event').toUpperCase()}`;
+                    }
                     document.getElementById('event-title').textContent = data.name;
-                    document.getElementById('event-date-display').textContent = data.date;
+                    document.getElementById('event-date-display').textContent = `${data.date || 'TBA'}${data.track ? ` • ${data.track}` : ''}`;
                     document.getElementById('event-overview').textContent = data.description || "Official details for this event are being finalized. Check our Discord for the latest updates.";
                     document.getElementById('event-track-name').textContent = data.track || "TBA";
                     document.querySelectorAll('.track-placeholder').forEach(el => el.textContent = data.track || "this circuit");
-                    
+
+                    const metaDate = document.getElementById('meta-date-val');
+                    const metaTrack = document.getElementById('meta-track-val');
+                    const metaDist = document.getElementById('meta-distance-val');
+                    if (metaDate) metaDate.textContent = data.date || "TBA";
+                    if (metaTrack) metaTrack.textContent = data.track || "TBA";
+                    if (metaDist) metaDist.textContent = data.distance || "Varies";
+
+                    const heroImg = document.getElementById('event-hero-img');
+                    const bannerUrl = data.bannerUrl || (typeof window.getEventBannerUrl === 'function' ? window.getEventBannerUrl(id) : '');
+                    if (heroImg && bannerUrl) {
+                        heroImg.onerror = () => { heroImg.src = '../assets/hero.png'; };
+                        heroImg.src = bannerUrl;
+                    }
+
                     document.getElementById('event-type').textContent = data.type || "Special Event";
                     document.getElementById('event-distance').textContent = data.distance || "Varies";
-                    document.getElementById('event-classes-list').textContent = data.classes ? data.classes.join(', ') : "TBD";
+                    const entryEl = document.getElementById('event-entry-mode');
+                    if (entryEl) {
+                        entryEl.textContent = data.isSolo === false
+                            ? `Team (${data.minDrivers || 2}+ Drivers)`
+                            : 'Solo / Individual';
+                    }
+                    document.getElementById('event-classes-list').textContent = Array.isArray(data.classes) && data.classes.length > 0 ? data.classes.join(', ') : "TBD";
 
                     // Populate Classes List
                     const carsContainer = document.getElementById('event-cars');
-                    if (data.classes && data.classes.length > 0) {
-                        carsContainer.innerHTML = data.classes.map(c => `<div class="car-item">${c}</div>`).join('');
+                    if (Array.isArray(data.classes) && data.classes.length > 0) {
+                        carsContainer.innerHTML = data.classes.map(c => `<div class="car-item"><strong>Class</strong> ${esc(c)}</div>`).join('');
                     } else {
                         carsContainer.innerHTML = '<div class="car-item">TBD</div>';
                     }
@@ -342,7 +391,7 @@
                     html += `
                         <div style="background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem;">
                             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-                                <span style="background: rgba(0,207,255,0.15); border: 1px solid var(--primary); color: var(--primary); padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 800;">
+                                <span style="background: rgba(139,92,246,0.15); border: 1px solid var(--brand-primary, #8b5cf6); color: var(--brand-accent, #c4b5fd); padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 800;">
                                     #${team.carNumber || '144'} &bull; ${carClass}
                                 </span>
                                 <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 700;">${stintMins}m Stints</span>
@@ -383,7 +432,7 @@
 
                 html += `
                     <div style="display: flex; flex-direction: column; gap: 8px; align-items: center; margin-top: 1.25rem;">
-                        <a href="../stints.html?event=${eventId}" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.45rem 1.15rem; border-radius: 8px; color: var(--primary); border-color: rgba(0,207,255,0.4); display: inline-flex; align-items: center; gap: 6px;">
+                        <a href="../stints.html?event=${eventId}" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.45rem 1.15rem; border-radius: 8px; color: var(--brand-accent, #c4b5fd); border-color: rgba(139,92,246,0.45); display: inline-flex; align-items: center; gap: 6px;">
                             <i class="fas fa-stopwatch"></i> Open Dedicated Live Stint Schedules &rarr;
                         </a>
                         <a href="../portal.html" style="font-size: 0.72rem; color: var(--text-muted); text-decoration: none;">Are you a GRiD UP driver? Manage stints in Portal &rarr;</a>

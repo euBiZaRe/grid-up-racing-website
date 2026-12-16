@@ -524,7 +524,7 @@ async function loadDynamicContent() {
     const fullEventList = document.getElementById('full-event-list');
     
     // Tier 1: Attempt to load from localStorage cache first for instant UI
-    const SCRIPT_VER = '20261216v1';
+    const SCRIPT_VER = '20261216v2';
     if (localStorage.getItem('gridup_script_ver') !== SCRIPT_VER) {
         localStorage.removeItem('gridup_upcoming_events');
         localStorage.removeItem('gridup_past_events');
@@ -1597,6 +1597,49 @@ function populateEventsTicker(upcomingEvents, staticIds = []) {
     tickerContent.innerHTML = totalHtml + totalHtml;
 }
 
+const IRACING_BANNER_BASE = 'https://s100.iracing.com/wp-content/uploads';
+const EVENT_BANNERS_MAP = {
+    'iracing-roar':             `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-ROAR-960x576.png`,
+    'daytona-24':               `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Daytona-24-VCO-960x576.png`,
+    'daytona-500':              `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Daytona-500.png`,
+    'bathurst-12':              `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Bathurst-12.png`,
+    'sebring-12hr':             `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Sebring-12-VCO.png`,
+    'nurburgring-24h':          `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Nurburgring-24H.png`,
+    'imsa-classic-500':         `${IRACING_BANNER_BASE}/2026/03/iRSE-2026-IMSA-Classic-500.png`,
+    'indy-500':                 `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Indy-500.png`,
+    'indy-500-fixed':           `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Indy-500.png`,
+    'indy-500-open':            `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Indy-500.png`,
+    'world-600':                `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-World-600.png`,
+    'thruxton-4h':              `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-4-Hours-at-Thruxton.png`,
+    'watkins-glen-6h':          `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Watkis-Glen-6H-VCO.png`,
+    'spa-24hr':                 `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-SPA-24HR.png`,
+    'brickyard-400':            `${IRACING_BANNER_BASE}/2025/04/iRSE-2025-Brickyard-400-v2.png`,
+    'road-america-6h':          `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-6HRS-Road-America.png`,
+    'firecracker-400':          `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Firecracker-400.png`,
+    'knoxville-nationals':      `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Knoxville-Nationals.png`,
+    'portimao-1000':            `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Portimao-1000.png`,
+    'crandon-championship':     `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Crandon.png`,
+    'southern-500':             `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Southern-500.png`,
+    'suzuka-1000km':            `${IRACING_BANNER_BASE}/2026/01/iRSE-2026-PiMax-Suzuka-1000km.png`,
+    'britcar-24hr':             `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Britcar-24.png`,
+    'petit-le-mans':            `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Petit-Le-Mans-VCO.png`,
+    'bathurst-1000':            `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Bathurst-1000.png`,
+    'indy-8h':                  `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Indianapolis-8H.png`,
+    'ff1600-festival':          `${IRACING_BANNER_BASE}/2026/01/iRSE-2026-iRacing-Conspit-FF1600-Festival.png`,
+    'homestead-championship':   `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Homestead-Championship.png`,
+    'sfl-mountain-showdown':    `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-SFL-Mountain-Challenge.png`,
+    'scca-runoffs':             `${IRACING_BANNER_BASE}/2024/12/iRSE-2025-Scca-Runoffs.png`,
+    'iracing-runoffs':          `${IRACING_BANNER_BASE}/2024/12/iRSE-2025-Scca-Runoffs.png`,
+    '992-endurance-cup':        `${IRACING_BANNER_BASE}/2026/04/iRSE-2026-Creventic-992-Endurance-Cup.png`,
+    'winter-derby':             `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Winter-Derby.png`,
+    'chili-bowl':               `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Chili-Bowl.png`,
+    'production-car-challenge': `${IRACING_BANNER_BASE}/2025/12/iRSE-2026-Production-Car-Challenge.png`
+};
+window.getEventBannerUrl = (id) => {
+    const clean = String(id || '').replace(/-2027$/, '');
+    return EVENT_BANNERS_MAP[id] || EVENT_BANNERS_MAP[clean] || '';
+};
+
 // Extracted UI rendering logic to allow calling from cache or Firestore
 function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = null) {
     const upcomingTrack = document.getElementById('dynamic-upcoming-track');
@@ -1617,41 +1660,7 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
         'iracing-roar', 'daytona-24', 'daytona-500', 'bathurst-12', 'sebring-12hr', 'nurburgring-24h'
     ];
 
-    const BASE = 'https://s100.iracing.com/wp-content/uploads';
-    const eventBanners = {
-        'iracing-roar':         `${BASE}/2025/12/iRSE-2026-ROAR-960x576.png`,
-        'daytona-24':           `${BASE}/2025/12/iRSE-2026-Daytona-24-VCO-960x576.png`,
-        'daytona-500':          `${BASE}/2025/12/iRSE-2026-Daytona-500.png`,
-        'bathurst-12':          `${BASE}/2025/12/iRSE-2026-Bathurst-12.png`,
-        'sebring-12hr':         `${BASE}/2025/12/iRSE-2026-Sebring-12-VCO.png`,
-        'nurburgring-24h':      `${BASE}/2025/12/iRSE-2026-Nurburgring-24H.png`,
-        'imsa-classic-500':     `${BASE}/2026/03/iRSE-2026-IMSA-Classic-500.png`,
-        'indy-500':             `${BASE}/2025/12/iRSE-2026-Indy-500.png`,
-        'world-600':            `${BASE}/2025/12/iRSE-2026-World-600.png`,
-        'thruxton-4h':          `${BASE}/2025/12/iRSE-2026-4-Hours-at-Thruxton.png`,
-        'watkins-glen-6h':      `${BASE}/2025/12/iRSE-2026-Watkis-Glen-6H-VCO.png`,
-        'spa-24hr':             `${BASE}/2025/12/iRSE-2026-SPA-24HR.png`,
-        'brickyard-400':        'https://s100.iracing.com/wp-content/uploads/2025/04/iRSE-2025-Brickyard-400-v2.png',
-        'road-america-6h':      `${BASE}/2025/12/iRSE-2026-6HRS-Road-America.png`,
-        'firecracker-400':      `${BASE}/2025/12/iRSE-2026-Firecracker-400.png`,
-        'knoxville-nationals':  `${BASE}/2025/12/iRSE-2026-Knoxville-Nationals.png`,
-        'portimao-1000':        `${BASE}/2025/12/iRSE-2026-Portimao-1000.png`,
-        'crandon-championship': `${BASE}/2025/12/iRSE-2026-Crandon.png`,
-        'southern-500':         `${BASE}/2025/12/iRSE-2026-Southern-500.png`,
-        'suzuka-1000km':        `${BASE}/2026/01/iRSE-2026-PiMax-Suzuka-1000km.png`,
-        'britcar-24hr':         `${BASE}/2025/12/iRSE-2026-Britcar-24.png`,
-        'petit-le-mans':        `${BASE}/2025/12/iRSE-2026-Petit-Le-Mans-VCO.png`,
-        'bathurst-1000':        `${BASE}/2025/12/iRSE-2026-Bathurst-1000.png`,
-        'indy-8h':              `${BASE}/2025/12/iRSE-2026-Indianapolis-8H.png`,
-        'ff1600-festival':      `${BASE}/2026/01/iRSE-2026-iRacing-Conspit-FF1600-Festival.png`,
-        'homestead-championship': `${BASE}/2025/12/iRSE-2026-Homestead-Championship.png`,
-        'sfl-mountain-showdown': `${BASE}/2025/12/iRSE-2026-SFL-Mountain-Challenge.png`,
-        'scca-runoffs':         `${BASE}/2024/12/iRSE-2025-Scca-Runoffs.png`,
-        '992-endurance-cup':    `${BASE}/2026/04/iRSE-2026-Creventic-992-Endurance-Cup.png`,
-        'winter-derby':         `${BASE}/2025/12/iRSE-2026-Winter-Derby.png`,
-        'chili-bowl':           `${BASE}/2025/12/iRSE-2026-Chili-Bowl.png`,
-        'production-car-challenge': `${BASE}/2025/12/iRSE-2026-Production-Car-Challenge.png`,
-    };
+    const eventBanners = EVENT_BANNERS_MAP;
 
     const parseDate = (d) => {
         if (!d) return null;
@@ -2133,13 +2142,42 @@ function getFinishPositionClass(posStr) {
 }
 window.getFinishPositionClass = getFinishPositionClass;
 
+// Helper to extract explicit 4-digit year (e.g. 2025-2029) from an event ID
+function extractEventYear(rawId) {
+    if (!rawId) return null;
+    const base = String(rawId).trim().toLowerCase();
+    const m4 = base.match(/-(202[5-9])(?:$|[-_])/);
+    if (m4) return m4[1];
+    const m2 = base.match(/-(2[5-9])$/);
+    if (m2) return `20${m2[1]}`;
+    return null;
+}
+
 // Helper to generate candidate event IDs across naming variations and year suffixes
 function getEventResultCandidateIds(rawId) {
     if (!rawId) return [];
     const base = String(rawId).trim().toLowerCase();
+    const targetYear = extractEventYear(base);
     const cleanNoYear = base.replace(/-(?:20)?(2[5-9])$/, '');
     const cleanNoHr = cleanNoYear.replace(/hrs?$/, '');
-    
+
+    if (targetYear) {
+        const yy = targetYear.slice(-2);
+        const candidates = new Set([
+            rawId,
+            base,
+            base.toUpperCase(),
+            `${cleanNoYear}-${targetYear}`,
+            `${cleanNoYear}-${yy}`,
+            `${cleanNoHr}-${targetYear}`,
+            `${cleanNoHr}h-${targetYear}`,
+            `${cleanNoHr}hr-${targetYear}`,
+            `${cleanNoHr}-${yy}`,
+            `${cleanNoHr}h-${yy}`
+        ]);
+        return Array.from(candidates).filter(Boolean).slice(0, 10);
+    }
+
     const candidates = new Set([
         rawId,
         base,
@@ -2172,10 +2210,41 @@ function normalizeEventSlug(slug) {
         .trim();
 }
 
+function resultMatchesTargetYear(docData, targetYear) {
+    if (!docData) return false;
+    const docIdYear = extractEventYear(docData.eventId);
+    const explicitYear = docIdYear ||
+        (docData.seasonYear ? String(docData.seasonYear).trim() : null) ||
+        (docData.year ? String(docData.year).trim() : null);
+
+    if (!targetYear) {
+        // Legacy yearless event pages (2025/2026) should not display 2027+ results
+        return !docIdYear || Number(docIdYear) <= 2026;
+    }
+
+    if (explicitYear) {
+        return explicitYear === String(targetYear);
+    }
+
+    const rawDate = docData.eventDate || docData.date || docData.createdAt || docData.timestamp;
+    if (rawDate) {
+        const parsed = typeof rawDate.toDate === 'function'
+            ? rawDate.toDate()
+            : (rawDate.seconds ? new Date(rawDate.seconds * 1000) : new Date(rawDate));
+        if (!Number.isNaN(parsed.getTime())) {
+            return String(parsed.getUTCFullYear()) === String(targetYear);
+        }
+    }
+
+    // Yearless legacy results without a matching target-year timestamp belong to prior seasons
+    return false;
+}
+
 // Unified, robust event results fetcher
 async function fetchEventResults(eventId, eventName = '') {
     if (!eventId && !eventName) return [];
-    
+
+    const targetYear = extractEventYear(eventId);
     const candidateIds = getEventResultCandidateIds(eventId);
     let docs = [];
 
@@ -2185,7 +2254,12 @@ async function fetchEventResults(eventId, eventName = '') {
             const snap = await db.collection("event_results")
                 .where("eventId", "in", candidateIds)
                 .get();
-            snap.forEach(doc => docs.push(doc.data()));
+            snap.forEach(doc => {
+                const d = doc.data();
+                if (resultMatchesTargetYear(d, targetYear)) {
+                    docs.push(d);
+                }
+            });
         }
     } catch (errIn) {
         console.warn("Candidate ID in-query failed:", errIn);
@@ -2200,6 +2274,8 @@ async function fetchEventResults(eventId, eventName = '') {
 
             allResultsSnap.forEach(doc => {
                 const d = doc.data();
+                if (!resultMatchesTargetYear(d, targetYear)) return;
+
                 const rNorm = normalizeEventSlug(d.eventId);
                 const rEventNameNorm = d.eventName ? normalizeEventSlug(d.eventName) : '';
 
