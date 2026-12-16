@@ -15,6 +15,7 @@ const suite4 = require('./test_event_calculations');
 const suite5 = require('./test_iracing_results_importer');
 
 const telemetrySuites = [
+    { name: 'Phase 3.13.2 Live Engineering Dashboard', file: 'test_phase3_13_2_telemetry_dashboard.js' },
     { name: 'Phase 3.12.3 Shared Helpers & Freshness Boundaries', file: 'test_phase3_12_3_shared_helpers.js' },
     { name: 'Phase 3.12.2 Telemetry Normaliser', file: 'test_phase3_12_2_normalizer.js' },
     { name: 'Phase 3.12.2.1 Pace & Fuel Eligibility', file: 'test_phase3_12_2_1_eligibility.js' },

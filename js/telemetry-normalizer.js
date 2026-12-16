@@ -449,6 +449,130 @@
         return { isFresh: false, isStale: true, ageSecs, status: 'OFFLINE', label: `Offline (${displaySecs}s ago)` };
     }
 
+    /**
+     * Classifies a driver's pit/track location state from iRacing TrkLoc `surface`
+     * (-1=not_in_world, 0=off_track, 1=in_pit_stall, 2=aproaching_pits, 3=on_track)
+     * and explicit `inPit` / `in_pit` flags without conflating approaching_pits (2) with in-pit.
+     */
+    function classifyPitState(driverObj, telObj) {
+        const d = (driverObj && typeof driverObj === 'object') ? driverObj : {};
+        const t = (telObj && typeof telObj === 'object') ? telObj : {};
+        const rawSurface = toFiniteNumber(d.surface);
+        const explicitInPit = d.inPit === true || d.in_pit === true;
+        const lapHadPit = Boolean(t.lap_had_pit);
+        const isSpectating = Boolean(t.isSpectating);
+
+        let code = 'UNKNOWN';
+        let label = 'Unknown';
+        let inPit = false;
+        let approachingPits = false;
+        let offTrack = false;
+
+        if (rawSurface === 1) {
+            code = 'IN_PIT_STALL';
+            label = 'In Pit Stall';
+            inPit = true;
+        } else if (explicitInPit) {
+            code = 'PIT_LANE';
+            label = 'Pit Lane';
+            inPit = true;
+        } else if (rawSurface === 2) {
+            code = 'APPROACHING_PITS';
+            label = 'Approaching Pits';
+            approachingPits = true;
+        } else if (rawSurface === 0) {
+            code = 'OFF_TRACK';
+            label = 'Off Track';
+            offTrack = true;
+        } else if (rawSurface === -1) {
+            code = 'NOT_IN_WORLD';
+            label = 'Out of Car';
+        } else if (rawSurface === 3) {
+            code = 'ON_TRACK';
+            label = 'On Track';
+        }
+
+        return {
+            code,
+            label,
+            inPit,
+            approachingPits,
+            offTrack,
+            lapHadPit,
+            isSpectating,
+        };
+    }
+
+    const IRACING_FLAG_DEFS = [
+        { mask: 0x0001, code: 'CHECKERED', label: 'Checkered', tone: 'info' },
+        { mask: 0x0002, code: 'WHITE', label: 'White Flag', tone: 'info' },
+        { mask: 0x0004, code: 'GREEN', label: 'Green Flag', tone: 'ok' },
+        { mask: 0x0008, code: 'YELLOW', label: 'Yellow Flag', tone: 'warn' },
+        { mask: 0x0010, code: 'RED', label: 'Red Flag', tone: 'danger' },
+        { mask: 0x0020, code: 'BLUE', label: 'Blue Flag', tone: 'info' },
+        { mask: 0x0040, code: 'DEBRIS', label: 'Debris', tone: 'warn' },
+        { mask: 0x0080, code: 'CROSSED', label: 'Crossed', tone: 'warn' },
+        { mask: 0x0100, code: 'YELLOW_WAVING', label: 'Yellow Waving', tone: 'warn' },
+        { mask: 0x4000, code: 'CAUTION', label: 'Full Course Yellow', tone: 'warn' },
+        { mask: 0x8000, code: 'CAUTION_WAVING', label: 'FCY Waving', tone: 'warn' },
+        { mask: 0x010000, code: 'BLACK', label: 'Black Flag', tone: 'danger' },
+        { mask: 0x020000, code: 'DISQUALIFY', label: 'Disqualified', tone: 'danger' },
+        { mask: 0x080000, code: 'FURLED', label: 'Furled Black', tone: 'warn' },
+        { mask: 0x100000, code: 'REPAIR', label: 'Meatball / Repair', tone: 'danger' },
+    ];
+
+    /**
+     * Decodes iRacing session and target flag bitmasks or string/array flag lists.
+     */
+    function decodeSimulatorFlags(sessionFlags, targetFlags) {
+        const flags = [];
+        const seen = new Set();
+
+        function addFlag(code, label, tone, source) {
+            const key = `${source}:${code}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            flags.push({ code, label, tone, source });
+        }
+
+        function parseInput(val, source) {
+            if (val === null || val === undefined || val === '' || val === 0) return;
+            if (typeof val === 'number' && Number.isFinite(val)) {
+                for (const def of IRACING_FLAG_DEFS) {
+                    if ((val & def.mask) !== 0) {
+                        addFlag(def.code, def.label, def.tone, source);
+                    }
+                }
+                return;
+            }
+            const items = Array.isArray(val)
+                ? val
+                : String(val).split(/[,|]+/).map(s => s.trim()).filter(Boolean);
+            for (const rawItem of items) {
+                const upper = String(rawItem).toUpperCase().replace(/[\s-]+/g, '_');
+                if (!upper || upper === 'NONE' || upper === 'CLEAR') continue;
+                const matched = IRACING_FLAG_DEFS.find(d => d.code === upper || d.label.toUpperCase().replace(/[\s-]+/g, '_') === upper);
+                if (matched) {
+                    addFlag(matched.code, matched.label, matched.tone, source);
+                } else {
+                    addFlag(upper, String(rawItem).trim(), 'info', source);
+                }
+            }
+        }
+
+        parseInput(sessionFlags, 'session');
+        parseInput(targetFlags, 'target');
+
+        const codes = new Set(flags.map(f => f.code));
+        return {
+            flags,
+            hasCaution: codes.has('YELLOW') || codes.has('YELLOW_WAVING') || codes.has('CAUTION') || codes.has('CAUTION_WAVING'),
+            hasPenalty: codes.has('BLACK') || codes.has('DISQUALIFY') || codes.has('FURLED'),
+            hasBlue: codes.has('BLUE'),
+            hasRepair: codes.has('REPAIR'),
+        };
+    }
+
     return {
         normalizeRaceLog,
         downsampleSeries,
@@ -456,5 +580,7 @@
         formatDuration,
         assessLiveFuel,
         assessStreamFreshness,
+        classifyPitState,
+        decodeSimulatorFlags,
     };
 });
