@@ -162,6 +162,7 @@ def resolve_firebase_environment(staging_mode=None, base_dir=None, environ=None)
             "rtdb_url": PROD_RTDB_URL,
             "storage_buckets": PROD_STORAGE_BUCKETS,
             "app_data_dir_name": "GRiD UP",
+            "local_only": False,
         }
 
     cfg_path = os.path.join(bdir, "staging_config.json")
@@ -169,12 +170,22 @@ def resolve_firebase_environment(staging_mode=None, base_dir=None, environ=None)
     if os.path.exists(cfg_path):
         with open(cfg_path, "r", encoding="utf-8") as f:
             loaded = json.load(f)
-            if isinstance(loaded, dict):
-                file_cfg = loaded
+        if not isinstance(loaded, dict):
+            raise RuntimeError("Invalid staging_config.json: top-level JSON value must be an object.")
+        file_cfg = loaded
+
+    raw_local_only = file_cfg.get("localOnly", False)
+    if not isinstance(raw_local_only, bool):
+        raise RuntimeError("Invalid staging_config.json: 'localOnly' must be a boolean.")
+    local_only = bool(raw_local_only)
 
     project_id = str(env_map.get("GRIDUP_STAGING_PROJECT_ID") or file_cfg.get("projectId") or "").strip()
     rtdb_url = str(env_map.get("GRIDUP_STAGING_RTDB_URL") or file_cfg.get("rtdbUrl") or "").strip().rstrip("/")
     bucket = str(env_map.get("GRIDUP_STAGING_STORAGE_BUCKET") or file_cfg.get("storageBucket") or "").strip().lower()
+
+    if local_only and not project_id and not rtdb_url:
+        project_id = "grid-up-staging-local"
+        rtdb_url = "https://grid-up-staging-local.firebaseio.com"
 
     if not project_id or not rtdb_url:
         raise RuntimeError(
@@ -227,6 +238,7 @@ def resolve_firebase_environment(staging_mode=None, base_dir=None, environ=None)
         "rtdb_url": f"https://{rtdb_host}",
         "storage_buckets": buckets,
         "app_data_dir_name": "GRiD UP Staging",
+        "local_only": local_only,
     }
 
 # Optional shared secret for the local dashboard gateway. Never hardcode it: set the DASH_TOKEN
@@ -393,6 +405,7 @@ class TelemetryBridge:
         self.running = False
         self.fb_env = resolve_firebase_environment()
         self.is_staging_build = (self.fb_env["mode"] == "staging")
+        self.is_local_only = bool(self.is_staging_build and self.fb_env.get("local_only", False))
         self.firebase_project_id = self.fb_env["project_id"]
         self.rtdb_base_url = self.fb_env["rtdb_url"]
         self.storage_buckets = self.fb_env["storage_buckets"]
@@ -403,7 +416,10 @@ class TelemetryBridge:
             PENDING_UPLOADS_FILE = os.path.join(APP_DATA_DIR, "pending_uploads.json")
             UPLOADED_SESSIONS_FILE = os.path.join(APP_DATA_DIR, "uploaded_sessions.json")
             RACE_LOGS_DIR = os.path.join(APP_DATA_DIR, "race_logs")
-            self.log(f"[Env] Running in STAGING mode | Project: {self.firebase_project_id}")
+            if self.is_local_only:
+                self.log(f"[Env] Running in LOCAL-ONLY (Offline) STAGING mode | Project: {self.firebase_project_id} | Cloud network disabled")
+            else:
+                self.log(f"[Env] Running in STAGING mode | Project: {self.firebase_project_id}")
 
         self.clients = set()
         self.clients_lock = threading.Lock()
@@ -435,7 +451,7 @@ class TelemetryBridge:
         self.pairing_last_ui_notify_ts = 0.0
         self.pairing_nonce_req_window_start = 0.0
         self.pairing_nonce_req_count = 0
-        self.auth_state = "OK"
+        self.auth_state = "LOCAL_ONLY" if self.is_local_only else "OK"
         self.auth_error_msg = ""
         self.pending_race_logs = {}
         self.uploaded_sessions = set()
@@ -697,7 +713,13 @@ class TelemetryBridge:
         except Exception:
             pass
 
+    def _cloud_network_allowed(self):
+        return not bool(getattr(self, "is_local_only", False))
+
     def retry_pending_uploads(self, include_action_required=True, include_partial=False):
+        if not self._cloud_network_allowed():
+            self.log("[Sync] Local-Only mode active: pending uploads retained locally without cloud retry.")
+            return 0
         """Resets backoff (and optionally requires_action/partial entries) so pending uploads retry immediately."""
         changed = False
         with self._get_queue_lock():
@@ -723,6 +745,10 @@ class TelemetryBridge:
             self.log("[Sync] Pending race logs queued for immediate retry.")
 
     def init_firebase(self):
+        if not self._cloud_network_allowed():
+            self.has_firebase = False
+            self.db_fs = None
+            return
         # Security: Never load bundled Firebase Admin serviceAccountKey.json from desktop executables.
         # Admin SDK is only initialized when explicitly supplied via environment variables (server/dev use).
         sa_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
@@ -947,6 +973,8 @@ class TelemetryBridge:
 
     def ensure_id_token(self, force_refresh=False):
         """Returns a valid Firebase ID token using cached token or refreshToken exchange."""
+        if not self._cloud_network_allowed():
+            return None
         now = time.time()
         if not force_refresh:
             cached_tok = getattr(self, '_firebase_id_token', None)
@@ -1004,6 +1032,8 @@ class TelemetryBridge:
         return None
 
     def has_cloud_auth(self):
+        if not self._cloud_network_allowed():
+            return False
         return bool(self.has_firebase or self.ensure_id_token())
 
     def _rtdb_url(self, path, token=None):
@@ -1017,6 +1047,8 @@ class TelemetryBridge:
 
     def _http_request_with_retry(self, url_builder, method='GET', data_bytes=None, headers=None, timeout=3.0, max_retries=2, use_bearer=False):
         """Executes an HTTP request with bounded retry on transient failures and structured 401/403 diagnostics."""
+        if not self._cloud_network_allowed():
+            return False, 0, None
         last_status = 0
         for attempt in range(max_retries + 1):
             tok = self.ensure_id_token(force_refresh=(attempt > 0 and last_status == 401))
@@ -1061,6 +1093,8 @@ class TelemetryBridge:
 
     def send_rtdb_payload(self, path, payload):
         """Sends payload to Realtime Database via Admin SDK if initialized, or authenticated REST API."""
+        if not self._cloud_network_allowed():
+            return False
         if self.has_firebase:
             try:
                 db.reference(path).set(payload)
@@ -1080,6 +1114,8 @@ class TelemetryBridge:
 
     def rtdb_patch(self, path, payload):
         """Patches fields in Realtime Database via Admin SDK or authenticated REST API."""
+        if not self._cloud_network_allowed():
+            return False
         if self.has_firebase:
             try:
                 db.reference(path).update(payload)
@@ -1099,6 +1135,8 @@ class TelemetryBridge:
 
     def rtdb_get(self, path):
         """Reads a node from Realtime Database via Admin SDK or authenticated REST API."""
+        if not self._cloud_network_allowed():
+            return None
         if self.has_firebase:
             try:
                 return db.reference(path).get()
@@ -1156,6 +1194,8 @@ class TelemetryBridge:
 
     def firestore_set_document_detailed(self, collection, doc_id, data, merge=False):
         """Writes a Firestore document and returns (ok: bool, http_status: int)."""
+        if not self._cloud_network_allowed():
+            return False, 0
         if self.has_firebase and self.db_fs:
             try:
                 self.db_fs.collection(collection).document(str(doc_id)).set(data, merge=merge)
@@ -1213,6 +1253,8 @@ class TelemetryBridge:
 
     def firestore_get_document(self, collection, doc_id):
         """Fetches a Firestore document dict if it exists, or None."""
+        if not self._cloud_network_allowed():
+            return None
         proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
         target_url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
         ok, status, body = self._http_request_with_retry(
@@ -1236,6 +1278,8 @@ class TelemetryBridge:
     # --- Dynamic Telemetry Channel Routing from Firestore ---
     def sync_telemetry_routing(self):
         """Checks Firestore settings/telemetry_routing and dynamically sets destination teamId."""
+        if not self._cloud_network_allowed():
+            return
         try:
             proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
             url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/settings/telemetry_routing"
@@ -1483,8 +1527,9 @@ class TelemetryBridge:
                         'status': 'online',
                         'version': BRIDGE_VERSION,
                         'buildMode': 'staging' if getattr(bridge_self, 'is_staging_build', False) else 'production',
+                        'localOnly': bool(getattr(bridge_self, 'is_local_only', False)),
                         'firebaseProject': getattr(bridge_self, 'firebase_project_id', PROD_PROJECT_ID),
-                        'paired': bool(bridge_self.config.get('driverUid')),
+                        'paired': bool(bridge_self.config.get('driverUid')) if not getattr(bridge_self, 'is_local_only', False) else False,
                         'authState': getattr(bridge_self, 'auth_state', 'OK')
                     }
                     self.wfile.write(json.dumps(status_payload).encode('utf-8'))
@@ -1501,6 +1546,13 @@ class TelemetryBridge:
                         self.send_header('Content-Type', 'application/json')
                         self.end_headers()
                         self.wfile.write(json.dumps({'error': 'Forbidden origin'}).encode('utf-8'))
+                        return
+                    if getattr(bridge_self, 'is_local_only', False):
+                        self.send_response(403)
+                        self._send_cors_headers(allowed)
+                        self.send_header('Content-Type', 'application/json')
+                        self.end_headers()
+                        self.wfile.write(json.dumps({'code': 'LOCAL_ONLY_MODE', 'error': 'Cloud pairing is disabled in Local-Only (Offline) mode.'}).encode('utf-8'))
                         return
                     try:
                         content_len = int(self.headers.get('Content-Length', 0))
@@ -1877,8 +1929,8 @@ class TelemetryBridge:
             self.check_and_apply_remote_update()
 
     def check_and_apply_remote_update(self):
-        if getattr(self, "is_staging_build", False):
-            self.log("[OTA] Automatic OTA updates are disabled in staging builds.")
+        if not self._cloud_network_allowed() or getattr(self, "is_staging_build", False):
+            self.log("[OTA] Automatic OTA updates are disabled in staging/local-only builds.")
             return
 
         def worker():
@@ -2168,7 +2220,16 @@ class TelemetryBridge:
             else:
                 offline_key = ('offline', sub_session_num, session_type)
                 if not getattr(self, '_offline_session_id', None) or getattr(self, '_offline_session_meta_key', None) != offline_key:
-                    self._offline_session_id = f"offline_{time.strftime('%Y%m%d_%H%M%S', time.gmtime())}_{uuid.uuid4().hex[:8]}"
+                    cur_lap_arr = self.get_safe('CarIdxLap', [])
+                    cur_p_idx = self.get_safe('PlayerCarIdx', -1)
+                    cur_p_lap = cur_lap_arr[cur_p_idx] if (type(cur_lap_arr) in (list, tuple) and 0 <= cur_p_idx < len(cur_lap_arr)) else self.get_safe('Lap', 0)
+                    recovered_off_sid = self._find_resumable_offline_sid(
+                        sub_session_num,
+                        session_type,
+                        (weekend_info or {}).get('TrackID', 1),
+                        cur_p_lap,
+                    )
+                    self._offline_session_id = recovered_off_sid or f"offline_{time.strftime('%Y%m%d_%H%M%S', time.gmtime())}_{uuid.uuid4().hex[:8]}"
                     self._offline_session_meta_key = offline_key
                 sid = self._offline_session_id
                 session_key = (sid, sub_session_num, session_type)
@@ -2858,7 +2919,8 @@ class TelemetryBridge:
         self.running = True
         self.start_websocket_server()
         self.start_pairing_listener()
-        threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
+        if self._cloud_network_allowed():
+            threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
 
         self.start_setup_installer_worker()
         
@@ -2887,7 +2949,8 @@ class TelemetryBridge:
             loop_start = time.time()
             if (loop_start - last_routing_sync) >= 30.0:
                 last_routing_sync = loop_start
-                threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
+                if self._cloud_network_allowed():
+                    threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
 
             curr_conn = self.ir.is_connected
             
@@ -3137,10 +3200,97 @@ class TelemetryBridge:
         self.stint_lap_count = 0
         self.is_on_track = False
         self._in_pits_state = False
+        self._active_race_log_file = None
         self.driver_fuel_trackers = {}
         self.driver_last_valid_pos = {}
         self.car_prev_progress = {}
         self.fuel_history = []
+
+    def _unique_recording_path(self, sid):
+        ts = time.strftime('%Y%m%d_%H%M%S', time.gmtime())
+        return os.path.join(RACE_LOGS_DIR, f"session_{sid}_rec_{ts}_{uuid.uuid4().hex[:6]}.json")
+
+    def _find_resumable_offline_sid(self, session_num, session_type, track_id, current_lap):
+        if not RACE_LOGS_DIR or not os.path.isdir(RACE_LOGS_DIR):
+            return None
+        driver_lower = str(self.config.get('driverName', '') or '').strip().lower()
+        type_lower = str(session_type or '').strip().lower()
+        candidates = []
+        try:
+            for fname in os.listdir(RACE_LOGS_DIR):
+                if not (fname.startswith("session_offline_") and fname.endswith(".json") and "_rec_" not in fname):
+                    continue
+                fpath = os.path.join(RACE_LOGS_DIR, fname)
+                try:
+                    candidates.append((os.path.getmtime(fpath), fpath))
+                except OSError:
+                    continue
+        except OSError:
+            return None
+
+        for _, fpath in sorted(candidates, reverse=True):
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    doc = json.load(f)
+                if not isinstance(doc, dict) or not isinstance(doc.get("session_info"), dict) or not isinstance(doc.get("laps"), list):
+                    continue
+                sinfo = doc["session_info"]
+                cand_sid = str(sinfo.get("sid") or "")
+                if not cand_sid.startswith("offline_") or cand_sid in getattr(self, "uploaded_sessions", set()):
+                    continue
+                if sinfo.get("sessionNum") != session_num:
+                    continue
+                if str(sinfo.get("sessionType", "") or "").strip().lower() != type_lower:
+                    continue
+                if str(sinfo.get("trackId", "")) != str(track_id):
+                    continue
+                if str(sinfo.get("driverName", "") or "").strip().lower() != driver_lower:
+                    continue
+                laps = doc["laps"]
+                max_lap = max((int(l.get("lap_num", 0)) for l in laps if isinstance(l, dict)), default=0)
+                if len(laps) == 0 or (current_lap is not None and int(current_lap) > max_lap):
+                    return cand_sid
+            except Exception:
+                continue
+        return None
+
+    def _resolve_or_recover_race_log(self, sid, session_num, session_type, current_lap):
+        primary_path = os.path.join(RACE_LOGS_DIR, f"session_{sid}.json")
+        if not os.path.exists(primary_path):
+            return None, primary_path
+
+        try:
+            with open(primary_path, "r", encoding="utf-8") as f:
+                doc = json.load(f)
+        except Exception as e:
+            self.log(f"[Recovery] Preserving corrupt race log {primary_path} ({type(e).__name__}); creating separate recording.")
+            return None, self._unique_recording_path(sid)
+
+        if not isinstance(doc, dict) or not isinstance(doc.get("session_info"), dict) or not isinstance(doc.get("laps"), list):
+            self.log(f"[Recovery] Preserving invalid race log structure at {primary_path}; creating separate recording.")
+            return None, self._unique_recording_path(sid)
+
+        sinfo = doc["session_info"]
+        same_sid = str(sinfo.get("sid", "")) == str(sid)
+        existing_snum = sinfo.get("sessionNum")
+        same_snum = (existing_snum is None) or (existing_snum == session_num)
+        same_type = str(sinfo.get("sessionType", "") or "").strip().lower() == str(session_type or "").strip().lower()
+        same_driver = str(sinfo.get("driverName", "") or "").strip().lower() == str(self.config.get("driverName", "") or "").strip().lower()
+        not_uploaded = str(sid) not in getattr(self, "uploaded_sessions", set())
+
+        laps = doc["laps"]
+        max_existing_lap = max((int(l.get("lap_num", 0)) for l in laps if isinstance(l, dict)), default=0)
+        resumable_lap = (len(laps) == 0) or (current_lap is not None and int(current_lap) > max_existing_lap)
+
+        if same_sid and same_snum and same_type and same_driver and not_uploaded and resumable_lap:
+            doc.setdefault("stints", [])
+            doc.setdefault("events", [])
+            doc.setdefault("summary", {})
+            sinfo.setdefault("recordingInstanceId", uuid.uuid4().hex[:10])
+            return doc, primary_path
+
+        self.log(f"[Recovery] Existing race log {primary_path} is not resumable for current lap={current_lap}; preserving original and creating separate recording.")
+        return None, self._unique_recording_path(sid)
 
     def check_session_init(self, sid, telemetry, session_data):
         if not sid or sid == -1:
@@ -3192,44 +3342,70 @@ class TelemetryBridge:
             except Exception:
                 pass
                 
-            initial_setup = self.get_car_setup_snapshot(force_refresh=True)
-            init_setup_id, car_setup_registry = self._register_setup_in_registry({}, initial_setup)
+            current_lap_val = telemetry.get('playerLap', telemetry.get('lap', 1))
+            recovered_doc, resolved_log_path = self._resolve_or_recover_race_log(
+                sid,
+                session_data.get('sessionNum', 0),
+                session_type,
+                current_lap_val,
+            )
+            self._active_race_log_file = resolved_log_path
 
-            self.race_log = {
-                'uid': self.config.get('driverUid', ''),
-                'machineId': self.config.get('machineId', ''),
-                'session_info': {
-                    'schemaVersion': 2,
-                    'sid': sid,
-                    'subsessionId': session_data.get('subsessionId'),
-                    'sessionNum': session_data.get('sessionNum', 0),
-                    'trackId': session_data.get('trackId', 1),
-                    'trackName': session_data.get('trackName', 'iRacing'),
-                    'sessionType': session_type,
-                    'carName': player_car,
-                    'date': time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
-                    'driverName': self.config['driverName'],
-                    'teamId': self.config['teamId']
-                },
-                'car_setup': car_setup_registry if init_setup_id else None,
-                'laps': [],
-                'stints': [],
-                'events': [],
-                'summary': {
-                    'total_laps': 0,
-                    'fastest_lap': -1.0,
-                    'fastest_lap_num': -1,
-                    'avg_lap_time': -1.0,
-                    'fuel_used': 0.0,
-                    'fuel_added': 0.0
+            if recovered_doc is not None:
+                self.race_log = recovered_doc
+                rec_laps = self.race_log.get('laps', [])
+                rec_stints = self.race_log.get('stints', [])
+                self.stint_start_lap = (rec_stints[-1].get('end_lap', 0) + 1) if rec_stints else (rec_laps[0].get('lap_num', current_lap_val) if rec_laps else current_lap_val)
+                self.current_stint_laps = [l for l in rec_laps if isinstance(l, dict) and l.get('lap_num', 0) >= self.stint_start_lap]
+                init_fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
+                last_valid_lap_fuel = None
+                for l in reversed(rec_laps):
+                    if isinstance(l, dict) and l.get('fuel_valid', True) and l.get('fuel_level') is not None:
+                        last_valid_lap_fuel = float(l['fuel_level'])
+                        break
+                self.stint_start_fuel = last_valid_lap_fuel if last_valid_lap_fuel is not None else (float(telemetry.get('fuel') or 0.0) if init_fuel_valid else None)
+                self._last_logged_fuel = last_valid_lap_fuel if last_valid_lap_fuel is not None else self.stint_start_fuel
+                self.log(f"[Recovery] Resumed existing race log {resolved_log_path} with {len(rec_laps)} preserved lap(s).")
+            else:
+                initial_setup = self.get_car_setup_snapshot(force_refresh=True)
+                init_setup_id, car_setup_registry = self._register_setup_in_registry({}, initial_setup)
+
+                self.race_log = {
+                    'uid': self.config.get('driverUid', ''),
+                    'machineId': self.config.get('machineId', ''),
+                    'session_info': {
+                        'schemaVersion': 2,
+                        'sid': sid,
+                        'subsessionId': session_data.get('subsessionId'),
+                        'sessionNum': session_data.get('sessionNum', 0),
+                        'trackId': session_data.get('trackId', 1),
+                        'trackName': session_data.get('trackName', 'iRacing'),
+                        'sessionType': session_type,
+                        'carName': player_car,
+                        'date': time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
+                        'driverName': self.config['driverName'],
+                        'teamId': self.config['teamId'],
+                        'recordingInstanceId': uuid.uuid4().hex[:10],
+                    },
+                    'car_setup': car_setup_registry if init_setup_id else None,
+                    'laps': [],
+                    'stints': [],
+                    'events': [],
+                    'summary': {
+                        'total_laps': 0,
+                        'fastest_lap': -1.0,
+                        'fastest_lap_num': -1,
+                        'avg_lap_time': -1.0,
+                        'fuel_used': 0.0,
+                        'fuel_added': 0.0
+                    }
                 }
-            }
-            self.stint_start_lap = telemetry.get('playerLap', telemetry.get('lap', 1))
-            init_fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
-            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0) if init_fuel_valid else None
-            self._last_logged_fuel = self.stint_start_fuel
+                self.stint_start_lap = current_lap_val
+                init_fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
+                self.stint_start_fuel = float(telemetry.get('fuel') or 0.0) if init_fuel_valid else None
+                self._last_logged_fuel = self.stint_start_fuel
+                self.current_stint_laps = []
             self.stint_start_time = time.time()
-            self.current_stint_laps = []
             self.active_driver_name = self.config['driverName']
             self.last_position = telemetry.get('position', 0)
             self.last_incident_count = self.get_safe('PlayerCarIncidentCount', 0)
@@ -3370,7 +3546,7 @@ class TelemetryBridge:
             logs_dir = RACE_LOGS_DIR
             if not os.path.exists(logs_dir):
                 os.makedirs(logs_dir)
-            log_file = os.path.join(logs_dir, f"session_{sid}.json")
+            log_file = getattr(self, '_active_race_log_file', None) or os.path.join(logs_dir, f"session_{sid}.json")
             self._atomic_write_json(log_file, self.race_log, indent=4)
         except Exception:
             pass
@@ -3508,7 +3684,7 @@ class TelemetryBridge:
         except Exception as e:
             self.log(f"[Sync] Failed to create {logs_dir}: {type(e).__name__}")
             
-        log_file = os.path.join(logs_dir, f"session_{sid}.json")
+        log_file = getattr(self, '_active_race_log_file', None) or os.path.join(logs_dir, f"session_{sid}.json")
         try:
             self._atomic_write_json(log_file, self.race_log, indent=4)
             self.log(f"Saved local race log to: {log_file}")
@@ -3866,6 +4042,9 @@ class TelemetryBridge:
             return False
 
     def process_setup_job(self, job_id, job):
+        if not self._cloud_network_allowed():
+            self.log(f"[Setup Installer] Skipped job {job_id}: Local-Only mode active.")
+            return False
         try:
             download_url = job.get('downloadUrl')
             expected_checksum = str(job.get('checksum') or '').strip().lower()
@@ -3958,6 +4137,9 @@ class TelemetryBridge:
             processed_jobs = set()
 
             while self.running and getattr(self, 'setup_installer_running', False):
+                if not self._cloud_network_allowed():
+                    time.sleep(5)
+                    continue
                 if self.has_cloud_auth():
                     try:
                         # 1. Announce presence to driver_registry (with ownership protection)
@@ -4101,12 +4283,20 @@ class GridUpTelemetryTray:
 
     def build_menu(self):
         status_text = "Status: iRacing Connected" if self.is_connected else "Status: Waiting for iRacing..."
+        if getattr(self.bridge, 'is_local_only', False):
+            status_text += " [Local-Only (Offline)]"
         driver_name = self.bridge.config.get("driverName", "GRiD UP Driver")
         team_id = self.bridge.config.get("teamId", "solo").upper()
         console_action = "Hide Console Window" if self.console_visible else "Show Console Window"
 
+        mode_suffix = ""
+        if getattr(self.bridge, 'is_local_only', False):
+            mode_suffix = " [Local-Only (Offline)]"
+        elif getattr(self.bridge, 'is_staging_build', False):
+            mode_suffix = f" [STAGING: {getattr(self.bridge, 'firebase_project_id', '')}]"
+
         return pystray.Menu(
-            pystray.MenuItem(f"GRiD UP Telemetry (v{BRIDGE_VERSION})" + (f" [STAGING: {getattr(self.bridge, 'firebase_project_id', '')}]" if getattr(self.bridge, 'is_staging_build', False) else ""), lambda: None, enabled=False),
+            pystray.MenuItem(f"GRiD UP Telemetry (v{BRIDGE_VERSION}){mode_suffix}", lambda: None, enabled=False),
             pystray.MenuItem(status_text, lambda: None, enabled=False),
             pystray.MenuItem(f"Driver: {driver_name}", lambda: None, enabled=False),
             pystray.MenuItem(f"Team: {team_id}", lambda: None, enabled=False),
@@ -4169,6 +4359,8 @@ class GridUpTelemetryTray:
             try:
                 self.icon.menu = self.build_menu()
                 status_str = "Connected to iRacing" if self.is_connected else "Waiting for iRacing..."
+                if getattr(self.bridge, 'is_local_only', False):
+                    status_str = f"Local-Only (Offline) - {status_str}"
                 self.icon.title = f"GRiD UP Telemetry - {status_str}"
             except Exception:
                 pass
@@ -4205,6 +4397,8 @@ class GridUpTelemetryTray:
     def run(self):
         image = self.get_icon_image()
         status_str = "Connected to iRacing" if self.is_connected else "Waiting for iRacing..."
+        if getattr(self.bridge, 'is_local_only', False):
+            status_str = f"Local-Only (Offline) - {status_str}"
         self.icon = pystray.Icon(
             "GridUpTelemetry",
             image,
