@@ -11,6 +11,8 @@ import base64
 import re
 import secrets
 import uuid
+import zipfile
+import subprocess
 import logging
 from logging.handlers import RotatingFileHandler
 import ctypes
@@ -99,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.0"
+BRIDGE_VERSION = "2.3.1"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -1944,9 +1946,34 @@ class TelemetryBridge:
         elif action in ("check_update", "check_updates"):
             self.check_and_apply_remote_update()
 
-    def check_and_apply_remote_update(self):
+    def _is_allowed_update_url(self, url):
+        try:
+            parsed = urllib.parse.urlparse(str(url or "").strip())
+            if parsed.scheme != "https":
+                return False
+            host = (parsed.hostname or "").lower()
+            path = parsed.path or ""
+            if host == "raw.githubusercontent.com" and path.startswith("/euBiZaRe/grid-up-racing-website/"):
+                return True
+            if host == "github.com" and path.startswith("/euBiZaRe/grid-up-racing-website/"):
+                return True
+            return False
+        except Exception:
+            return False
+
+    def _show_update_messagebox(self, text, title="GRiD UP Telemetry Updates", flags=0x40 | 0x40000):
+        if sys.platform == "win32" and "--no-tray" not in sys.argv:
+            try:
+                return ctypes.windll.user32.MessageBoxW(0, str(text), str(title), flags)
+            except Exception:
+                return 0
+        return 0
+
+    def check_and_apply_remote_update(self, show_dialog=False):
         if not self._cloud_network_allowed() or getattr(self, "is_staging_build", False):
             self.log("[OTA] Automatic OTA updates are disabled in staging/local-only builds.")
+            if show_dialog:
+                self._show_update_messagebox("Updates are disabled in staging/local-only builds.")
             return
 
         def worker():
@@ -1954,68 +1981,119 @@ class TelemetryBridge:
                 self.log("[OTA] Checking for remote updates from GitHub...")
                 manifest_url = f"https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/telemetry-app/version.json?_nocache={int(time.time())}"
                 req = urllib.request.Request(manifest_url, headers={'User-Agent': 'GRiD-UP-Telemetry-Client/1.0'})
-                with urllib.request.urlopen(req, timeout=5.0) as resp:
+                with urllib.request.urlopen(req, timeout=8.0) as resp:
                     manifest = json.loads(resp.read().decode('utf-8'))
 
-                remote_logic = str(manifest.get('logic_version', '0.0.0')).strip()
-                notes = manifest.get('notes', '')
+                remote_ver = str(manifest.get('binary_version') or manifest.get('logic_version') or '0.0.0').strip()
+                notes = str(manifest.get('notes', '') or '').strip()
+                binary_url = str(manifest.get('binary_url', '') or '').strip()
+                expected_bin_sha = str(manifest.get('binary_sha256', '') or '').strip().lower()
 
                 def parse_v(v):
                     return tuple(int(p) for p in re.findall(r'\d+', str(v))) or (0, 0, 0)
 
                 current_v = parse_v(BRIDGE_VERSION)
-                target_v = parse_v(remote_logic)
+                target_v = parse_v(remote_ver)
 
                 if target_v > current_v:
-                    # Security: Require explicit SHA-256 checksum in manifest before accepting OTA code
-                    expected_sha256 = str(manifest.get('logic_sha256', '')).strip().lower()
-                    if not re.fullmatch(r'[0-9a-f]{64}', expected_sha256):
-                        raise ValueError("OTA update rejected: manifest missing valid 64-char SHA-256 logic_sha256 digest.")
+                    self.log(f"[OTA] Newer version available: v{remote_ver} (current: v{BRIDGE_VERSION}).")
+                    if show_dialog and sys.platform == "win32" and "--no-tray" not in sys.argv:
+                        prompt_msg = (
+                            f"A new version of GRiD UP Telemetry is available!\n\n"
+                            f"Current: v{BRIDGE_VERSION}\n"
+                            f"Latest:  v{remote_ver}\n"
+                            + (f"\n{notes}\n" if notes else "")
+                            + "\nDownload and install now? (The app will restart automatically.)"
+                        )
+                        if self._show_update_messagebox(prompt_msg, "GRiD UP Telemetry - Update Available", 0x04 | 0x20 | 0x40000) != 6:
+                            return
 
-                    self.log(f"[OTA] Newer telemetry logic found: v{remote_logic} (current: v{BRIDGE_VERSION}). Downloading...")
-                    logic_url = f"https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/telemetry-app/bridge_logic.py?_nocache={int(time.time())}"
-                    req_logic = urllib.request.Request(logic_url, headers={'User-Agent': 'GRiD-UP-Telemetry-Client/1.0'})
-                    with urllib.request.urlopen(req_logic, timeout=10.0) as resp_logic:
-                        code_bytes = resp_logic.read()
-                        actual_sha256 = hashlib.sha256(code_bytes).hexdigest().lower()
-                        if actual_sha256 != expected_sha256:
-                            raise ValueError(f"OTA integrity check failed: expected {expected_sha256[:12]}..., got {actual_sha256[:12]}...")
-                        code_text = code_bytes.decode('utf-8')
+                    if not self._is_allowed_update_url(binary_url):
+                        raise ValueError("Update rejected: untrusted binary_url in manifest.")
 
-                    compile(code_text, '<ota_download>', 'exec')
+                    dl_url = f"{binary_url}{'&' if '?' in binary_url else '?'}_nocache={int(time.time())}"
+                    req_bin = urllib.request.Request(dl_url, headers={'User-Agent': 'GRiD-UP-Telemetry-Client/1.0'})
+                    with urllib.request.urlopen(req_bin, timeout=60.0) as resp_bin:
+                        zip_bytes = resp_bin.read(100 * 1024 * 1024 + 1)
+                    if len(zip_bytes) > 100 * 1024 * 1024:
+                        raise ValueError("Downloaded update archive exceeds 100MB safety limit.")
 
-                    local_app_dir = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'GRiD_UP_Telemetry')
+                    if expected_bin_sha:
+                        if not re.fullmatch(r'[0-9a-f]{64}', expected_bin_sha):
+                            raise ValueError("Update rejected: malformed binary_sha256 in manifest.")
+                        actual_bin_sha = hashlib.sha256(zip_bytes).hexdigest().lower()
+                        if actual_bin_sha != expected_bin_sha:
+                            raise ValueError(f"Update archive checksum mismatch: expected {expected_bin_sha[:12]}..., got {actual_bin_sha[:12]}...")
+
+                    local_app_dir = os.path.join(os.environ.get('LOCALAPPDATA', os.path.expanduser('~')), 'GRiD_UP_Telemetry', 'update_tmp')
                     os.makedirs(local_app_dir, exist_ok=True)
-                    cached_path = os.path.join(local_app_dir, 'bridge_logic.py')
-                    version_path = os.path.join(local_app_dir, 'version.json')
+                    zip_path = os.path.join(local_app_dir, 'GridUpTelemetryRecorder.zip')
+                    with open(zip_path, 'wb') as f:
+                        f.write(zip_bytes)
 
-                    with open(cached_path, 'w', encoding='utf-8') as f:
-                        f.write(code_text)
+                    new_exe_path = os.path.join(local_app_dir, 'GridUpTelemetryRecorder_new.exe')
+                    with zipfile.ZipFile(zip_path, 'r') as zf:
+                        exe_member = next((n for n in zf.namelist() if n.lower().endswith('.exe') and '..' not in n and not n.startswith('/')), None)
+                        if not exe_member:
+                            raise ValueError("Update archive did not contain a valid .exe binary.")
+                        exe_bytes = zf.read(exe_member)
+                    if len(exe_bytes) < 1024 or not exe_bytes.startswith(b'MZ'):
+                        raise ValueError("Extracted update binary is invalid.")
+                    with open(new_exe_path, 'wb') as f:
+                        f.write(exe_bytes)
 
-                    with open(version_path, 'w', encoding='utf-8') as f:
-                        json.dump({'logic_version': remote_logic, 'updated_at': time.time(), 'notes': notes}, f, indent=2)
+                    if getattr(sys, 'frozen', False) and sys.platform == "win32":
+                        target_exe = sys.executable
+                        pid = os.getpid()
+                        bat_path = os.path.join(local_app_dir, 'apply_update.cmd')
+                        bat_content = (
+                            "@echo off\r\n"
+                            "setlocal\r\n"
+                            f"set PID={pid}\r\n"
+                            "for /L %%i in (1,1,40) do (\r\n"
+                            "  tasklist /FI \"PID eq %PID%\" 2>NUL | find /I \"%PID%\" >NUL\r\n"
+                            "  if errorlevel 1 goto copy_exe\r\n"
+                            "  timeout /t 1 /nobreak >NUL\r\n"
+                            ")\r\n"
+                            ":copy_exe\r\n"
+                            f"copy /Y \"{new_exe_path}\" \"{target_exe}\" >NUL\r\n"
+                            f"start \"\" \"{target_exe}\"\r\n"
+                            "del \"%~f0\" >NUL 2>&1\r\n"
+                        )
+                        with open(bat_path, 'w', encoding='utf-8') as f:
+                            f.write(bat_content)
+                        creation_flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000) | getattr(subprocess, 'DETACHED_PROCESS', 0x00000008)
+                        subprocess.Popen(['cmd.exe', '/c', bat_path], creationflags=creation_flags, close_fds=True)
+                        self.log(f"[OTA] Installing v{remote_ver} and restarting...")
+                        self.running = False
+                        if self.status_callback:
+                            self.status_callback("exit_for_update", {"version": remote_ver})
+                        return
 
-                    self.log(f"[OTA] Logic successfully downloaded and cached as v{remote_logic}.")
                     res_payload = {
                         "type": "update_check_result",
                         "has_update": True,
                         "updated": True,
-                        "current_version": remote_logic,
-                        "remote_version": remote_logic,
+                        "current_version": remote_ver,
+                        "remote_version": remote_ver,
                         "notes": notes,
-                        "message": f"Successfully updated to v{remote_logic} from GitHub! New algorithms active."
+                        "message": f"Downloaded v{remote_ver} to {new_exe_path}."
                     }
+                    if show_dialog:
+                        self._show_update_messagebox(f"Downloaded v{remote_ver} to:\n{new_exe_path}")
                 else:
-                    self.log(f"[OTA] Telemetry logic is up to date (v{BRIDGE_VERSION}).")
+                    self.log(f"[OTA] Telemetry Recorder is up to date (v{BRIDGE_VERSION}).")
                     res_payload = {
                         "type": "update_check_result",
                         "has_update": False,
                         "updated": False,
                         "current_version": BRIDGE_VERSION,
-                        "remote_version": remote_logic,
+                        "remote_version": remote_ver,
                         "notes": notes,
                         "message": f"GRiD UP Telemetry is fully up to date (v{BRIDGE_VERSION})."
                     }
+                    if show_dialog:
+                        self._show_update_messagebox(res_payload["message"])
 
                 self.broadcast(res_payload)
                 if self.status_callback:
@@ -2035,6 +2113,8 @@ class TelemetryBridge:
                 self.broadcast(fail_payload)
                 if self.status_callback:
                     self.status_callback("update_result", fail_payload)
+                if show_dialog:
+                    self._show_update_messagebox(err_msg, "GRiD UP Telemetry - Update Error", 0x10 | 0x40000)
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -4322,7 +4402,7 @@ class GridUpTelemetryTray:
             pystray.MenuItem("Open Live Data Center", lambda: webbrowser.open("https://gridupracing.com/data-center.html")),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Retry Pending Uploads", lambda: self.bridge.retry_pending_uploads(include_action_required=True)),
-            pystray.MenuItem("Check for Updates", lambda: self.bridge.check_and_apply_remote_update()),
+            pystray.MenuItem("Check for Updates", lambda: self.bridge.check_and_apply_remote_update(show_dialog=True)),
             pystray.MenuItem(console_action, self.toggle_console),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Exit Telemetry Tool", self.exit_app)
@@ -4401,6 +4481,8 @@ class GridUpTelemetryTray:
                         self.icon.notify(f"Installed setup for {data.get('carFolder')}", title="GRiD UP Setup Installer")
                     except Exception:
                         pass
+            elif event_type == "exit_for_update":
+                self.exit_app()
             elif event_type == "update_result":
                 if self.icon and isinstance(data, dict):
                     try:
