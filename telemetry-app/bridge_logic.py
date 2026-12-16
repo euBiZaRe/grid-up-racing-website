@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.3"
+BRIDGE_VERSION = "2.3.4"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -4474,18 +4474,21 @@ class GridUpTelemetryTray:
         )
 
     def show_connection_diagnostics(self):
-        sim_status, event_status = self.bridge._diagnose_iracing_status()
-        msg = (
-            f"GRiD UP Telemetry v{BRIDGE_VERSION}\n\n"
-            f"iRacing Connected: {bool(self.bridge.ir.is_connected)}\n"
-            f"SimStatus (32034): {sim_status}\n"
-            f"Shared Memory: {event_status}\n"
-            f"Driver: {self.bridge.config.get('driverName', 'Unknown')}\n"
-            f"Team: {self.bridge.config.get('teamId', 'solo')}\n"
-            f"Auth State: {getattr(self.bridge, 'auth_state', 'OK')}\n"
-            f"Log File: {LOG_FILE_PATH}"
-        )
-        self.bridge._show_update_messagebox(msg, "GRiD UP Telemetry - Diagnostics")
+        def _show():
+            sim_status, event_status = self.bridge._diagnose_iracing_status()
+            log_path = getattr(self.bridge, "log_file_path", None) or os.path.join(APP_DATA_DIR, "telemetry_recorder.log")
+            msg = (
+                f"GRiD UP Telemetry v{BRIDGE_VERSION}\n\n"
+                f"iRacing Connected: {bool(self.bridge.ir.is_connected)}\n"
+                f"SimStatus (32034): {sim_status}\n"
+                f"Shared Memory: {event_status}\n"
+                f"Driver: {self.bridge.config.get('driverName', 'Unknown')}\n"
+                f"Team: {self.bridge.config.get('teamId', 'solo')}\n"
+                f"Auth State: {getattr(self.bridge, 'auth_state', 'OK')}\n"
+                f"Log File: {log_path}"
+            )
+            self.bridge._show_update_messagebox(msg, "GRiD UP Telemetry - Diagnostics")
+        threading.Thread(target=_show, daemon=True).start()
 
     def show_pairing_pin(self):
         _, pin = self.bridge.generate_new_pairing_session(notify_ui=False, force_rotate=True)
