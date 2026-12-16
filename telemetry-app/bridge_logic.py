@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.9"
+BRIDGE_VERSION = "2.3.10"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2209,11 +2209,24 @@ class TelemetryBridge:
             return None
 
         try:
-            raw_car_setup = None
-            try:
-                raw_car_setup = self.ir['CarSetup']
-            except Exception:
-                raw_car_setup = None
+            raw_car_setup = getattr(self, "_cached_raw_car_setup", None)
+            last_yaml_ts = getattr(self, "_cached_raw_car_setup_ts", 0.0)
+            if (force_refresh or raw_car_setup is None or (now - last_yaml_ts) >= 5.0) and not getattr(self, "_car_setup_fetch_in_flight", False):
+                self._car_setup_fetch_in_flight = True
+                def _fetch_car_setup():
+                    try:
+                        val = self.ir['CarSetup']
+                        self._cached_raw_car_setup = val if isinstance(val, dict) else {}
+                        self._cached_raw_car_setup_ts = time.time()
+                    except Exception:
+                        self._cached_raw_car_setup_ts = time.time()
+                    finally:
+                        self._car_setup_fetch_in_flight = False
+                t_setup = threading.Thread(target=_fetch_car_setup, daemon=True)
+                t_setup.start()
+                if raw_car_setup is None:
+                    t_setup.join(timeout=0.15)
+                    raw_car_setup = getattr(self, "_cached_raw_car_setup", None)
 
             driver_info = None
             try:
@@ -2915,6 +2928,7 @@ class TelemetryBridge:
                     'last_update_ts': time.time()
                 }
 
+            self._loop_stage = "get_telemetry:fuel_tracker"
             tracker = self.driver_fuel_trackers[driver_key]
             session_flags = self.get_safe('SessionFlags', 0) or 0
             fuel_valid_for_tracker = bool(fuel_data_valid and target_fuel is not None)
@@ -2984,6 +2998,7 @@ class TelemetryBridge:
             except:
                 pass
 
+            self._loop_stage = "get_telemetry:accum_lock"
             with self.accum_lock:
                 if self.accum_throttle:
                     current_throttle = sum(self.accum_throttle) / len(self.accum_throttle)
