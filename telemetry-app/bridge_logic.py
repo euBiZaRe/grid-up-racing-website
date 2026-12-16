@@ -99,7 +99,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.2.0"
+BRIDGE_VERSION = "2.3.0"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -1337,15 +1337,38 @@ class TelemetryBridge:
                 self.pairing_pin_expiry = now_ts + PAIRING_PIN_TTL_SECONDS
             pin_val = self.pairing_pin
             nonce_val = self.pairing_nonce
-            if notify_ui and (force_rotate or (now_ts - getattr(self, 'pairing_last_ui_notify_ts', 0.0)) >= 15.0):
-                self.pairing_last_ui_notify_ts = now_ts
-                should_notify = True
-        if should_notify and getattr(self, 'status_callback', None):
-            try:
-                self.status_callback("pairing_pin", {"pin": pin_val, "ttl": PAIRING_PIN_TTL_SECONDS})
-            except Exception:
-                pass
         return nonce_val, pin_val
+
+    def _prompt_pairing_approval_dialog(self, new_uid, new_name):
+        if sys.platform == "win32" and "--no-tray" not in sys.argv:
+            try:
+                msg = (
+                    f"Allow GRiD UP website to pair this PC with driver:\n\n"
+                    f"  {new_name or 'Driver'} ({new_uid})\n\n"
+                    f"Click Yes to connect live telemetry to your account."
+                )
+                res = ctypes.windll.user32.MessageBoxW(0, msg, "GRiD UP - Confirm Pairing", 0x04 | 0x20 | 0x40000)
+                return res == 6  # IDYES
+            except Exception:
+                return False
+        return False
+
+    def confirm_pairing_approval_status(self, new_uid, new_name, timeout=45.0):
+        """Returns 'approved', 'declined', or 'timeout' for 1-click desktop pairing."""
+        result = {"approved": False}
+        done = threading.Event()
+
+        def _ask():
+            try:
+                result["approved"] = bool(self._prompt_pairing_approval_dialog(new_uid, new_name))
+            finally:
+                done.set()
+
+        threading.Thread(target=_ask, daemon=True).start()
+        if not done.wait(timeout=timeout):
+            self.log("[Pairing] Desktop pairing confirmation timed out.")
+            return "timeout"
+        return "approved" if result["approved"] else "declined"
 
     def _prompt_account_replacement_dialog(self, current_uid, current_name, new_uid, new_name):
         if sys.platform == "win32" and "--no-tray" not in sys.argv:
@@ -1587,48 +1610,28 @@ class TelemetryBridge:
 
                         now_ts = time.time()
                         with bridge_self._pairing_lock:
-                            if now_ts < bridge_self.pairing_cooldown_until:
-                                self.send_response(429)
-                                self._send_cors_headers(allowed)
-                                self.send_header('Content-Type', 'application/json')
-                                self.end_headers()
-                                self.wfile.write(json.dumps({'code': 'COOLDOWN_ACTIVE', 'error': 'Too many failed pairing attempts. Cooldown active.'}).encode('utf-8'))
-                                return
-
-                            if not bridge_self.pairing_pin or not bridge_self.pairing_nonce or now_ts > bridge_self.pairing_pin_expiry:
+                            if not bridge_self.pairing_nonce or now_ts > bridge_self.pairing_pin_expiry:
                                 bridge_self.pairing_pin = ""
                                 bridge_self.pairing_nonce = ""
-                                bridge_self.log("[Pairing] Rejected /pair request: Pairing PIN expired.")
+                                bridge_self.log("[Pairing] Rejected /pair request: Pairing nonce expired.")
                                 self.send_response(403)
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'code': 'PIN_EXPIRED', 'error': 'Pairing PIN expired. Click Pair again to generate a new PIN.'}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': 'NONCE_EXPIRED', 'error': 'Pairing session expired. Click 1-Click Pair again.'}).encode('utf-8'))
                                 return
 
                             nonce_ok = bool(req_nonce) and secrets.compare_digest(req_nonce, bridge_self.pairing_nonce)
-                            pin_ok = bool(req_pin) and secrets.compare_digest(req_pin, bridge_self.pairing_pin)
-                            if not nonce_ok or not pin_ok:
-                                bridge_self.pairing_failed_attempts += 1
-                                status_out = 403
-                                code_out = 'INVALID_NONCE' if not nonce_ok else 'INVALID_PIN'
-                                msg_out = 'Invalid pairing nonce' if not nonce_ok else 'Incorrect 6-digit Pairing PIN'
-                                if bridge_self.pairing_failed_attempts >= PAIRING_MAX_FAILURES:
-                                    bridge_self.pairing_cooldown_until = now_ts + PAIRING_COOLDOWN_SECONDS
-                                    bridge_self.pairing_pin = ""
-                                    bridge_self.pairing_nonce = ""
-                                    status_out = 429
-                                    code_out = 'COOLDOWN_ACTIVE'
-                                    msg_out = 'Too many failed pairing attempts. Cooldown active.'
-                                bridge_self.log(f"[Pairing] Rejected invalid /pair attempt ({bridge_self.pairing_failed_attempts}/{PAIRING_MAX_FAILURES}).")
-                                self.send_response(status_out)
+                            if not nonce_ok:
+                                bridge_self.log("[Pairing] Rejected invalid /pair attempt (invalid nonce).")
+                                self.send_response(403)
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'code': code_out, 'error': msg_out}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': 'INVALID_NONCE', 'error': 'Invalid pairing nonce'}).encode('utf-8'))
                                 return
 
-                            # Single-use: immediately invalidate current PIN & nonce before applying
+                            # Single-use: immediately invalidate current nonce before applying
                             bridge_self.pairing_nonce = ""
                             bridge_self.pairing_pin = ""
                             bridge_self.pairing_pin_expiry = 0.0
@@ -1668,35 +1671,48 @@ class TelemetryBridge:
                                 self._send_cors_headers(allowed)
                                 self.send_header('Content-Type', 'application/json')
                                 self.end_headers()
-                                self.wfile.write(json.dumps({'code': 'APPROVAL_IN_PROGRESS', 'error': 'Account replacement approval already in progress'}).encode('utf-8'))
+                                self.wfile.write(json.dumps({'code': 'APPROVAL_IN_PROGRESS', 'error': 'Pairing approval already in progress'}).encode('utf-8'))
                                 return
                             existing_uid = str(bridge_self.config.get('driverUid', '')).strip()
-                            if existing_uid and existing_uid != driver_uid:
-                                bridge_self._approval_in_progress = True
-                                try:
+                            bridge_self._approval_in_progress = True
+                            try:
+                                if existing_uid and existing_uid != driver_uid:
                                     decision = bridge_self.confirm_account_replacement_status(
                                         existing_uid,
                                         bridge_self.config.get('driverName', 'Current Driver'),
                                         driver_uid,
                                         driver_name or 'New Driver',
                                     )
-                                finally:
-                                    bridge_self._approval_in_progress = False
-                                if decision != 'approved':
-                                    if decision == 'timeout':
-                                        self.send_response(408)
-                                        self._send_cors_headers(allowed)
-                                        self.send_header('Content-Type', 'application/json')
-                                        self.end_headers()
-                                        self.wfile.write(json.dumps({'code': 'REPLACEMENT_TIMEOUT', 'error': 'Account replacement approval timed out'}).encode('utf-8'))
-                                    else:
-                                        bridge_self.log("[Pairing] Account replacement declined by user.")
-                                        self.send_response(403)
-                                        self._send_cors_headers(allowed)
-                                        self.send_header('Content-Type', 'application/json')
-                                        self.end_headers()
-                                        self.wfile.write(json.dumps({'code': 'REPLACEMENT_DECLINED', 'error': 'Account replacement declined by user'}).encode('utf-8'))
-                                    return
+                                    is_replacement = True
+                                else:
+                                    decision = bridge_self.confirm_pairing_approval_status(
+                                        driver_uid,
+                                        driver_name or 'Driver',
+                                    )
+                                    is_replacement = False
+                            finally:
+                                bridge_self._approval_in_progress = False
+                            if decision != 'approved':
+                                if decision == 'timeout':
+                                    self.send_response(408)
+                                    self._send_cors_headers(allowed)
+                                    self.send_header('Content-Type', 'application/json')
+                                    self.end_headers()
+                                    self.wfile.write(json.dumps({
+                                        'code': 'REPLACEMENT_TIMEOUT' if is_replacement else 'APPROVAL_TIMEOUT',
+                                        'error': 'Account replacement approval timed out' if is_replacement else 'Desktop pairing confirmation timed out'
+                                    }).encode('utf-8'))
+                                else:
+                                    bridge_self.log("[Pairing] Pairing declined by user.")
+                                    self.send_response(403)
+                                    self._send_cors_headers(allowed)
+                                    self.send_header('Content-Type', 'application/json')
+                                    self.end_headers()
+                                    self.wfile.write(json.dumps({
+                                        'code': 'REPLACEMENT_DECLINED' if is_replacement else 'PAIRING_DECLINED',
+                                        'error': 'Account replacement declined by user' if is_replacement else 'Pairing declined by user'
+                                    }).encode('utf-8'))
+                                return
 
                         if driver_name:
                             bridge_self.config['driverName'] = driver_name
@@ -4305,7 +4321,6 @@ class GridUpTelemetryTray:
             pystray.MenuItem("Open Live Telemetry", lambda: webbrowser.open("https://gridupracing.com/telemetry.html")),
             pystray.MenuItem("Open Live Data Center", lambda: webbrowser.open("https://gridupracing.com/data-center.html")),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Show Pairing PIN", self.show_pairing_pin),
             pystray.MenuItem("Retry Pending Uploads", lambda: self.bridge.retry_pending_uploads(include_action_required=True)),
             pystray.MenuItem("Check for Updates", lambda: self.bridge.check_and_apply_remote_update()),
             pystray.MenuItem(console_action, self.toggle_console),

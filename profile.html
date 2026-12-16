@@ -897,7 +897,7 @@
                                 DOWNLOAD RECORDER (.ZIP)
                             </button>
                             <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; font-size: 0.68rem; color: var(--text-muted); font-family: monospace;">
-                                <span style="color: #00ff88; font-weight: 700;">✓ v2.2.0 (System Tray Edition) • 64-bit EXE</span>
+                                <span style="color: #00ff88; font-weight: 700;">✓ v2.3.0 (System Tray Edition) • 64-bit EXE</span>
                                 <div style="display: flex; gap: 0.4rem; align-items: center;">
                                     <span>Direct links:</span>
                                     <a href="https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/downloads/GridUpTelemetryRecorder.zip" target="_blank" rel="noopener noreferrer" style="color: var(--primary); text-decoration: underline;" title="Download directly from official GitHub CDN">GitHub CDN</a>
@@ -1457,29 +1457,25 @@
             try { idToken = await user.getIdToken(); } catch (e) {}
             const apiKey = (typeof firebase !== 'undefined' && firebase.app && firebase.app().options) ? (firebase.app().options.apiKey || '') : '';
 
-            // Attempt local loopback handshake on port 9099 (Telemetry Bridge pairing port)
             const mapPairingHttpError = (status, body) => {
                 const code = String((body && body.code) || '').toUpperCase();
                 if (status === 429 || code === 'COOLDOWN_ACTIVE') {
-                    return 'Too many failed pairing attempts or requests. Please wait 60 seconds and try again.';
+                    return 'Too many pairing requests. Please wait 60 seconds and try again.';
                 }
-                if (status === 408 || code === 'REPLACEMENT_TIMEOUT') {
-                    return 'Desktop account replacement confirmation timed out (45s). Existing paired credentials were preserved.';
+                if (status === 408 || code === 'REPLACEMENT_TIMEOUT' || code === 'APPROVAL_TIMEOUT') {
+                    return 'Desktop confirmation timed out (45s). Click 1-Click Pair again and click Yes on the popup on your PC.';
                 }
                 if (status === 409 || code === 'APPROVAL_IN_PROGRESS') {
-                    return 'Another pairing or account replacement prompt is already open in the Telemetry Recorder.';
+                    return 'A pairing confirmation prompt is already open in the Telemetry Recorder on your PC.';
                 }
-                if (code === 'PIN_EXPIRED') {
-                    return 'Pairing PIN expired (2-minute limit). Click Pair again to generate a fresh PIN.';
-                }
-                if (code === 'INVALID_PIN') {
-                    return 'Incorrect 6-digit Pairing PIN. Check the Telemetry Recorder popup and try again.';
+                if (code === 'NONCE_EXPIRED' || code === 'PIN_EXPIRED') {
+                    return 'Pairing session expired (2-minute limit). Click 1-Click Pair again.';
                 }
                 if (code === 'INVALID_NONCE') {
-                    return 'Invalid or already-used pairing session. Click Pair again to start a fresh pairing.';
+                    return 'Invalid or already-used pairing session. Click 1-Click Pair again.';
                 }
-                if (code === 'REPLACEMENT_DECLINED') {
-                    return 'Account replacement was declined in the Telemetry Recorder. Existing credentials remain intact.';
+                if (code === 'PAIRING_DECLINED' || code === 'REPLACEMENT_DECLINED') {
+                    return 'Pairing was declined on the Telemetry Recorder. Existing credentials remain intact.';
                 }
                 if (code === 'PROJECT_MISMATCH') {
                     return 'Environment mismatch: the Telemetry Recorder is running in a different Firebase environment (staging vs production) and rejected these credentials.';
@@ -1488,7 +1484,7 @@
                     return 'Firebase authentication verification failed in the Telemetry Recorder. Please refresh this page and sign in again.';
                 }
                 if (status === 403) {
-                    return 'Pairing rejected by the local Telemetry Recorder (check Origin or Pairing PIN).';
+                    return 'Pairing rejected by the local Telemetry Recorder.';
                 }
                 if (status >= 500) {
                     return `Unexpected Telemetry Recorder server error (HTTP ${status}).`;
@@ -1521,13 +1517,13 @@
                 const nonceData = await nonceResp.json();
                 const pairingNonce = nonceData && nonceData.nonce ? String(nonceData.nonce) : '';
                 if (!pairingNonce) {
-                    throw new Error('HTTP_MAPPED:Your Telemetry Recorder appears outdated and does not support 6-digit PIN pairing. Please download the latest version.');
+                    throw new Error('HTTP_MAPPED:Your Telemetry Recorder appears outdated. Please download v2.3.0 above.');
                 }
 
-                const pairingPin = (window.prompt('Enter the 6-digit Pairing PIN shown in the GRiD UP Telemetry Recorder window:') || '').trim();
-                if (!pairingPin) {
-                    throw new Error('HTTP_MAPPED:Pairing cancelled. A 6-digit Pairing PIN is required.');
+                if (btn) {
+                    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Click Yes on PC Popup...`;
                 }
+                showPairingFeedback('🖥️ Check the confirmation popup on your PC and click Yes to finish pairing.', false);
 
                 const payload = {
                     uid: user.uid,
@@ -1537,12 +1533,10 @@
                     idToken: idToken,
                     apiKey: apiKey,
                     nonce: pairingNonce,
-                    pin: pairingPin,
                     timestamp: Date.now()
                 };
 
                 const controller = new AbortController();
-                // 55s timeout (> 45s desktop account-replacement approval window)
                 pairTimeoutId = setTimeout(() => controller.abort(), 55000);
 
                 let response;
@@ -1607,7 +1601,7 @@
                 btn.disabled = true;
             }
 
-            // Direct download from GitHub CDN to ensure latest v2.2.0 windowed tray binary
+            // Direct download from GitHub CDN to ensure latest v2.3.0 windowed tray binary
             const cdnUrl = 'https://raw.githubusercontent.com/euBiZaRe/grid-up-racing-website/master/downloads/GridUpTelemetryRecorder.zip?v=2.2.0';
             const a = document.createElement('a');
             a.href = cdnUrl;
