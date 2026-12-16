@@ -313,7 +313,10 @@ def update_driver_fuel_tracker(
                 log_fn(f"[STINT] Pit exit detected for #{car_num} {driver_name}. Estimated fuel reset to full tank ({fuel_capacity}L) on Lap {target_lap}.")
         else:
             if log_fn:
-                log_fn(f"[STINT] Pit exit detected for #{car_num} {driver_name} on Lap {target_lap} (live FuelLevel={target_fuel:.2f}L).")
+                if fuel_data_valid and target_fuel is not None:
+                    log_fn(f"[STINT] Pit exit detected for #{car_num} {driver_name} on Lap {target_lap} (live FuelLevel={target_fuel:.2f}L).")
+                else:
+                    log_fn(f"[STINT] Pit exit detected for #{car_num} {driver_name} on Lap {target_lap} (live FuelLevel=N/A).")
 
     lap_delta = target_lap - tracker['last_lap']
     if lap_delta > 0 and tracker['last_lap'] > 0:
@@ -338,7 +341,7 @@ def update_driver_fuel_tracker(
                     tracker['lap_consumptions'].pop(0)
                 if len(tracker['lap_times']) > 30:
                     tracker['lap_times'].pop(0)
-        elif fuel_data_valid and prev_fuel_val > 0 and target_fuel > 0:
+        elif fuel_data_valid and target_fuel is not None and prev_fuel_val > 0 and target_fuel > 0:
             if target_fuel > prev_fuel_val + 1.2:
                 tracker['refuel_events'].append({
                     'lap': target_lap,
@@ -368,7 +371,8 @@ def update_driver_fuel_tracker(
         tracker['completed_lap_num'] = target_lap
         tracker['completed_lap_had_pit'] = bool(tracker.get('lap_had_pit', False) or is_on_pit_road)
         tracker['completed_lap_had_caution'] = bool(tracker.get('lap_had_caution', False) or caution_active)
-        tracker['last_fuel'] = target_fuel if fuel_data_valid else tracker['last_fuel']
+        if not fuel_is_estimated:
+            tracker['last_fuel'] = target_fuel if (fuel_data_valid and target_fuel is not None) else 0.0
         tracker['last_lap'] = target_lap
         tracker['last_lap_time'] = target_last_lap
         tracker['last_update_ts'] = now_ts
@@ -376,7 +380,7 @@ def update_driver_fuel_tracker(
         tracker['lap_had_caution'] = caution_active
     elif tracker['last_lap'] <= 0:
         tracker['last_lap'] = target_lap
-        if fuel_data_valid and target_fuel > 0:
+        if fuel_data_valid and target_fuel is not None and target_fuel > 0:
             tracker['last_fuel'] = target_fuel
 
     return target_fuel
@@ -2560,8 +2564,8 @@ class TelemetryBridge:
                 telemetry_state = "WAITING"
 
             # --- FUEL MEASUREMENT & RESOLUTION (DRIVING & SPOTTING) ---
-            raw_fuel = self.get_safe('FuelLevel', 0.0)
-            raw_fuel_pct = self.get_safe('FuelLevelPct', 0.0)
+            raw_fuel = self.get_safe('FuelLevel', None)
+            raw_fuel_pct = self.get_safe('FuelLevelPct', None)
             sdk_fuel_per_hour = self.get_safe('FuelUsePerHour', 0.0)
 
             # Automatic car tank capacity and class discovery
@@ -2588,7 +2592,11 @@ class TelemetryBridge:
                 default_burn = round(track_km * 0.33, 2)
 
             pit_road_arr = self.get_safe('CarIdxOnPitRoad', [])
-            is_on_pit_road = bool(pit_road_arr[target_car_idx]) if (type(pit_road_arr) in (list, tuple) and target_car_idx < len(pit_road_arr)) else False
+            has_pit_road = type(pit_road_arr) in (list, tuple) and 0 <= target_car_idx < len(pit_road_arr) and pit_road_arr[target_car_idx] is not None
+            has_surface = type(track_surface_arr) in (list, tuple) and 0 <= target_car_idx < len(track_surface_arr) and track_surface_arr[target_car_idx] is not None
+            target_surface = int(track_surface_arr[target_car_idx]) if has_surface else -1
+            # Pit lane (CarIdxOnPitRoad) or pit stall (TrkLoc.in_pit_stall == 1); approaching_pits (2) is NOT on pit road.
+            is_on_pit_road = (bool(pit_road_arr[target_car_idx]) if has_pit_road else False) or (target_surface == 1)
 
             target_fuel = None
             fuel_data_valid = False
@@ -2640,22 +2648,24 @@ class TelemetryBridge:
 
             tracker = self.driver_fuel_trackers[driver_key]
             session_flags = self.get_safe('SessionFlags', 0) or 0
-            if fuel_data_valid and target_fuel is not None:
-                target_fuel = update_driver_fuel_tracker(
-                    tracker,
-                    target_lap=target_lap,
-                    target_fuel=target_fuel,
-                    target_last_lap=target_last_lap,
-                    fuel_capacity=fuel_capacity,
-                    default_burn=default_burn,
-                    fuel_is_estimated=False,
-                    fuel_data_valid=True,
-                    is_on_pit_road=is_on_pit_road,
-                    session_flags=session_flags,
-                    log_fn=self.log,
-                    car_num=target_car_num,
-                    driver_name=target_name,
-                )
+            fuel_valid_for_tracker = bool(fuel_data_valid and target_fuel is not None)
+            tracker_fuel_result = update_driver_fuel_tracker(
+                tracker,
+                target_lap=target_lap,
+                target_fuel=target_fuel,
+                target_last_lap=target_last_lap,
+                fuel_capacity=fuel_capacity,
+                default_burn=default_burn,
+                fuel_is_estimated=False,
+                fuel_data_valid=fuel_valid_for_tracker,
+                is_on_pit_road=is_on_pit_road,
+                session_flags=session_flags,
+                log_fn=self.log,
+                car_num=target_car_num,
+                driver_name=target_name,
+            )
+            if fuel_valid_for_tracker:
+                target_fuel = tracker_fuel_result
 
             # Multi-period rolling averages
             c_history = tracker['lap_consumptions']
@@ -2752,7 +2762,7 @@ class TelemetryBridge:
                 'fuel_is_estimated': fuel_is_estimated,
                 'lap_had_pit': bool(tracker.get('completed_lap_had_pit', tracker.get('lap_had_pit', False))) if not is_spectating else False,
                 'lap_had_caution': bool(tracker.get('completed_lap_had_caution', tracker.get('lap_had_caution', False))) if not is_spectating else False,
-                'pit_caution_valid': bool(not is_spectating and (type(pit_road_arr) in (list, tuple) and target_car_idx < len(pit_road_arr))) if fuel_data_valid else False,
+                'pit_caution_valid': bool(not is_spectating and (has_pit_road or has_surface)),
                 'fuel_history': c_history[-10:],
                 'avg_lap_time': avg_lap_time,
                 'telemetry_state': telemetry_state,
