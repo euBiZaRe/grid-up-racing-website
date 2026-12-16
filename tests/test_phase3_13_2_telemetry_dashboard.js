@@ -689,5 +689,21 @@ test('data-center.html renderEngineAndFlags renders 0 bar oil pressure and masks
     assert.strictEqual(getEl('engine-oil-press').textContent, '--');
 });
 
+test('Phase 3.13.3.5 admin.html, m2rc-admin.html, and css/admin.css enforce GRiD UP design tokens without cyan gradients', () => {
+    const adminHtml = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
+    const m2rcHtml = fs.readFileSync(path.join(__dirname, '..', 'm2rc-admin.html'), 'utf8');
+    const adminCss = fs.readFileSync(path.join(__dirname, '..', 'css', 'admin.css'), 'utf8');
+
+    assert.strictEqual(adminHtml.includes('--primary: #00d2ff'), false, 'admin.html must not override --primary with cyan');
+    assert.strictEqual(adminHtml.includes('linear-gradient(135deg, #00d2ff'), false, 'admin.html must not define cyan --primary-gradient');
+    assert.ok(adminHtml.includes('css/admin.css?v=20261216v1'), 'admin.html must load updated css/admin.css');
+    assert.ok(m2rcHtml.includes('css/admin.css?v=20261216v1'), 'm2rc-admin.html must load updated css/admin.css');
+
+    assert.ok(adminCss.includes('body.admin-page .modal-glass'), 'css/admin.css must harmonise .modal-glass');
+    assert.ok(adminCss.includes('body.admin-page .tb-driver-card'), 'css/admin.css must harmonise Team Builder cards');
+    assert.ok(adminCss.includes('body.admin-page .tb-bottom-bar'), 'css/admin.css must harmonise Team Builder bottom bar');
+    assert.ok(adminCss.includes('body.admin-page .btn-primary'), 'css/admin.css must harmonise .btn-primary');
+});
+
 console.log(`\nPhase 3.13.2.2 Summary: ${passed} Passed, ${failed} Failed`);
 if (failed > 0) process.exit(1);
