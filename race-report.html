@@ -570,6 +570,7 @@
                     ? (l.legacyFuelUsed !== null ? `${escText(l.legacyFuelUsed)} L?` : 'N/A')
                     : (!l.fuelValid ? 'N/A' : (l.fuelUsedIsPartial ? 'Partial' : (l.fuelUsed !== null && l.fuelUsed > 0 ? `${escText(l.fuelUsed)} L` : '--')));
                 const badges = [];
+                if (!l.paceEligible) badges.push('<span class="badge badge-danger">NO TIME</span>');
                 if (l.isPitLap) badges.push('<span class="badge badge-warn">PIT</span>');
                 if (l.isCautionLap) badges.push('<span class="badge badge-warn">FCY</span>');
                 if (l.fuelAdded > 0) badges.push(`<span class="badge badge-ok">+${escText(l.fuelAdded)}L</span>`);
@@ -633,9 +634,9 @@
             }
 
             document.getElementById('stat-best-lap').textContent = formatLapTime(s.bestCleanLap ?? s.bestEligibleLap);
-            document.getElementById('stat-best-sub').textContent = s.bestCleanLap !== null ? 'Confirmed clean lap' : (s.bestEligibleLap !== null ? 'Pace-eligible (unverified clean)' : 'No valid lap');
+            document.getElementById('stat-best-sub').textContent = s.bestCleanLap !== null ? 'No-pit / no-FCY pace' : (s.bestEligibleLap !== null ? 'Pace-eligible (pit/FCY unverified)' : 'No valid lap');
             document.getElementById('stat-avg-lap').textContent = formatLapTime(s.avgCleanPace ?? s.avgEligiblePace);
-            document.getElementById('stat-avg-sub').textContent = s.cleanLapCount > 0 ? `${s.cleanLapCount} clean laps` : `${s.paceEligibleCount} pace-eligible`;
+            document.getElementById('stat-avg-sub').textContent = s.cleanLapCount > 0 ? `${s.cleanLapCount} no-pit/FCY laps` : `${s.paceEligibleCount} pace-eligible`;
             document.getElementById('stat-total-laps').textContent = s.totalRecordedLaps;
             document.getElementById('stat-laps-sub').textContent = q.lapsTruncated ? `of ${s.totalLapsLocal} local` : `${s.pitLapCount} pit · ${s.cautionLapCount} FCY`;
             document.getElementById('stat-fuel').textContent = s.confirmedFuelUsed !== null ? `${s.confirmedFuelUsed} L` : (s.legacyFuelUsed !== null ? `${s.legacyFuelUsed} L (v1?)` : 'N/A');

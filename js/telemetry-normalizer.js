@@ -147,6 +147,7 @@
             const cleanLapEligible = paceEligible && classificationKnown && !isPitLap && !isCautionLap;
             const fuelEligible = !isLegacyV1 && fuelValid && !fuelUsedIsPartial && fuelUsed !== null && fuelUsed > 0;
             const stintEligible = true;
+            const incidentFreeKnown = false; // Per-lap incident flags are not captured on laps[]
 
             let setupId = typeof raw.setup_id === 'string' && raw.setup_id ? raw.setup_id : null;
             let setupName = (typeof raw.setup_name === 'string' && raw.setup_name) ? raw.setup_name : '';
@@ -193,6 +194,7 @@
                 cleanLapEligible,
                 fuelEligible,
                 stintEligible,
+                incidentFreeKnown,
                 position: (posRaw !== null && posRaw > 0) ? Math.floor(posRaw) : null,
                 trackTemp: toFiniteNumber(raw.track_temp),
                 airTemp: toFiniteNumber(raw.air_temp),
