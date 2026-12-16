@@ -10,6 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     <link rel="icon" type="image/png" href="assets/G_2.png">
+    <link rel="stylesheet" href="css/tokens.css?v=20261216v1">
 
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" integrity="sha384-uTYyvsSSUZeaPhb5RbKlQa0zY/WpX/QHfvg2mczXyBQOpkWPEDy9lczyp+w7SKXu" crossorigin="anonymous"></script>
@@ -869,65 +870,68 @@
         .fuel-avg-lbl { font-size: 0.52rem; color: var(--text-muted); }
         .fuel-avg-val { font-family: var(--font-mono); font-size: 0.72rem; font-weight: 800; color: #fff; }
 
-        /* 3. Tyre & Thermal Centre */
-        .tyres-body {
+        /* 3. Engine Monitoring & Race Control Panel (No Tyre UI) */
+        .dc-engine-body {
             height: 100%;
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
-            grid-template-rows: 1fr 1fr;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
             gap: 6px;
             padding: 4px;
-            align-items: center;
         }
-        .tyre-card {
+        .dc-engine-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            flex: 1;
+        }
+        .dc-engine-tile {
             background: rgba(0, 0, 0, 0.45);
             border: 1px solid var(--border-panel);
             border-radius: 6px;
-            padding: 4px 6px;
-            text-align: center;
+            padding: 6px;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            height: 100%;
+            text-align: center;
         }
-        .tyre-corner-title {
-            font-size: 0.58rem;
+        .dc-engine-lbl {
+            font-size: 0.56rem;
             font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
             color: var(--text-muted);
         }
-        .tyre-press-readout {
+        .dc-engine-val {
             font-family: var(--font-mono);
-            font-size: 0.85rem;
+            font-size: 0.9rem;
             font-weight: 900;
             color: #fff;
+            margin-top: 2px;
         }
-        .tyre-temp-readout {
+        .dc-flags-strip {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            align-items: center;
+            min-height: 22px;
+        }
+        .dc-flag-pill {
             font-family: var(--font-mono);
-            font-size: 0.72rem;
-            font-weight: 700;
+            font-size: 0.58rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid var(--border-bright);
+            background: rgba(255, 255, 255, 0.05);
             color: var(--text-secondary);
         }
-        .tyre-wear-bar {
-            height: 3px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 2px;
-            overflow: hidden;
-            margin-top: 3px;
-        }
-        .tyre-wear-fill {
-            height: 100%;
-            width: 100%;
-            background: var(--accent-green);
-        }
+        .dc-flag-pill.is-warn { color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.14); }
+        .dc-flag-pill.is-danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.16); }
+        .dc-flag-pill.is-ok { color: #34d399; border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); }
         .car-chassis-sil {
-            width: 22px;
-            height: 48px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: none;
             grid-row: span 2;
         }
         .car-chassis-center-dot {
@@ -1369,55 +1373,33 @@
                     </div>
                 </div>
 
-                <!-- PANEL 3: 4-Corner Tyre & Brake Thermal Centre -->
-                <div class="dc-card">
+                <!-- PANEL 3: Engine Monitoring & Race Control (No Tyre UI) -->
+                <div class="dc-card" id="dc-engine-panel">
                     <div class="dc-card-header">
                         <div class="title-group">
-                            <i data-lucide="disc" style="width: 13px; height: 13px; color: var(--accent-cyan);"></i>
-                            <span>TYRE & BRAKE THERMAL CENTRE</span>
+                            <i data-lucide="cpu" style="width: 13px; height: 13px; color: var(--accent-purple);"></i>
+                            <span>ENGINE MONITORING &amp; TRACK STATE</span>
                         </div>
-                        <div style="font-size: 0.62rem; color: var(--text-muted); font-family: var(--font-mono);">
-                            <span>W: <strong id="engine-water-temp" style="color:#fff;">--°</strong></span> | 
-                            <span>O: <strong id="engine-oil-temp" style="color:#fff;">--°</strong></span>
-                        </div>
+                        <span id="dc-pit-state-badge" class="dc-flag-pill is-ok">ON TRACK</span>
                     </div>
                     <div class="dc-card-body" style="padding: 4px 6px;">
-                        <div class="tyres-body">
-                            <!-- Left Front -->
-                            <div id="tyre-card-lf" class="tyre-card thermal-optimal">
-                                <div class="tyre-corner-title">LF</div>
-                                <div id="tyre-press-lf" class="tyre-press-readout">--.- PSI</div>
-                                <div id="tyre-temp-lf" class="tyre-temp-readout">--°C</div>
-                                <div class="tyre-wear-bar"><div id="tyre-wear-lf" class="tyre-wear-fill"></div></div>
+                        <div class="dc-engine-body">
+                            <div class="dc-engine-grid">
+                                <div class="dc-engine-tile">
+                                    <span class="dc-engine-lbl">Water Temp</span>
+                                    <span id="engine-water-temp" class="dc-engine-val">--</span>
+                                </div>
+                                <div class="dc-engine-tile">
+                                    <span class="dc-engine-lbl">Oil Temp</span>
+                                    <span id="engine-oil-temp" class="dc-engine-val">--</span>
+                                </div>
+                                <div class="dc-engine-tile">
+                                    <span class="dc-engine-lbl">Oil Press</span>
+                                    <span id="engine-oil-press" class="dc-engine-val">--</span>
+                                </div>
                             </div>
-
-                            <!-- Car Silhouette -->
-                            <div class="car-chassis-sil">
-                                <div class="car-chassis-center-dot"></div>
-                            </div>
-
-                            <!-- Right Front -->
-                            <div id="tyre-card-rf" class="tyre-card thermal-optimal">
-                                <div class="tyre-corner-title">RF</div>
-                                <div id="tyre-press-rf" class="tyre-press-readout">--.- PSI</div>
-                                <div id="tyre-temp-rf" class="tyre-temp-readout">--°C</div>
-                                <div class="tyre-wear-bar"><div id="tyre-wear-rf" class="tyre-wear-fill"></div></div>
-                            </div>
-
-                            <!-- Left Rear -->
-                            <div id="tyre-card-lr" class="tyre-card thermal-optimal">
-                                <div class="tyre-corner-title">LR</div>
-                                <div id="tyre-press-lr" class="tyre-press-readout">--.- PSI</div>
-                                <div id="tyre-temp-lr" class="tyre-temp-readout">--°C</div>
-                                <div class="tyre-wear-bar"><div id="tyre-wear-lr" class="tyre-wear-fill"></div></div>
-                            </div>
-
-                            <!-- Right Rear -->
-                            <div id="tyre-card-rr" class="tyre-card thermal-optimal">
-                                <div class="tyre-corner-title">RR</div>
-                                <div id="tyre-press-rr" class="tyre-press-readout">--.- PSI</div>
-                                <div id="tyre-temp-rr" class="tyre-temp-readout">--°C</div>
-                                <div class="tyre-wear-bar"><div id="tyre-wear-rr" class="tyre-wear-fill"></div></div>
+                            <div class="dc-flags-strip" id="dc-flags-strip">
+                                <span class="dc-flag-pill">No active flags</span>
                             </div>
                         </div>
                     </div>
@@ -1430,7 +1412,7 @@
     </main>
 
     <!-- LOGIC SCRIPTS -->
-    <script src="js/telemetry-normalizer.js?v=20261216v2"></script>
+    <script src="js/telemetry-normalizer.js?v=20261216v3"></script>
     <script>
         // State variables
         let database = null;
@@ -1798,7 +1780,7 @@
             renderFuelStrategy(tel, targetDriver, primaryMid);
 
             // 6. Tyre & Brake Thermal Centre
-            renderTyreThermal(tel);
+            renderEngineAndFlags(tel, targetDriver);
 
             // 7. Radar Minimap Tracking
             updateRadarTrack(tel, session, allDrivers);
@@ -2427,8 +2409,8 @@
                     else if (displayPos === 3) posColorClass = 'pos-p3';
 
                     // Pit indicator
-                    const inPit = d.inPit === true || d.in_pit === true || d.surface === 1 || d.surface === 2;
-                    const pitHtml = inPit ? '<span class="pit-badge">PIT</span>' : (d.pitCount > 0 ? `<span style="color:var(--text-muted); font-size:0.65rem;">${d.pitCount}</span>` : '-');
+                    const dcPit = (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.classifyPitState === 'function') ? window.GridUpTelemetryNormalizer.classifyPitState(d) : { inPit: d.inPit === true || d.in_pit === true || d.surface === 1, approachingPits: d.surface === 2 };
+                    const pitHtml = dcPit.inPit ? '<span class="pit-badge">PIT</span>' : (dcPit.approachingPits ? '<span class="pit-badge" style="background:rgba(56,189,248,0.16); color:#38bdf8; border-color:rgba(56,189,248,0.4);">APP</span>' : (d.pitCount > 0 ? `<span style="color:var(--text-muted); font-size:0.65rem;">${d.pitCount}</span>` : '-'));
 
                     // Laptimes
                     const isBestPurple = d.bestLap > 15 && Math.abs(d.bestLap - sessionBestLap) < 0.001;
@@ -2788,9 +2770,9 @@
                 barFill.style.width = `${pct}%`;
             }
 
-            const inPit = targetDriver?.surface === 1 || targetDriver?.surface === 2 || (targetDriver?.inPit === true);
+            const tgtPit = (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.classifyPitState === 'function') ? window.GridUpTelemetryNormalizer.classifyPitState(targetDriver || {}, tel) : { inPit: targetDriver?.surface === 1 || targetDriver?.inPit === true, approachingPits: targetDriver?.surface === 2 };
             if (pitWindowTag) {
-                pitWindowTag.textContent = inPit ? 'IN PIT' : `PIT: ~${lapsLeft.toFixed(1)} LAPS`;
+                pitWindowTag.textContent = tgtPit.inPit ? 'IN PIT' : (tgtPit.approachingPits ? 'APPROACHING PITS' : `PIT: ~${lapsLeft.toFixed(1)} LAPS`);
             }
 
             const burnLastEl = document.getElementById('fuel-burn-last');
@@ -2816,38 +2798,37 @@
             }
         }
 
-        // Tyre & Thermal Centre
-        function renderTyreThermal(tel) {
+        // Engine Monitoring & Race Control Flags (Neutral thresholds, zero tyre UI)
+        function renderEngineAndFlags(tel, targetDriver) {
             const health = tel.health || {};
-            const tyres = health.tyres || {};
-
-            const corners = ['LF', 'RF', 'LR', 'RR'];
-            corners.forEach(c => {
-                const cornerKey = c.toLowerCase();
-                const tData = tyres[c] || {};
-                const p = tData.p || 0;
-                const t = tData.t || 0;
-                const w = tData.wear !== undefined ? tData.wear : 100;
-
-                const card = document.getElementById(`tyre-card-${cornerKey}`);
-                const pEl = document.getElementById(`tyre-press-${cornerKey}`);
-                const tEl = document.getElementById(`tyre-temp-${cornerKey}`);
-                const wEl = document.getElementById(`tyre-wear-${cornerKey}`);
-
-                if (pEl) pEl.textContent = p > 0 ? (useImperial ? `${p.toFixed(1)} PSI` : `${(p * 6.89476).toFixed(0)} kPa`) : '--';
-                if (tEl) tEl.textContent = t > 0 ? (useImperial ? `${Math.round(t * 1.8 + 32)}°F` : `${Math.round(t)}°C`) : '--';
-                if (wEl) wEl.style.width = `${Math.min(Math.max(w, 0), 100)}%`;
-
-                if (card && t > 0) {
-                    card.className = 'tyre-card ' + (t < 65 ? 'thermal-cold' : (t < 100 ? 'thermal-optimal' : (t < 115 ? 'thermal-warm' : 'thermal-hot')));
-                }
-            });
-
-            // Engine Temps
+            const isValid = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
             const waterEl = document.getElementById('engine-water-temp');
             const oilEl = document.getElementById('engine-oil-temp');
-            if (waterEl) waterEl.textContent = health.waterTemp ? (useImperial ? `${Math.round(health.waterTemp * 1.8 + 32)}°F` : `${Math.round(health.waterTemp)}°C`) : '--';
-            if (oilEl) oilEl.textContent = health.oilTemp ? (useImperial ? `${Math.round(health.oilTemp * 1.8 + 32)}°F` : `${Math.round(health.oilTemp)}°C`) : '--';
+            const pressEl = document.getElementById('engine-oil-press');
+            if (waterEl) waterEl.textContent = isValid(health.waterTemp) ? (useImperial ? `${Math.round(health.waterTemp * 1.8 + 32)}°F` : `${Math.round(health.waterTemp)}°C`) : '--';
+            if (oilEl) oilEl.textContent = isValid(health.oilTemp) ? (useImperial ? `${Math.round(health.oilTemp * 1.8 + 32)}°F` : `${Math.round(health.oilTemp)}°C`) : '--';
+            if (pressEl) pressEl.textContent = isValid(health.oilPress) ? (useImperial ? `${(health.oilPress * 14.5038).toFixed(1)} PSI` : `${health.oilPress.toFixed(1)} bar`) : '--';
+
+            const norm = window.GridUpTelemetryNormalizer || {};
+            const pitBadge = document.getElementById('dc-pit-state-badge');
+            if (pitBadge && typeof norm.classifyPitState === 'function') {
+                const pit = norm.classifyPitState(targetDriver || {}, tel);
+                pitBadge.textContent = pit.label;
+                pitBadge.className = `dc-flag-pill ${pit.inPit ? 'is-warn' : (pit.offTrack ? 'is-danger' : (pit.approachingPits ? '' : 'is-ok'))}`;
+            }
+
+            const flagsStrip = document.getElementById('dc-flags-strip');
+            if (flagsStrip && typeof norm.decodeSimulatorFlags === 'function') {
+                const decoded = norm.decodeSimulatorFlags(tel.session_flags || tel.target_flag_bitmask, tel.target_flags);
+                if (decoded.flags.length === 0) {
+                    flagsStrip.innerHTML = '<span class="dc-flag-pill">No active flags</span>';
+                } else {
+                    flagsStrip.innerHTML = decoded.flags.map(f => {
+                        const cls = f.tone === 'danger' ? 'is-danger' : (f.tone === 'warn' ? 'is-warn' : (f.tone === 'ok' ? 'is-ok' : ''));
+                        return `<span class="dc-flag-pill ${cls}">${escapeHtml(f.label)}</span>`;
+                    }).join('');
+                }
+            }
         }
 
         // Oscilloscope History Buffer & 60fps Trace Render

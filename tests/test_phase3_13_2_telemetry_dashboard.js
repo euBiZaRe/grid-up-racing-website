@@ -465,5 +465,26 @@ test('telemetry.html runtime: valid fuel strategy, stale stream suppression, spe
     assert.strictEqual(h.getEl('tel-fuel-lapsrem-val').textContent, '--');
 });
 
+test('fuel.html eliminates idle SAFE TO FINISH / 58m defaults and suppresses invalid/stale strategy outputs', () => {
+    const fuelHtml = fs.readFileSync(path.join(__dirname, '..', 'fuel.html'), 'utf8');
+    assert.ok(fuelHtml.includes('FUEL DATA UNAVAILABLE'), 'fuel.html default status must be FUEL DATA UNAVAILABLE');
+    assert.strictEqual(fuelHtml.includes('~58m (32 Laps)'), false, 'fuel.html must not contain hardcoded ~58m (32 Laps)');
+    assert.ok(fuelHtml.includes('renderUnavailableFuelState'), 'fuel.html must define renderUnavailableFuelState');
+    assert.ok(fuelHtml.includes('assessStreamFreshness'), 'fuel.html must check stream freshness');
+});
+
+test('data-center.html removes all tyre-health/thermal UI and uses Engine Monitoring + classifyPitState', () => {
+    const dcHtml = fs.readFileSync(path.join(__dirname, '..', 'data-center.html'), 'utf8');
+    assert.strictEqual(dcHtml.includes('TYRE & BRAKE THERMAL CENTRE'), false, 'tyre panel heading must be removed');
+    assert.strictEqual(dcHtml.includes('tyre-card-'), false, 'tyre cards must be removed');
+    assert.strictEqual(dcHtml.includes('health.tyres'), false, 'health.tyres must be removed');
+    assert.strictEqual(dcHtml.includes('renderTyreThermal'), false, 'renderTyreThermal must be removed');
+    assert.ok(dcHtml.includes('css/tokens.css'), 'data-center.html must link css/tokens.css');
+    assert.ok(dcHtml.includes('dc-engine-panel'), 'data-center.html must include dc-engine-panel');
+    assert.ok(dcHtml.includes('engine-oil-press'), 'data-center.html must include engine-oil-press');
+    assert.ok(dcHtml.includes('dc-flags-strip'), 'data-center.html must include dc-flags-strip');
+    assert.ok(dcHtml.includes('classifyPitState'), 'data-center.html must use classifyPitState');
+});
+
 console.log(`\nPhase 3.13.2.2 Summary: ${passed} Passed, ${failed} Failed`);
 if (failed > 0) process.exit(1);
