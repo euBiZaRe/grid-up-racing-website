@@ -401,20 +401,22 @@
                     return;
                 }
 
-                const data = docSnap.data();
+                const data = docSnap.data() || {};
+                const sessionInfo = (data.session_info && typeof data.session_info === 'object') ? data.session_info : {};
+                const sessionTypeTxt = sessionInfo.sessionType || 'Session';
 
-                document.getElementById('report-title').textContent = `${data.session_info.sessionType} Telemetry Report`;
-                document.getElementById('report-track-txt').textContent = data.session_info.trackName;
-                document.getElementById('report-date-txt').textContent = data.session_info.date;
-                document.getElementById('report-type-badge').textContent = data.session_info.sessionType;
+                document.getElementById('report-title').textContent = `${sessionTypeTxt} Telemetry Report`;
+                document.getElementById('report-track-txt').textContent = sessionInfo.trackName || 'Unknown Track';
+                document.getElementById('report-date-txt').textContent = sessionInfo.date || '--';
+                document.getElementById('report-type-badge').textContent = sessionTypeTxt;
 
-                const summ = data.summary || {};
+                const summ = (data.summary && typeof data.summary === 'object') ? data.summary : {};
                 const incompleteParts = [];
                 if (summ.laps_truncated) {
-                    incompleteParts.push(`lap table truncated to the most recent ${data.laps ? data.laps.length : 1000} of ${summ.total_laps_local || summ.total_laps || 'total'} local laps`);
+                    incompleteParts.push(`lap table truncated to the most recent ${Array.isArray(data.laps) ? data.laps.length : 1000} of ${summ.total_laps_local || summ.total_laps || 'total'} local laps`);
                 }
                 if (summ.events_truncated) {
-                    incompleteParts.push(`events prioritized to ${data.events ? data.events.length : 500} of ${summ.total_events_local || 'total'} local events`);
+                    incompleteParts.push(`events prioritized to ${Array.isArray(data.events) ? data.events.length : 500} of ${summ.total_events_local || 'total'} local events`);
                 }
                 if (summ.setup_yaml_omitted_cloud) {
                     incompleteParts.push('full garage setup YAML omitted from cloud summary');
@@ -426,15 +428,15 @@
                         banner.textContent = `Incomplete Cloud Record: ${detailTxt}. The full race log remains stored locally on the recording PC.`;
                         banner.style.display = 'block';
                     }
-                    document.getElementById('report-type-badge').textContent = `${data.session_info.sessionType} (Partial Cloud Record)`;
+                    document.getElementById('report-type-badge').textContent = `${sessionTypeTxt} (Partial Cloud Record)`;
                 }
 
-                document.getElementById('stat-total-laps').textContent = summ.total_laps || 0;
+                document.getElementById('stat-total-laps').textContent = summ.total_laps ?? 0;
                 document.getElementById('stat-best-lap').textContent = formatLapTime(summ.fastest_lap);
                 document.getElementById('stat-avg-lap').textContent = formatLapTime(summ.avg_lap_time);
-                document.getElementById('stat-fuel').textContent = `${summ.fuel_used || 0} L`;
+                document.getElementById('stat-fuel').textContent = (summ.fuel_used !== null && summ.fuel_used !== undefined) ? `${summ.fuel_used} L` : 'N/A';
 
-                const stints = data.stints || [];
+                const stints = Array.isArray(data.stints) ? data.stints.filter(s => s && typeof s === 'object') : [];
                 const stintsTimeline = document.getElementById('stints-timeline-bar');
                 const stintsTableBody = document.getElementById('stints-table-body');
                 const stintColors = ['#7C3AED', '#2563EB', '#10B981', '#D97706', '#DC2626', '#EC4899'];
@@ -474,10 +476,13 @@
                     });
                 }
 
-                const laps = data.laps || [];
+                const laps = Array.isArray(data.laps) ? data.laps.filter(l => l && typeof l === 'object') : [];
                 const lapsTableBody = document.getElementById('laps-table-body');
                 if (laps.length > 0) {
                     lapsTableBody.innerHTML = '';
+                    const lapsFrag = document.createDocumentFragment();
+                    const isV2 = (sessionInfo.schemaVersion >= 2);
+                    const setupRegistry = (isV2 && data.car_setup && data.car_setup.setups) ? data.car_setup.setups : null;
                     laps.forEach(l => {
                         const tr = document.createElement('tr');
                         const isFastest = l.lap_time === summ.fastest_lap;
@@ -491,24 +496,26 @@
                             }
                         });
 
-                        const isV2 = (data.session_info && data.session_info.schemaVersion >= 2);
-                        const setupRegistry = (isV2 && data.car_setup && data.car_setup.setups) ? data.car_setup.setups : null;
                         const resolvedSetupName = (l.setup_id && setupRegistry && setupRegistry[l.setup_id])
                             ? (setupRegistry[l.setup_id].setupName || l.setup_name)
                             : (l.setup_name || (l.car_setup && l.car_setup.setupName) || '');
                         const fuelLevelTxt = (l.fuel_level !== null && l.fuel_level !== undefined) ? `${esc(l.fuel_level)} L` : 'N/A';
+                        const fuelBurnTxt = (l.fuel_valid === false) ? 'N/A' : (l.fuel_used > 0 ? `${esc(l.fuel_used)} L` : '--');
 
                         tr.innerHTML = `
                             <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${esc(l.lap_num)}</td>
                             <td ${lapTimeClass}>${esc(formatLapTime(l.lap_time))}</td>
                             <td class="laptime-mono">${fuelLevelTxt}</td>
-                            <td class="laptime-mono">${l.fuel_used > 0 ? `${esc(l.fuel_used)} L` : '--'}</td>
+                            <td class="laptime-mono">${fuelBurnTxt}</td>
                             <td class="laptime-mono" style="font-weight:600; color:var(--ink-primary);">P${esc(l.position || '--')}</td>
                             <td>${stintBadge}</td>
                         `;
                         if (resolvedSetupName) tr.title = `Setup: ${resolvedSetupName}`;
-                        lapsTableBody.appendChild(tr);
+                        lapsFrag.appendChild(tr);
                     });
+                    lapsTableBody.appendChild(lapsFrag);
+                } else {
+                    lapsTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--ink-muted);">No lap telemetry recorded.</td></tr>';
                 }
 
                 const labels = laps.map(l => `L${l.lap_num}`);
@@ -571,14 +578,15 @@
                     }
                 });
 
-                const events = data.events || [];
+                const events = Array.isArray(data.events) ? data.events.filter(e => e && typeof e === 'object') : [];
                 const eventsTableBody = document.getElementById('events-table-body');
 
                 function getEventBadge(type) {
+                    const safeType = String(type || 'event');
                     let color = '#9BA3B5';
                     let bg = 'rgba(155, 163, 181, 0.1)';
                     let border = 'rgba(155, 163, 181, 0.3)';
-                    switch(type) {
+                    switch(safeType) {
                         case 'overtake': color = '#22C55E'; bg = 'rgba(34,197,94,0.14)'; border = 'rgba(34,197,94,0.35)'; break;
                         case 'lost_position': color = '#EAB308'; bg = 'rgba(234,179,8,0.14)'; border = 'rgba(234,179,8,0.35)'; break;
                         case 'offtrack': color = '#FACC15'; bg = 'rgba(250,204,21,0.14)'; border = 'rgba(250,204,21,0.35)'; break;
@@ -586,11 +594,12 @@
                         case 'crash':
                         case 'impact': color = '#EF4444'; bg = 'rgba(239,68,68,0.14)'; border = 'rgba(239,68,68,0.35)'; break;
                     }
-                    return `<span class="badge" style="background:${bg}; color:${color}; border:1px solid ${border};">${type.toUpperCase().replace('_', ' ')}</span>`;
+                    return `<span class="badge" style="background:${bg}; color:${color}; border:1px solid ${border};">${esc(safeType.toUpperCase().replace('_', ' '))}</span>`;
                 }
 
                 if (events.length > 0) {
                     eventsTableBody.innerHTML = '';
+                    const evFrag = document.createDocumentFragment();
                     events.forEach(e => {
                         const tr = document.createElement('tr');
                         let timeStr = '--';
@@ -599,13 +608,14 @@
                             timeStr = dateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                         }
                         tr.innerHTML = `
-                            <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${e.lap_num}</td>
+                            <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${esc(e.lap_num ?? '--')}</td>
                             <td>${getEventBadge(e.type)}</td>
-                            <td style="color: var(--ink-primary); font-weight: 500;">${esc(e.description)}</td>
+                            <td style="color: var(--ink-primary); font-weight: 500;">${esc(e.description || '')}</td>
                             <td class="laptime-mono" style="color: var(--ink-muted); font-size: 0.82rem;">${timeStr}</td>
                         `;
-                        eventsTableBody.appendChild(tr);
+                        evFrag.appendChild(tr);
                     });
+                    eventsTableBody.appendChild(evFrag);
                 }
 
                 if (typeof lucide !== 'undefined') lucide.createIcons();
