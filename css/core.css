@@ -273,6 +273,7 @@ nav#navbar {
     top: 0;
     left: 0;
     right: 0;
+    max-width: 100vw;
     height: var(--nav-height);
     z-index: 1000;
     background-color: rgba(9, 10, 15, 0.92);
@@ -792,7 +793,17 @@ nav#navbar .container {
         height: 36px;
     }
     .btn-nav-login {
-        padding: 0 0.6rem;
+        padding: 0 0.55rem;
+        min-width: 36px;
+        height: 36px;
+        justify-content: center;
+    }
+    .btn-nav-login span {
+        display: none;
+    }
+    .container {
+        padding: 0 var(--space-4);
+    }
         font-size: 0.68rem;
         height: 34px;
     }
@@ -967,6 +978,177 @@ nav#navbar .container {
 .gu-modal-close:hover {
     color: var(--ink-primary);
     border-color: var(--border-strong);
+}
+
+/* ==========================================================================
+   SHARED GLOBAL & MOTORSPORT FOUNDATION COMPONENTS (Phase 3.13.3.1)
+   ========================================================================== */
+.page-container {
+    width: 100%;
+    max-width: var(--container-max);
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-5);
+}
+
+.page-header {
+    padding: var(--space-6) 0 var(--space-5);
+    border-bottom: 1px solid var(--border-subtle);
+    margin-bottom: var(--space-5);
+}
+
+.gu-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.gu-tab {
+    padding: var(--space-2) var(--space-4);
+    font-family: var(--font-display);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color var(--ease-fast), border-color var(--ease-fast);
+}
+
+.gu-tab.active,
+.gu-tab[aria-selected="true"] {
+    color: var(--ink-primary);
+    border-bottom-color: var(--brand-primary);
+}
+
+.gu-toast {
+    position: fixed;
+    bottom: var(--space-5);
+    right: var(--space-5);
+    z-index: var(--z-toast);
+    padding: var(--space-3) var(--space-4);
+    background-color: var(--surface-elevated);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--ink-primary);
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: var(--shadow-modal);
+}
+
+.gu-empty {
+    text-align: center;
+    padding: var(--space-8) var(--space-5);
+    background-color: var(--surface-base);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    color: var(--ink-secondary);
+}
+
+.gu-skeleton {
+    background: linear-gradient(90deg, var(--surface-base) 25%, var(--surface-elevated) 50%, var(--surface-base) 75%);
+    background-size: 200% 100%;
+    border-radius: var(--radius-sm);
+    min-height: 1rem;
+}
+
+.form-control {
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    background-color: var(--surface-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    color: var(--ink-primary);
+    font-size: 0.875rem;
+    transition: border-color var(--ease-fast);
+}
+
+.form-control:focus {
+    outline: none;
+    border-color: var(--brand-accent);
+}
+
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.badge,
+.status-pill,
+.squad-pill,
+.driver-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.18rem 0.5rem;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: 1px solid var(--border-default);
+    background-color: var(--surface-elevated);
+    color: var(--ink-secondary);
+}
+
+.status-pill.is-live {
+    color: var(--status-live);
+    background-color: var(--status-live-tint);
+    border-color: rgba(34, 197, 94, 0.35);
+}
+
+.status-pill.is-caution {
+    color: var(--status-caution);
+    background-color: var(--status-caution-tint);
+    border-color: rgba(245, 158, 11, 0.35);
+}
+
+.status-pill.is-danger {
+    color: var(--status-danger);
+    background-color: var(--status-danger-tint);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+.event-card {
+    background-color: var(--surface-base);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--brand-primary);
+    border-radius: var(--radius-md);
+    padding: var(--space-4) var(--space-5);
+}
+
+.timing-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.82rem;
+}
+
+.timing-table th,
+.timing-table td {
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+}
+
+.timing-table th {
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+    background-color: var(--surface-base);
+}
+
+@media (max-width: 640px) {
+    .page-container {
+        padding: var(--space-4) var(--space-3);
+    }
 }
 
 /* Reduced Motion Respect */
