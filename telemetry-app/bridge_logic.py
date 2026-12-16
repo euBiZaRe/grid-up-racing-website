@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.2"
+BRIDGE_VERSION = "2.3.3"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2247,8 +2247,69 @@ class TelemetryBridge:
             self.log(f"Error accessing array {array_name} at index {index}: {e}")
         return default_val
 
+    def _diagnose_iracing_status(self):
+        sim_status = "Unknown"
+        event_status = "Unknown"
+        if sys.platform == "win32":
+            try:
+                opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+                with opener.open("http://127.0.0.1:32034/get_sim_status?object=SimStatus", timeout=1.0) as resp:
+                    sim_status = resp.read().decode("utf-8", errors="replace").strip()
+            except Exception as e:
+                sim_status = f"Unreachable ({e})"
+
+            try:
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                h = kernel32.OpenEventW(0x00100000, False, "Local\\IRSDKDataValidEventName")
+                if h:
+                    kernel32.CloseHandle(h)
+                    event_status = "OK (Shared memory event openable)"
+                else:
+                    err = ctypes.get_last_error()
+                    if err == 5:
+                        event_status = "ACCESS DENIED (err=5: iRacing is running as Admin — run this app as Admin)"
+                    elif err == 2:
+                        event_status = "Not Found (err=2: Load into a 3D iRacing session)"
+                    else:
+                        event_status = f"OpenEventW failed (err={err})"
+            except Exception as e:
+                event_status = f"Error ({e})"
+        return sim_status, event_status
+
+    def _try_startup_iracing(self):
+        if self.ir.is_connected:
+            return True
+        if self.ir.startup():
+            return True
+        if sys.platform == "win32":
+            # Fallback: if a system proxy broke pyirsdk's urlopen(127.0.0.1:32034)
+            # or SimStatus is lagging, check shared memory event directly.
+            try:
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                h = kernel32.OpenEventW(0x00100000, False, "Local\\IRSDKDataValidEventName")
+                if h:
+                    kernel32.CloseHandle(h)
+                    orig_check = getattr(self.ir, "_check_sim_status", None)
+                    if callable(orig_check):
+                        self.ir._check_sim_status = lambda: True
+                        try:
+                            if self.ir.startup():
+                                self.log("[iRacing] Connected via direct shared-memory fallback (bypassed SimStatus proxy).")
+                                return True
+                        finally:
+                            self.ir._check_sim_status = orig_check
+                else:
+                    err = ctypes.get_last_error()
+                    now_ts = time.time()
+                    if err == 5 and (now_ts - getattr(self, "_last_ir_diag_log_ts", 0.0)) >= 30.0:
+                        self._last_ir_diag_log_ts = now_ts
+                        self.log("[iRacing] Access denied opening shared memory (err=5). Run GRiD UP Telemetry as Administrator.")
+            except Exception:
+                pass
+        return False
+
     def get_telemetry_data(self, consume=False):
-        if not self.ir.is_connected and not self.ir.startup():
+        if not self._try_startup_iracing():
             return None
             
         try:
@@ -3043,248 +3104,251 @@ class TelemetryBridge:
 
         while self.running:
             loop_start = time.time()
-            if (loop_start - last_routing_sync) >= 30.0:
-                last_routing_sync = loop_start
-                if self._cloud_network_allowed():
-                    threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
+            try:
+                if (loop_start - last_routing_sync) >= 30.0:
+                    last_routing_sync = loop_start
+                    if self._cloud_network_allowed():
+                        threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
 
-            curr_conn = self.ir.is_connected
+                curr_conn = self.ir.is_connected
             
-            if curr_conn != last_conn_status:
-                self.log(f"iRacing Connection: {'Connected' if curr_conn else 'Disconnected'}")
-                if not curr_conn:
-                    self.save_race_log()
-                    self.reset_session_telemetry_state()
-                    self._active_session_key = None
-                    self._offline_session_id = None
-                    self._offline_session_meta_key = None
-                    self.send_local_post("/api/bridge/end_session", {})
-                    try:
-                        self.ir.shutdown()
-                    except:
-                        pass
-                if self.status_callback:
-                    self.status_callback("connection", curr_conn)
-                last_conn_status = curr_conn
-
-            current_interval = 0.2 if (curr_conn and (self.is_on_track or getattr(self, 'is_spectating_active', False))) else 1.0
-            should_consume = (loop_start - last_fb_update) >= current_interval
-            
-            result = self.get_telemetry_data(consume=should_consume)
-            if result:
-                telemetry, session = result
-                
-                # Initialize race log if session changes or starts
-                sid = session.get('sid', -1)
-                if sid != -1:
-                    self.check_session_init(sid, telemetry, session)
-                    # Periodically re-sync local dashboard session status (every 5 seconds)
-                    if not hasattr(self, 'last_local_start_post'):
-                        self.last_local_start_post = 0.0
-                    now = time.time()
-                    if now - self.last_local_start_post > 5.0:
-                        self.last_local_start_post = now
-                        player_car = "Unknown Car"
+                if curr_conn != last_conn_status:
+                    self.log(f"iRacing Connection: {'Connected' if curr_conn else 'Disconnected'}")
+                    if not curr_conn:
+                        self.save_race_log()
+                        self.reset_session_telemetry_state()
+                        self._active_session_key = None
+                        self._offline_session_id = None
+                        self._offline_session_meta_key = None
+                        self.send_local_post("/api/bridge/end_session", {})
                         try:
-                            driver_info = self.ir['DriverInfo']
-                            my_idx = self.get_safe('PlayerCarIdx', -1)
-                            if driver_info and 'Drivers' in driver_info:
-                                for d in driver_info['Drivers']:
-                                    if d['CarIdx'] == my_idx:
-                                        player_car = d.get('CarScreenName', 'Unknown Car')
-                                        break
+                            self.ir.shutdown()
                         except:
                             pass
-                        self.send_local_post("/api/bridge/start_session", {
-                            "sessionId": sid,
-                            "trackName": session.get('trackName', 'iRacing'),
-                            "carName": player_car,
-                            "driverName": self.config['driverName']
-                        })
-                    
-                # Stint state and driver change detection
-                self.check_stint_transition(telemetry)
+                    if self.status_callback:
+                        self.status_callback("connection", curr_conn)
+                    last_conn_status = curr_conn
+
+                current_interval = 0.2 if (curr_conn and (self.is_on_track or getattr(self, 'is_spectating_active', False))) else 1.0
+                should_consume = (loop_start - last_fb_update) >= current_interval
+            
+                result = self.get_telemetry_data(consume=should_consume)
+                if result:
+                    telemetry, session = result
                 
-                # Check for race incidents/overtakes
-                self.check_race_events(telemetry)
-                
-                # Stream to local dashboard if on track
-                if self.is_on_track:
-                    self.local_counter += 1
-                    # Sample at approx 30Hz (every 4 frames since loop runs at 120Hz)
-                    if self.local_counter % 4 == 0:
-                        frame = {
-                            "lapDist": float(self.get_safe('LapDist', 0.0)),
-                            "speed": float(telemetry.get('speed', 0.0)),
-                            "throttle": float(telemetry.get('throttle', 0.0) / 100.0),
-                            "brake": float(telemetry.get('brake', 0.0) / 100.0),
-                            "gear": int(telemetry.get('gear', 0)),
-                            "steeringAngle": float(telemetry.get('steering', 0.0)),
-                            "timestamp": float(telemetry.get('session_time', 0.0)),
-                            "latAccel": float(self.get_safe('LatAccel', 0.0)),
-                            "longAccel": float(self.get_safe('LongAccel', 0.0)),
-                            "lfTemp": float(self.get_safe('LFtempCL', 0.0)),
-                            "rfTemp": float(self.get_safe('RFtempCL', 0.0)),
-                            "lrTemp": float(self.get_safe('LRtempCL', 0.0)),
-                            "rrTemp": float(self.get_safe('RRtempCL', 0.0)),
-                            "fuelLevel": float(telemetry.get('fuel') or 0.0),
-                            "trackTemp": float(telemetry.get('track_temp', 0.0)),
-                            "airTemp": float(telemetry.get('air_temp', 0.0)),
-                            "tyreCompound": int(self.get_safe('PlayerTireCompound', 0))
-                        }
-                        self.local_batch_queue.append(frame)
-
-                        # Flush batch when it reaches 10 frames (about every 0.3s)
-                        if len(self.local_batch_queue) >= 10:
-                            self.send_local_post("/api/bridge/telemetry_batch", {"frames": list(self.local_batch_queue)})
-                            self.local_batch_queue.clear()
-
-                    # Collect high-density lap points (60Hz - iRacing Native Max) for detailed analysis
-                    now_time = time.time()
-                    if now_time - self.last_lap_point_time >= 0.015:
-                        self.last_lap_point_time = now_time
-                        lap_dist_pct = self.get_safe('LapDistPct', 0.0)
-                        if 0.0 <= lap_dist_pct <= 1.0:
-                            my_idx = self.get_safe('PlayerCarIdx', -1)
-                            idx_lats = self.get_safe('CarIdxLat', [])
-                            idx_lons = self.get_safe('CarIdxLon', [])
-                            car_idx_lat = idx_lats[my_idx] if (type(idx_lats) in (list, tuple) and my_idx >= 0 and my_idx < len(idx_lats)) else 0.0
-                            car_idx_lon = idx_lons[my_idx] if (type(idx_lons) in (list, tuple) and my_idx >= 0 and my_idx < len(idx_lons)) else 0.0
-                            
-                            raw_lat = float(self.get_safe('Lat', 0.0) or self.get_safe('PlayerCarLat', 0.0) or car_idx_lat or 0.0)
-                            raw_lon = float(self.get_safe('Lon', 0.0) or self.get_safe('PlayerCarLon', 0.0) or car_idx_lon or 0.0)
-
-                            self.current_lap_points.append({
-                                'pct': round(float(lap_dist_pct), 5),
-                                'lat': raw_lat,
-                                'lon': raw_lon,
-                                'spd': float(telemetry.get('speed', 0.0)),
-                                'rpm': int(telemetry.get('rpm', 0)),
-                                'thr': int(telemetry.get('throttle', 0.0)),
-                                'brk': int(telemetry.get('brake', 0.0)),
-                                'str': round(float(telemetry.get('steering', 0.0)), 3),
-                                'abs': bool(telemetry.get('abs', False)),
-                                'gear': int(telemetry.get('gear', 0)),
-                                'lata': round(float(self.get_safe('LatAccel', 0.0)), 2),
-                                'lona': round(float(self.get_safe('LongAccel', 0.0)), 2)
+                    # Initialize race log if session changes or starts
+                    sid = session.get('sid', -1)
+                    if sid != -1:
+                        self.check_session_init(sid, telemetry, session)
+                        # Periodically re-sync local dashboard session status (every 5 seconds)
+                        if not hasattr(self, 'last_local_start_post'):
+                            self.last_local_start_post = 0.0
+                        now = time.time()
+                        if now - self.last_local_start_post > 5.0:
+                            self.last_local_start_post = now
+                            player_car = "Unknown Car"
+                            try:
+                                driver_info = self.ir['DriverInfo']
+                                my_idx = self.get_safe('PlayerCarIdx', -1)
+                                if driver_info and 'Drivers' in driver_info:
+                                    for d in driver_info['Drivers']:
+                                        if d['CarIdx'] == my_idx:
+                                            player_car = d.get('CarScreenName', 'Unknown Car')
+                                            break
+                            except:
+                                pass
+                            self.send_local_post("/api/bridge/start_session", {
+                                "sessionId": sid,
+                                "trackName": session.get('trackName', 'iRacing'),
+                                "carName": player_car,
+                                "driverName": self.config['driverName']
                             })
-                            
-                velocity = telemetry.get('speed', 0)
-                if not self.is_on_track and velocity > 1:
-                    self.is_on_track = True
-                    self.stint_lap_count = 0
-                    self.stint_start_time = time.time()
-                elif self.is_on_track and velocity < 0.5:
-                    if not hasattr(self, 'stop_timer'):
-                        self.stop_timer = time.time()
-                    if time.time() - self.stop_timer > 5.0:
-                        self.is_on_track = False
-                else:
-                    self.stop_timer = time.time()
                     
-                is_player_frame = (not telemetry.get('isSpectating', False)) and bool(telemetry.get('isPlayerOnTrack', False))
-                curr_lap = telemetry.get('playerLap', -1) if is_player_frame else -1
-                if is_player_frame:
-                    if self.last_processed_lap == -1 and curr_lap != -1:
-                        self.last_processed_lap = curr_lap
-                        self.current_lap_points = []
-                    elif curr_lap > self.last_processed_lap and self.last_processed_lap != -1:
-                        self.stint_lap_count += 1
-
-                        # Log completed lap (only for active local player, never spectator)
-                        last_lap_time = self.get_safe('LapLastLapTime', -1.0)
-                        if last_lap_time > 0:
-                            self.log_completed_lap(self.last_processed_lap, last_lap_time, telemetry)
-
-                            # Upload high-density lap details for track analysis
-                            if self.has_cloud_auth() and self.current_lap_points:
-                                try:
-                                    lap_num_str = str(self.last_processed_lap)
-                                    # Resolve car name for player
-                                    player_car = "Unknown Car"
-                                    try:
-                                        driver_info = self.ir['DriverInfo']
-                                        my_idx = self.get_safe('PlayerCarIdx', -1)
-                                        if driver_info and 'Drivers' in driver_info:
-                                            for d in driver_info['Drivers']:
-                                                if d['CarIdx'] == my_idx:
-                                                    player_car = d.get('CarScreenName', 'Unknown Car')
-                                                    break
-                                    except:
-                                        pass
-
-                                    lap_payload = {
-                                        'lap_num': self.last_processed_lap,
-                                        'lap_time': round(last_lap_time, 3),
-                                        'driver_name': self.config['driverName'],
-                                        'points': self.current_lap_points,
-                                        'timestamp': time.time(),
-                                        'track_name': session.get('trackName', 'Unknown Track'),
-                                        'track_id': session.get('trackId', 1),
-                                        'car_name': player_car
-                                    }
-                                    self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/laps/{lap_num_str}", lap_payload)
-
-                                    # Duplicate to 'best' if this matches best session lap
-                                    best_lap_time = self.get_safe('LapBestLapTime', -1.0)
-                                    if abs(last_lap_time - best_lap_time) < 0.05 or best_lap_time <= 0:
-                                        self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/best", lap_payload)
-                                except Exception as e:
-                                    self.log(f"Failed to upload lap telemetry analysis: {e}")
-
-                        self.last_processed_lap = curr_lap
-                        self.current_lap_points = []
+                    # Stint state and driver change detection
+                    self.check_stint_transition(telemetry)
                 
-                telemetry['stint_laps'] = self.stint_lap_count
-                telemetry['sid'] = session.get('sid', -1)
-            else:
-                telemetry, session = self.simulate_telemetry()
+                    # Check for race incidents/overtakes
+                    self.check_race_events(telemetry)
+                
+                    # Stream to local dashboard if on track
+                    if self.is_on_track:
+                        self.local_counter += 1
+                        # Sample at approx 30Hz (every 4 frames since loop runs at 120Hz)
+                        if self.local_counter % 4 == 0:
+                            frame = {
+                                "lapDist": float(self.get_safe('LapDist', 0.0)),
+                                "speed": float(telemetry.get('speed', 0.0)),
+                                "throttle": float(telemetry.get('throttle', 0.0) / 100.0),
+                                "brake": float(telemetry.get('brake', 0.0) / 100.0),
+                                "gear": int(telemetry.get('gear', 0)),
+                                "steeringAngle": float(telemetry.get('steering', 0.0)),
+                                "timestamp": float(telemetry.get('session_time', 0.0)),
+                                "latAccel": float(self.get_safe('LatAccel', 0.0)),
+                                "longAccel": float(self.get_safe('LongAccel', 0.0)),
+                                "lfTemp": float(self.get_safe('LFtempCL', 0.0)),
+                                "rfTemp": float(self.get_safe('RFtempCL', 0.0)),
+                                "lrTemp": float(self.get_safe('LRtempCL', 0.0)),
+                                "rrTemp": float(self.get_safe('RRtempCL', 0.0)),
+                                "fuelLevel": float(telemetry.get('fuel') or 0.0),
+                                "trackTemp": float(telemetry.get('track_temp', 0.0)),
+                                "airTemp": float(telemetry.get('air_temp', 0.0)),
+                                "tyreCompound": int(self.get_safe('PlayerTireCompound', 0))
+                            }
+                            self.local_batch_queue.append(frame)
 
-            packet = {
-                'telemetry': telemetry,
-                'session': session,
-                'is_live': session.get('is_live', False),
-                'v': BRIDGE_VERSION
-            }
-            self.broadcast(packet)
+                            # Flush batch when it reaches 10 frames (about every 0.3s)
+                            if len(self.local_batch_queue) >= 10:
+                                self.send_local_post("/api/bridge/telemetry_batch", {"frames": list(self.local_batch_queue)})
+                                self.local_batch_queue.clear()
 
-            # Cloud Realtime Telemetry & Presence Streaming
-            if curr_conn:
-                stream_identifier = self.config.get('streamKey') or self.config['machineId']
-                team_target = self.config.get('teamId') or 'solo'
-                is_spec = telemetry.get('isSpectating', False) if isinstance(telemetry, dict) else False
-                spec_name = telemetry.get('driverName') if is_spec else self.config['driverName']
-                spec_num = telemetry.get('carNum') if is_spec else self.get_safe('CarNumber', '-')
+                        # Collect high-density lap points (60Hz - iRacing Native Max) for detailed analysis
+                        now_time = time.time()
+                        if now_time - self.last_lap_point_time >= 0.015:
+                            self.last_lap_point_time = now_time
+                            lap_dist_pct = self.get_safe('LapDistPct', 0.0)
+                            if 0.0 <= lap_dist_pct <= 1.0:
+                                my_idx = self.get_safe('PlayerCarIdx', -1)
+                                idx_lats = self.get_safe('CarIdxLat', [])
+                                idx_lons = self.get_safe('CarIdxLon', [])
+                                car_idx_lat = idx_lats[my_idx] if (type(idx_lats) in (list, tuple) and my_idx >= 0 and my_idx < len(idx_lats)) else 0.0
+                                car_idx_lon = idx_lons[my_idx] if (type(idx_lons) in (list, tuple) and my_idx >= 0 and my_idx < len(idx_lons)) else 0.0
+                            
+                                raw_lat = float(self.get_safe('Lat', 0.0) or self.get_safe('PlayerCarLat', 0.0) or car_idx_lat or 0.0)
+                                raw_lon = float(self.get_safe('Lon', 0.0) or self.get_safe('PlayerCarLon', 0.0) or car_idx_lon or 0.0)
 
-                if (loop_start - last_presence_update) >= 5.0:
-                    presence = {
-                        'name': spec_name or self.config['driverName'],
-                        'status': 'online',
-                        'lastActive': int(loop_start * 1000),
-                        'protocol': 'v2',
-                        'carNum': spec_num or '-',
-                        'isSpectating': is_spec,
-                        'spectatingDriver': spec_name if is_spec else None,
-                        'spectatingCarNum': spec_num if is_spec else None,
-                        'uid': self.config.get('driverUid', '')
-                    }
-                    self.send_rtdb_payload(f"teams/{team_target}/drivers/{stream_identifier}", presence)
-                    last_presence_update = loop_start
+                                self.current_lap_points.append({
+                                    'pct': round(float(lap_dist_pct), 5),
+                                    'lat': raw_lat,
+                                    'lon': raw_lon,
+                                    'spd': float(telemetry.get('speed', 0.0)),
+                                    'rpm': int(telemetry.get('rpm', 0)),
+                                    'thr': int(telemetry.get('throttle', 0.0)),
+                                    'brk': int(telemetry.get('brake', 0.0)),
+                                    'str': round(float(telemetry.get('steering', 0.0)), 3),
+                                    'abs': bool(telemetry.get('abs', False)),
+                                    'gear': int(telemetry.get('gear', 0)),
+                                    'lata': round(float(self.get_safe('LatAccel', 0.0)), 2),
+                                    'lona': round(float(self.get_safe('LongAccel', 0.0)), 2)
+                                })
+                            
+                    velocity = telemetry.get('speed', 0)
+                    if not self.is_on_track and velocity > 1:
+                        self.is_on_track = True
+                        self.stint_lap_count = 0
+                        self.stint_start_time = time.time()
+                    elif self.is_on_track and velocity < 0.5:
+                        if not hasattr(self, 'stop_timer'):
+                            self.stop_timer = time.time()
+                        if time.time() - self.stop_timer > 5.0:
+                            self.is_on_track = False
+                    else:
+                        self.stop_timer = time.time()
+                    
+                    is_player_frame = (not telemetry.get('isSpectating', False)) and bool(telemetry.get('isPlayerOnTrack', False))
+                    curr_lap = telemetry.get('playerLap', -1) if is_player_frame else -1
+                    if is_player_frame:
+                        if self.last_processed_lap == -1 and curr_lap != -1:
+                            self.last_processed_lap = curr_lap
+                            self.current_lap_points = []
+                        elif curr_lap > self.last_processed_lap and self.last_processed_lap != -1:
+                            self.stint_lap_count += 1
 
-                if should_consume:
-                    diag_msg = f"Streaming Spectating (#{spec_num} {spec_name})" if is_spec else 'Streaming Standalone'
-                    heartbeat = {
-                        'telemetry': telemetry,
-                        'session': session,
-                        'timestamp': loop_start,
-                        'is_live': True,
-                        'v': BRIDGE_VERSION,
-                        'diag': {'status': 'OK', 'msg': diag_msg},
-                        'uid': self.config.get('driverUid', '')
-                    }
-                    self.send_rtdb_payload(f"teams/{team_target}/streams/{stream_identifier}", heartbeat)
-                    last_fb_update = loop_start
+                            # Log completed lap (only for active local player, never spectator)
+                            last_lap_time = self.get_safe('LapLastLapTime', -1.0)
+                            if last_lap_time > 0:
+                                self.log_completed_lap(self.last_processed_lap, last_lap_time, telemetry)
 
+                                # Upload high-density lap details for track analysis
+                                if self.has_cloud_auth() and self.current_lap_points:
+                                    try:
+                                        lap_num_str = str(self.last_processed_lap)
+                                        # Resolve car name for player
+                                        player_car = "Unknown Car"
+                                        try:
+                                            driver_info = self.ir['DriverInfo']
+                                            my_idx = self.get_safe('PlayerCarIdx', -1)
+                                            if driver_info and 'Drivers' in driver_info:
+                                                for d in driver_info['Drivers']:
+                                                    if d['CarIdx'] == my_idx:
+                                                        player_car = d.get('CarScreenName', 'Unknown Car')
+                                                        break
+                                        except:
+                                            pass
+
+                                        lap_payload = {
+                                            'lap_num': self.last_processed_lap,
+                                            'lap_time': round(last_lap_time, 3),
+                                            'driver_name': self.config['driverName'],
+                                            'points': self.current_lap_points,
+                                            'timestamp': time.time(),
+                                            'track_name': session.get('trackName', 'Unknown Track'),
+                                            'track_id': session.get('trackId', 1),
+                                            'car_name': player_car
+                                        }
+                                        self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/laps/{lap_num_str}", lap_payload)
+
+                                        # Duplicate to 'best' if this matches best session lap
+                                        best_lap_time = self.get_safe('LapBestLapTime', -1.0)
+                                        if abs(last_lap_time - best_lap_time) < 0.05 or best_lap_time <= 0:
+                                            self.send_rtdb_payload(f"teams/{self.config['teamId']}/laps_analysis/{self.config['machineId']}/best", lap_payload)
+                                    except Exception as e:
+                                        self.log(f"Failed to upload lap telemetry analysis: {e}")
+
+                            self.last_processed_lap = curr_lap
+                            self.current_lap_points = []
+                
+                    telemetry['stint_laps'] = self.stint_lap_count
+                    telemetry['sid'] = session.get('sid', -1)
+                else:
+                    telemetry, session = self.simulate_telemetry()
+
+                packet = {
+                    'telemetry': telemetry,
+                    'session': session,
+                    'is_live': session.get('is_live', False),
+                    'v': BRIDGE_VERSION
+                }
+                self.broadcast(packet)
+
+                # Cloud Realtime Telemetry & Presence Streaming
+                if curr_conn:
+                    stream_identifier = self.config.get('streamKey') or self.config['machineId']
+                    team_target = self.config.get('teamId') or 'solo'
+                    is_spec = telemetry.get('isSpectating', False) if isinstance(telemetry, dict) else False
+                    spec_name = telemetry.get('driverName') if is_spec else self.config['driverName']
+                    spec_num = telemetry.get('carNum') if is_spec else self.get_safe('CarNumber', '-')
+
+                    if (loop_start - last_presence_update) >= 5.0:
+                        presence = {
+                            'name': spec_name or self.config['driverName'],
+                            'status': 'online',
+                            'lastActive': int(loop_start * 1000),
+                            'protocol': 'v2',
+                            'carNum': spec_num or '-',
+                            'isSpectating': is_spec,
+                            'spectatingDriver': spec_name if is_spec else None,
+                            'spectatingCarNum': spec_num if is_spec else None,
+                            'uid': self.config.get('driverUid', '')
+                        }
+                        self.send_rtdb_payload(f"teams/{team_target}/drivers/{stream_identifier}", presence)
+                        last_presence_update = loop_start
+
+                    if should_consume:
+                        diag_msg = f"Streaming Spectating (#{spec_num} {spec_name})" if is_spec else 'Streaming Standalone'
+                        heartbeat = {
+                            'telemetry': telemetry,
+                            'session': session,
+                            'timestamp': loop_start,
+                            'is_live': True,
+                            'v': BRIDGE_VERSION,
+                            'diag': {'status': 'OK', 'msg': diag_msg},
+                            'uid': self.config.get('driverUid', '')
+                        }
+                        self.send_rtdb_payload(f"teams/{team_target}/streams/{stream_identifier}", heartbeat)
+                        last_fb_update = loop_start
+
+            except Exception as loop_err:
+                self.log(f"[Bridge] Loop error: {loop_err}")
             elapsed = time.time() - loop_start
             sleep_time = max(0, (1.0 / 120.0) - elapsed)
             time.sleep(sleep_time)
@@ -4402,11 +4466,26 @@ class GridUpTelemetryTray:
             pystray.MenuItem("Open Live Data Center", lambda: webbrowser.open("https://gridup.online/data-center.html")),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Retry Pending Uploads", lambda: self.bridge.retry_pending_uploads(include_action_required=True)),
+            pystray.MenuItem("Connection Diagnostics", self.show_connection_diagnostics),
             pystray.MenuItem("Check for Updates", lambda: self.bridge.check_and_apply_remote_update(show_dialog=True)),
             pystray.MenuItem(console_action, self.toggle_console),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Exit Telemetry Tool", self.exit_app)
         )
+
+    def show_connection_diagnostics(self):
+        sim_status, event_status = self.bridge._diagnose_iracing_status()
+        msg = (
+            f"GRiD UP Telemetry v{BRIDGE_VERSION}\n\n"
+            f"iRacing Connected: {bool(self.bridge.ir.is_connected)}\n"
+            f"SimStatus (32034): {sim_status}\n"
+            f"Shared Memory: {event_status}\n"
+            f"Driver: {self.bridge.config.get('driverName', 'Unknown')}\n"
+            f"Team: {self.bridge.config.get('teamId', 'solo')}\n"
+            f"Auth State: {getattr(self.bridge, 'auth_state', 'OK')}\n"
+            f"Log File: {LOG_FILE_PATH}"
+        )
+        self.bridge._show_update_messagebox(msg, "GRiD UP Telemetry - Diagnostics")
 
     def show_pairing_pin(self):
         _, pin = self.bridge.generate_new_pairing_session(notify_ui=False, force_rotate=True)
