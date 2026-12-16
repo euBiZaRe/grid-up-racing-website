@@ -18,6 +18,59 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" integrity="sha384-e6nUZLBkQ86NJ6TVVKAeSaK8jWa3NhkYWZFomE39AvDbQWeie9PlQqM3pmYW5d1g" crossorigin="anonymous"></script>
 
     <style>
+        .telemetry-shell { padding-top: var(--space-4); padding-bottom: var(--space-10); }
+        .session-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem 1.25rem;
+            background: var(--surface-base);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 0.9rem 1.15rem;
+            margin-bottom: var(--space-4);
+        }
+        .session-meta-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.65rem 1.1rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            color: var(--ink-secondary);
+        }
+        .session-meta-row strong { color: var(--ink-primary); }
+        .section-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: var(--space-5);
+            padding-bottom: 0.5rem;
+        }
+        .section-tab-btn {
+            background: var(--surface-base);
+            color: var(--ink-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xs);
+            padding: 0.5rem 0.9rem;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: background var(--ease-fast), color var(--ease-fast), border-color var(--ease-fast);
+        }
+        .section-tab-btn:hover { color: var(--ink-primary); border-color: var(--brand-border); }
+        .section-tab-btn.active {
+            background: var(--brand-tint);
+            color: var(--brand-accent);
+            border-color: var(--brand-border);
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
         .report-section {
             background-color: var(--surface-base);
             border: 1px solid var(--border-subtle);
@@ -27,51 +80,79 @@
         }
         .report-section h2 {
             font-family: var(--font-display);
-            font-size: 1.35rem;
+            font-size: 1.25rem;
             font-weight: 700;
             color: var(--ink-primary);
             display: flex;
             align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
             gap: 0.5rem;
             margin-bottom: var(--space-4);
-            padding-bottom: 0.65rem;
+            padding-bottom: 0.6rem;
             border-bottom: 1px solid var(--border-subtle);
         }
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(5, minmax(0, 1fr));
             gap: 1px;
             background-color: var(--border-subtle);
             border: 1px solid var(--border-subtle);
             border-radius: var(--radius-md);
             overflow: hidden;
-            margin-bottom: var(--space-6);
+            margin-bottom: var(--space-5);
         }
         .stat-card {
             background-color: var(--surface-base);
-            padding: var(--space-5);
+            padding: 1rem 1.1rem;
             display: flex;
             flex-direction: column;
             align-items: flex-start;
-            gap: 0.35rem;
+            gap: 0.25rem;
         }
         .stat-val {
             font-family: var(--font-mono);
-            font-size: 1.65rem;
+            font-size: 1.4rem;
             font-weight: 700;
             color: var(--ink-primary);
             font-variant-numeric: tabular-nums;
         }
         .stat-label {
             font-family: var(--font-mono);
-            font-size: 0.68rem;
+            font-size: 0.66rem;
             color: var(--ink-muted);
             text-transform: uppercase;
             letter-spacing: 0.08em;
         }
+        .stat-sub {
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            color: var(--ink-muted);
+        }
+        .toolbar-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.65rem;
+            margin-bottom: var(--space-3);
+        }
+        .filter-group { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+        .ctrl-btn, .ctrl-select {
+            background: var(--surface-canvas);
+            color: var(--ink-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xs);
+            padding: 0.35rem 0.65rem;
+            font-family: var(--font-mono);
+            font-size: 0.72rem;
+            cursor: pointer;
+        }
+        .ctrl-btn.active { background: var(--brand-tint); color: var(--brand-accent); border-color: var(--brand-border); }
+        .ctrl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .stint-bar-container {
             display: flex;
-            height: 30px;
+            height: 28px;
             border-radius: var(--radius-xs);
             overflow: hidden;
             background-color: var(--surface-canvas);
@@ -86,10 +167,9 @@
             font-size: 0.72rem;
             font-weight: 700;
             color: #ffffff;
-            transition: opacity var(--ease-fast);
-            cursor: default;
+            white-space: nowrap;
+            overflow: hidden;
         }
-        .stint-segment:hover { opacity: 0.85; }
         .tab-scroll-container {
             overflow-x: auto;
             border-radius: var(--radius-sm);
@@ -99,16 +179,17 @@
             width: 100%;
             border-collapse: collapse;
             text-align: left;
-            font-size: 0.86rem;
+            font-size: 0.84rem;
         }
         .analytics-table th, .analytics-table td {
-            padding: 0.75rem 1rem;
+            padding: 0.62rem 0.85rem;
             border-bottom: 1px solid var(--border-subtle);
+            white-space: nowrap;
         }
         .analytics-table th {
             background-color: var(--surface-canvas);
             font-family: var(--font-mono);
-            font-size: 0.68rem;
+            font-size: 0.67rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.08em;
@@ -117,25 +198,47 @@
         .analytics-table tbody tr:last-child td { border-bottom: none; }
         .analytics-table tbody tr:hover { background-color: var(--surface-elevated); }
         .laptime-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-        .lap-best { color: var(--podium-p1) !important; font-weight: 700; }
+        .lap-best { color: #22C55E !important; font-weight: 700; }
         .badge {
             display: inline-flex;
             align-items: center;
-            padding: 0.18rem 0.5rem;
+            padding: 0.16rem 0.45rem;
             border-radius: var(--radius-xs);
             font-family: var(--font-mono);
-            font-size: 0.68rem;
+            font-size: 0.65rem;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
+            letter-spacing: 0.05em;
+            margin-right: 0.25rem;
         }
-        .badge-primary {
-            background-color: var(--brand-tint);
-            color: var(--brand-accent);
-            border: 1px solid var(--brand-border);
+        .badge-primary { background: var(--brand-tint); color: var(--brand-accent); border: 1px solid var(--brand-border); }
+        .badge-ok { background: rgba(34,197,94,0.12); color: #22C55E; border: 1px solid rgba(34,197,94,0.35); }
+        .badge-warn { background: rgba(245,158,11,0.12); color: #F59E0B; border: 1px solid rgba(245,158,11,0.35); }
+        .badge-danger { background: rgba(239,68,68,0.12); color: #EF4444; border: 1px solid rgba(239,68,68,0.35); }
+        .badge-muted { background: rgba(155,163,181,0.1); color: #9BA3B5; border: 1px solid rgba(155,163,181,0.28); }
+        .banner-warn {
+            display: none;
+            margin-bottom: 0.85rem;
+            padding: 0.75rem 1rem;
+            border-radius: var(--radius-xs);
+            border: 1px solid rgba(245,158,11,0.45);
+            background: rgba(245,158,11,0.1);
+            color: #FCD34D;
+            font-size: 0.84rem;
         }
-        @media (max-width: 768px) {
+        .chart-wrap { position: relative; height: 300px; width: 100%; }
+        .quality-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+        .quality-item {
+            background: var(--surface-canvas);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xs);
+            padding: 0.75rem 0.9rem;
+        }
+        .session-browser { display: none; }
+        .session-browser.open { display: block; }
+        @media (max-width: 960px) {
             .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .quality-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -151,7 +254,6 @@
                     </div>
                 </a>
             </div>
-
             <ul class="nav-links">
                 <li><a href="index.html">Home</a></li>
                 <li><a href="events.html">Calendar</a></li>
@@ -160,141 +262,223 @@
                 <li><a href="reports.html" class="active">Reports</a></li>
                 <li><a href="team-app.html">Apply</a></li>
             </ul>
-
             <div class="nav-actions">
                 <a href="login.html" id="login-link" class="btn-nav-login" title="Driver Portal">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                     <span>Driver Login</span>
                 </a>
-                <a href="results.html" class="btn-nav-join" title="Official Race Results">
-                    <span>Results</span>
-                </a>
+                <a href="results.html" class="btn-nav-join" title="Official Race Results"><span>Results</span></a>
             </div>
-
-            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">
-                <span></span>
-                <span></span>
-                <span></span>
-            </button>
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false"><span></span><span></span><span></span></button>
         </div>
     </nav>
 
     <header class="page-header">
         <div class="container page-header-inner">
             <div class="page-header-copy">
-                <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem;">
+                <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; margin-bottom: 0.45rem;">
                     <span class="badge badge-primary" id="report-type-badge">Race Session</span>
-                    <span style="font-family: var(--font-mono); color: var(--ink-muted); font-size: 0.78rem;" id="report-date-txt">Date</span>
+                    <span class="badge badge-muted" id="report-completeness-badge">Checking</span>
+                    <span style="font-family: var(--font-mono); color: var(--ink-muted); font-size: 0.78rem;" id="report-date-txt">--</span>
                 </div>
                 <h1 id="report-title" class="page-header-title">Race Telemetry Analysis</h1>
-                <p id="report-track-txt" class="page-header-desc" style="color: var(--brand-accent); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem;">Track Name</p>
+                <p id="report-track-txt" class="page-header-desc" style="color: var(--brand-accent); font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.85rem;">Select or Load a Session</p>
             </div>
-            <a href="reports.html" class="btn btn-secondary">&larr; Back to Reports</a>
         </div>
     </header>
 
-    <main class="container page-main">
-        <div id="incomplete-record-banner" style="display:none; margin-bottom:1.25rem; padding:1rem 1.25rem; border-radius:10px; border:1px solid #f59e0b; background:rgba(245,158,11,0.12); color:#fde68a; font-size:0.9rem; line-height:1.5;"></div>
-        <!-- Summary stats -->
-        <div class="stats-grid">
-            <div class="stat-card">
-                <div class="stat-label">Total Laps</div>
-                <div class="stat-val" id="stat-total-laps">--</div>
+    <main class="container telemetry-shell">
+        <div class="session-bar">
+            <div class="session-meta-row">
+                <span>Car: <strong id="meta-car">--</strong></span>
+                <span>Driver: <strong id="meta-driver">--</strong> <span style="color:var(--ink-muted);">(configured)</span></span>
+                <span>Scope: <strong id="meta-team">--</strong></span>
             </div>
-            <div class="stat-card">
-                <div class="stat-label">Fastest Lap</div>
-                <div class="stat-val" style="color: var(--podium-p1);" id="stat-best-lap">--:--.---</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Average Pace</div>
-                <div class="stat-val" style="color: var(--status-ok);" id="stat-avg-lap">--:--.---</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-label">Fuel Burned</div>
-                <div class="stat-val" id="stat-fuel">-- L</div>
+            <div class="filter-group">
+                <button type="button" id="toggle-browser-btn" class="ctrl-btn">Browse Sessions</button>
             </div>
         </div>
 
-        <!-- Stints timeline -->
-        <div class="report-section">
-            <h2><i data-lucide="git-commit" style="width:18px; height:18px; color: var(--brand-accent);"></i> Driver Stints &amp; Timelines</h2>
-            <div class="stint-bar-container" id="stints-timeline-bar"></div>
+        <section id="session-browser-panel" class="report-section session-browser">
+            <h2>
+                <span>Authorised Session Browser</span>
+                <span class="filter-group">
+                    <select id="browser-scope-select" class="ctrl-select" aria-label="Session scope">
+                        <option value="personal">My Sessions (UID)</option>
+                    </select>
+                    <button type="button" id="browser-refresh-btn" class="ctrl-btn">Refresh</button>
+                </span>
+            </h2>
+            <div id="browser-status-msg" style="font-family:var(--font-mono); font-size:0.78rem; color:var(--ink-muted); margin-bottom:0.75rem;">Sign in to browse your recorded race logs.</div>
             <div class="tab-scroll-container">
                 <table class="analytics-table">
                     <thead>
-                        <tr>
-                            <th>Stint</th>
-                            <th>Driver</th>
-                            <th>Laps</th>
-                            <th>Avg Pace</th>
-                            <th>Best Lap</th>
-                            <th>Fuel Used</th>
-                            <th>Stint Time</th>
-                            <th>Ending Reason</th>
-                        </tr>
+                        <tr><th>Date</th><th>Track</th><th>Car</th><th>Type</th><th>Driver</th><th>Scope</th><th>Status</th><th>Action</th></tr>
                     </thead>
-                    <tbody id="stints-table-body">
-                        <tr>
-                            <td colspan="8" style="text-align: center; color: var(--ink-muted);">No stint data registered.</td>
-                        </tr>
+                    <tbody id="browser-table-body">
+                        <tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">No sessions loaded.</td></tr>
                     </tbody>
                 </table>
             </div>
-        </div>
+            <div class="toolbar-row" style="margin-top:0.75rem; margin-bottom:0;">
+                <span id="browser-count-txt" class="laptime-mono" style="font-size:0.74rem; color:var(--ink-muted);"></span>
+                <button type="button" id="browser-more-btn" class="ctrl-btn" style="display:none;">Load More</button>
+            </div>
+        </section>
 
-        <!-- Lap chart graph -->
-        <div class="report-section">
-            <h2><i data-lucide="trending-up" style="width:18px; height:18px; color: var(--brand-accent);"></i> Lap-by-Lap Consistency</h2>
-            <div style="position: relative; height: 350px; width: 100%;">
-                <canvas id="lapChartCanvas"></canvas>
+        <div id="incomplete-record-banner" class="banner-warn" role="status"></div>
+        <div id="legacy-schema-banner" class="banner-warn" role="status"></div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">Best Lap (Clean / Elig.)</span>
+                <span class="stat-val" id="stat-best-lap">--:--.---</span>
+                <span class="stat-sub" id="stat-best-sub">--</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Avg Pace (Clean)</span>
+                <span class="stat-val" id="stat-avg-lap">--:--.---</span>
+                <span class="stat-sub" id="stat-avg-sub">--</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Recorded Laps</span>
+                <span class="stat-val" id="stat-total-laps">0</span>
+                <span class="stat-sub" id="stat-laps-sub">--</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Fuel Burned</span>
+                <span class="stat-val" id="stat-fuel">N/A</span>
+                <span class="stat-sub" id="stat-fuel-sub">--</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Fuel Added</span>
+                <span class="stat-val" id="stat-fuel-added">0 L</span>
+                <span class="stat-sub" id="stat-completeness-sub">--</span>
             </div>
         </div>
 
-        <!-- Detailed lap list -->
-        <div class="report-section">
-            <h2><i data-lucide="list" style="width:18px; height:18px; color: var(--brand-accent);"></i> Detailed Lap Log</h2>
-            <div class="tab-scroll-container" style="max-height: 500px; overflow-y: auto;">
-                <table class="analytics-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 80px; text-align: center;">Lap</th>
-                            <th>Lap Time</th>
-                            <th>Fuel Remaining</th>
-                            <th>Fuel Burn</th>
-                            <th>Position</th>
-                            <th>Stint Marker</th>
-                        </tr>
-                    </thead>
-                    <tbody id="laps-table-body">
-                        <tr>
-                            <td colspan="6" style="text-align: center; color: var(--ink-muted);">Loading session telemetry...</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        <nav class="section-tabs" aria-label="Telemetry sections">
+            <button type="button" class="section-tab-btn active" data-tab="overview">Overview &amp; Pace</button>
+            <button type="button" class="section-tab-btn" data-tab="fuel">Fuel &amp; Pit Strategy</button>
+            <button type="button" class="section-tab-btn" data-tab="stints">Stints &amp; Setups</button>
+            <button type="button" class="section-tab-btn" data-tab="quality">Events &amp; Data Quality</button>
+        </nav>
 
-        <!-- Notable Events Log -->
-        <div class="report-section">
-            <h2><i data-lucide="bell" style="width:18px; height:18px; color: var(--brand-accent);"></i> Event Log (Overtakes, Incidents &amp; Impacts)</h2>
-            <div class="tab-scroll-container" style="max-height: 400px; overflow-y: auto;">
-                <table class="analytics-table">
-                    <thead>
-                        <tr>
-                            <th style="width: 80px; text-align: center;">Lap</th>
-                            <th style="width: 150px;">Event Type</th>
-                            <th>Description</th>
-                            <th>Time</th>
-                        </tr>
-                    </thead>
-                    <tbody id="events-table-body">
-                        <tr>
-                            <td colspan="4" style="text-align: center; color: var(--ink-muted);">No key race events registered. Clean race!</td>
-                        </tr>
-                    </tbody>
-                </table>
+        <!-- TAB 1: OVERVIEW & PACE -->
+        <section id="tab-overview" class="tab-panel active">
+            <div class="report-section">
+                <h2>
+                    <span>Lap-Time Progression &amp; Clean-Pace Trend</span>
+                    <span id="pace-chart-note" class="laptime-mono" style="font-size:0.72rem; color:var(--ink-muted);"></span>
+                </h2>
+                <div class="chart-wrap"><canvas id="lapChartCanvas"></canvas></div>
             </div>
-        </div>
+
+            <div class="report-section">
+                <h2><span>Detailed Lap Log</span></h2>
+                <div class="toolbar-row">
+                    <div class="filter-group" id="lap-filter-group">
+                        <button type="button" class="ctrl-btn active" data-filter="all">All</button>
+                        <button type="button" class="ctrl-btn" data-filter="clean">Clean</button>
+                        <button type="button" class="ctrl-btn" data-filter="pit">Pit</button>
+                        <button type="button" class="ctrl-btn" data-filter="caution">Caution</button>
+                        <button type="button" class="ctrl-btn" data-filter="invalid_fuel">Invalid Fuel</button>
+                    </div>
+                    <div class="filter-group">
+                        <select id="lap-sort-select" class="ctrl-select" aria-label="Sort laps">
+                            <option value="lap_asc">Lap (Asc)</option>
+                            <option value="lap_desc">Lap (Desc)</option>
+                            <option value="time_asc">Fastest First</option>
+                        </select>
+                        <button type="button" id="lap-prev-btn" class="ctrl-btn">Prev</button>
+                        <span id="lap-page-txt" class="laptime-mono" style="font-size:0.74rem; color:var(--ink-muted);">1 / 1</span>
+                        <button type="button" id="lap-next-btn" class="ctrl-btn">Next</button>
+                    </div>
+                </div>
+                <div class="tab-scroll-container">
+                    <table class="analytics-table">
+                        <thead>
+                            <tr><th>Lap</th><th>Lap Time</th><th>Fuel Rem.</th><th>Fuel Burn</th><th>Pos</th><th>Flags &amp; Stint</th></tr>
+                        </thead>
+                        <tbody id="laps-table-body">
+                            <tr><td colspan="6" style="text-align:center; color:var(--ink-muted);">Waiting for session...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: FUEL & PIT STRATEGY -->
+        <section id="tab-fuel" class="tab-panel">
+            <div class="report-section">
+                <h2>
+                    <span>Fuel Level &amp; Per-Lap Burn Trend</span>
+                    <span id="fuel-estimate-pill" class="badge badge-muted">No Estimate</span>
+                </h2>
+                <div class="chart-wrap"><canvas id="fuelChartCanvas"></canvas></div>
+            </div>
+            <div class="report-section">
+                <h2><span>Refuelling &amp; Pit Laps</span></h2>
+                <div class="tab-scroll-container">
+                    <table class="analytics-table">
+                        <thead><tr><th>Lap</th><th>Lap Time</th><th>Fuel Added</th><th>End Fuel</th><th>Classification</th></tr></thead>
+                        <tbody id="refuel-table-body">
+                            <tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No pit or refuelling laps recorded.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: STINTS & SETUPS -->
+        <section id="tab-stints" class="tab-panel">
+            <div class="report-section">
+                <h2><span>Driver Stints &amp; Timelines</span></h2>
+                <div class="stint-bar-container" id="stints-timeline-bar"></div>
+                <div class="tab-scroll-container">
+                    <table class="analytics-table">
+                        <thead><tr><th>Stint</th><th>Driver (Configured)</th><th>Laps</th><th>Avg Pace</th><th>Best Lap</th><th>Fuel Used</th><th>Duration</th><th>End Reason</th></tr></thead>
+                        <tbody id="stints-table-body">
+                            <tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">No stint data registered.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="report-section">
+                <h2><span>Setup Registry &amp; Changes</span></h2>
+                <div class="tab-scroll-container">
+                    <table class="analytics-table">
+                        <thead><tr><th>Setup Name</th><th>Modified</th><th>Garage YAML</th><th>Source</th></tr></thead>
+                        <tbody id="setups-table-body">
+                            <tr><td colspan="4" style="text-align:center; color:var(--ink-muted);">No setup metadata recorded.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: EVENTS & DATA QUALITY -->
+        <section id="tab-quality" class="tab-panel">
+            <div class="report-section">
+                <h2><span>Data Quality &amp; Integrity Summary</span></h2>
+                <div id="quality-summary-grid" class="quality-grid"></div>
+                <details id="diagnostic-details" style="margin-top:1rem; display:none;">
+                    <summary style="cursor:pointer; font-family:var(--font-mono); font-size:0.74rem; color:var(--ink-muted);">Technical Diagnostics (Authorised)</summary>
+                    <pre id="diagnostic-pre" style="margin-top:0.5rem; padding:0.75rem; background:var(--surface-canvas); border:1px solid var(--border-subtle); border-radius:var(--radius-xs); font-size:0.74rem; overflow-x:auto;"></pre>
+                </details>
+            </div>
+            <div class="report-section">
+                <h2><span>Recorded Event Log</span></h2>
+                <div class="tab-scroll-container">
+                    <table class="analytics-table">
+                        <thead><tr><th>Lap</th><th>Event Type</th><th>Description</th><th>Time</th></tr></thead>
+                        <tbody id="events-table-body">
+                            <tr><td colspan="4" style="text-align:center; color:var(--ink-muted);">No key race events registered.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
     </main>
 
     <footer class="gu-footer">
@@ -305,330 +489,380 @@
                         <img src="assets/G_2.png" width="26" height="26" alt="GRiD UP" style="height: 26px; width: auto;">
                         <div class="brand-title" style="font-size: 1.2rem;"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
                     </div>
-                    <p class="gu-footer-desc">
-                        Competitive iRacing endurance organisation fielding multi-car entries across GT3, GTP, and LMP2 Special Events.
-                    </p>
+                    <p class="gu-footer-desc">Competitive iRacing endurance organisation fielding multi-car entries across GT3, GTP, and LMP2 Special Events.</p>
                 </div>
-
-                <div>
-                    <div class="gu-footer-col-title">Navigation</div>
-                    <ul class="gu-footer-links">
-                        <li><a href="events.html">Race Calendar</a></li>
-                        <li><a href="results.html">Official Results</a></li>
-                        <li><a href="roster.html">Driver Roster</a></li>
-                        <li><a href="trophy-room.html">Trophy Room</a></li>
-                        <li><a href="reports.html">Race Reports</a></li>
-                        <li><a href="team-app.html">Apply to Team</a></li>
-                        <li><a href="login.html">Driver Portal</a></li>
-                        <li><a href="shop.html">Team Store</a></li>
-                    </ul>
-                </div>
-
-                <div>
-                    <div class="gu-footer-col-title">Community &amp; Broadcast</div>
-                    <div class="gu-footer-socials">
-                        <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-social-btn" aria-label="Discord">
-                            <svg width="15" height="15" viewBox="0 0 127.14 96.36" fill="currentColor"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a67.55,67.55,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.31,60,73.31,53s5-12.74,11.43-12.74S96.2,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-                            <span>Discord</span>
-                        </a>
-                        <a href="https://www.youtube.com/@griduptv" target="_blank" rel="noopener" class="gu-social-btn" aria-label="YouTube">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M19.615 3.184c-3.604-.246-11.631-.245-15.23 0-3.897.266-4.356 2.62-4.385 8.816.029 6.185.484 8.549 4.385 8.816 3.6.245 11.626.246 15.23 0 3.897-.266 4.356-2.62 4.385-8.816-.029-6.185-.484-8.549-4.385-8.816zm-10.615 12.816v-8l8 3.993-8 4.007z"/></svg>
-                            <span>GRiD UP TV</span>
-                        </a>
-                    </div>
-                    <p style="font-size: 0.8rem; color: var(--ink-muted);">All race times convert automatically to your local time zone.</p>
-                </div>
-            </div>
-
-            <div class="gu-footer-bottom">
-                <span>&copy; 2026 GRiD UP Sim Racing. All rights reserved.</span>
-                <span class="gu-footer-motto">DRIVE / STRATEGISE / ACHIEVE</span>
-                <a href="https://bizare.shop/" target="_blank" rel="noopener" class="gu-footer-credit">Powered by BiZaRe</a>
             </div>
         </div>
     </footer>
 
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
-    <script defer src="script.js?v=20261121v3"></script>
-    <script defer src="js/auth.js?v=20261211v5"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <script src="js/auth.js?v=20261211v5"></script>
+    <script src="js/telemetry-normalizer.js?v=20261216v1"></script>
+    <script src="script.js?v=20261211v5"></script>
 
     <script>
         function formatLapTime(secs) {
-            if (!secs || secs <= 0) return "--:--.---";
-            const minutes = Math.floor(secs / 60);
-            const seconds = Math.floor(secs % 60);
-            const milliseconds = Math.floor((secs % 1) * 1000);
-            return `${minutes}:${seconds.toString().padStart(2, '0')}.${milliseconds.toString().padStart(3, '0')}`;
+            if (secs === null || secs === undefined || secs <= 0) return '--:--.---';
+            const m = Math.floor(secs / 60);
+            const s = Math.floor(secs % 60);
+            const ms = Math.round((secs % 1) * 1000);
+            return `${m}:${String(s).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
         }
 
-        function formatDuration(totalSecs) {
-            const h = Math.floor(totalSecs / 3600);
-            const m = Math.floor((totalSecs % 3600) / 60);
-            const s = totalSecs % 60;
-            if (h > 0) {
-                return `${h}h ${m.toString().padStart(2, '0')}m ${s.toString().padStart(2, '0')}s`;
+        function formatDuration(secs) {
+            if (secs === null || secs === undefined || secs < 0) return '--';
+            const h = Math.floor(secs / 3600);
+            const m = Math.floor((secs % 3600) / 60);
+            const s = Math.floor(secs % 60);
+            return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
+        }
+
+        const sessionCache = new Map();
+        const state = { norm: null, lapFilter: 'all', lapSort: 'lap_asc', page: 1, pageSize: 50, lapChart: null, fuelChart: null, browserLastDoc: null, browserRows: [] };
+
+        function escText(v) {
+            return typeof escapeHtml === 'function'
+                ? escapeHtml(v)
+                : String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        function destroyCharts() {
+            if (state.lapChart && typeof state.lapChart.destroy === 'function') { state.lapChart.destroy(); state.lapChart = null; }
+            if (state.fuelChart && typeof state.fuelChart.destroy === 'function') { state.fuelChart.destroy(); state.fuelChart = null; }
+        }
+
+        function renderLapTable() {
+            const norm = state.norm;
+            const tbody = document.getElementById('laps-table-body');
+            if (!norm) return;
+            let rows = norm.laps.filter(l => {
+                if (state.lapFilter === 'clean') return l.cleanLapEligible;
+                if (state.lapFilter === 'pit') return l.isPitLap;
+                if (state.lapFilter === 'caution') return l.isCautionLap;
+                if (state.lapFilter === 'invalid_fuel') return !l.fuelValid;
+                return true;
+            });
+            rows = rows.slice().sort((a, b) => {
+                if (state.lapSort === 'lap_desc') return b.lapNum - a.lapNum;
+                if (state.lapSort === 'time_asc') return (a.lapTime ?? 999999) - (b.lapTime ?? 999999);
+                return a.lapNum - b.lapNum;
+            });
+            const totalPages = Math.max(1, Math.ceil(rows.length / state.pageSize));
+            if (state.page > totalPages) state.page = totalPages;
+            const slice = rows.slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
+            document.getElementById('lap-page-txt').textContent = `${state.page} / ${totalPages} (${rows.length})`;
+            document.getElementById('lap-prev-btn').disabled = state.page <= 1;
+            document.getElementById('lap-next-btn').disabled = state.page >= totalPages;
+
+            if (slice.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--ink-muted);">No laps match the selected filter.</td></tr>';
+                return;
             }
-            return `${m}m ${s.toString().padStart(2, '0')}s`;
+            const frag = document.createDocumentFragment();
+            const bestClean = norm.summary.bestCleanLap;
+            slice.forEach(l => {
+                const tr = document.createElement('tr');
+                const isBest = bestClean !== null && l.lapTime === bestClean && l.cleanLapEligible;
+                const fuelRem = l.fuelLevel !== null ? `${escText(l.fuelLevel)} L` : 'N/A';
+                const fuelBurn = l.fuelValidityStatus === 'unknown_legacy'
+                    ? (l.legacyFuelUsed !== null ? `${escText(l.legacyFuelUsed)} L?` : 'N/A')
+                    : (!l.fuelValid ? 'N/A' : (l.fuelUsedIsPartial ? 'Partial' : (l.fuelUsed !== null && l.fuelUsed > 0 ? `${escText(l.fuelUsed)} L` : '--')));
+                const badges = [];
+                if (l.isPitLap) badges.push('<span class="badge badge-warn">PIT</span>');
+                if (l.isCautionLap) badges.push('<span class="badge badge-warn">FCY</span>');
+                if (l.fuelAdded > 0) badges.push(`<span class="badge badge-ok">+${escText(l.fuelAdded)}L</span>`);
+                if (l.setupChanged) badges.push('<span class="badge badge-primary">SETUP Δ</span>');
+                if (!norm.quality.isLegacyV1 && !l.fuelValid) badges.push('<span class="badge badge-danger">INVALID FUEL</span>');
+                if (norm.quality.isLegacyV1) badges.push('<span class="badge badge-muted">LEGACY</span>');
+                tr.innerHTML = `
+                    <td class="laptime-mono" style="font-weight:700; color:var(--brand-accent);">${escText(l.lapNum)}</td>
+                    <td class="laptime-mono ${isBest ? 'lap-best' : ''}">${escText(formatLapTime(l.lapTime))}</td>
+                    <td class="laptime-mono">${fuelRem}</td>
+                    <td class="laptime-mono">${fuelBurn}</td>
+                    <td class="laptime-mono">P${escText(l.position ?? '--')}</td>
+                    <td>${badges.join('') || '<span style="color:var(--ink-muted);">--</span>'}</td>
+                `;
+                if (l.setupName) tr.title = `Setup: ${l.setupName}`;
+                frag.appendChild(tr);
+            });
+            tbody.innerHTML = '';
+            tbody.appendChild(frag);
+        }
+
+        function renderNormalizedReport(norm) {
+            state.norm = norm;
+            state.page = 1;
+            destroyCharts();
+
+            const m = norm.meta;
+            const q = norm.quality;
+            const s = norm.summary;
+
+            document.getElementById('report-title').textContent = `${m.sessionType} Telemetry Report`;
+            document.getElementById('report-track-txt').textContent = m.trackName;
+            document.getElementById('report-date-txt').textContent = m.date;
+            document.getElementById('report-type-badge').textContent = q.isPartial ? `${m.sessionType} (Partial Cloud Record)` : m.sessionType;
+            document.getElementById('meta-car').textContent = m.carName;
+            document.getElementById('meta-driver').textContent = m.driverName;
+            document.getElementById('meta-team').textContent = m.teamId;
+
+            const compBadge = document.getElementById('report-completeness-badge');
+            compBadge.textContent = q.isPartial ? 'Partial Record' : (q.isLegacyV1 ? 'Legacy v1' : 'Complete v2');
+            compBadge.className = `badge ${q.isPartial || q.isLegacyV1 ? 'badge-warn' : 'badge-ok'}`;
+
+            const incBanner = document.getElementById('incomplete-record-banner');
+            if (q.isPartial) {
+                const parts = [];
+                if (q.lapsTruncated) parts.push(`lap table truncated to ${q.shownLaps} of ${q.totalLapsLocal} local laps`);
+                if (q.eventsTruncated) parts.push(`events prioritized to ${q.shownEvents} of ${q.totalEventsLocal} local events`);
+                if (q.setupYamlOmitted) parts.push('full garage setup YAML omitted from cloud summary');
+                incBanner.textContent = `Incomplete Cloud Record: ${parts.join('; ') || 'partial cloud summary uploaded'}. The full race log remains stored locally on the recording PC.`;
+                incBanner.style.display = 'block';
+            } else {
+                incBanner.style.display = 'none';
+            }
+
+            const legBanner = document.getElementById('legacy-schema-banner');
+            if (q.isLegacyV1) {
+                legBanner.textContent = 'Legacy Schema v1 Record: pit/caution classification and fuel validity were not explicitly recorded; legacy fuel values are shown separately as unverified.';
+                legBanner.style.display = 'block';
+            } else {
+                legBanner.style.display = 'none';
+            }
+
+            document.getElementById('stat-best-lap').textContent = formatLapTime(s.bestCleanLap ?? s.bestEligibleLap);
+            document.getElementById('stat-best-sub').textContent = s.bestCleanLap !== null ? 'Confirmed clean lap' : (s.bestEligibleLap !== null ? 'Pace-eligible (unverified clean)' : 'No valid lap');
+            document.getElementById('stat-avg-lap').textContent = formatLapTime(s.avgCleanPace ?? s.avgEligiblePace);
+            document.getElementById('stat-avg-sub').textContent = s.cleanLapCount > 0 ? `${s.cleanLapCount} clean laps` : `${s.paceEligibleCount} pace-eligible`;
+            document.getElementById('stat-total-laps').textContent = s.totalRecordedLaps;
+            document.getElementById('stat-laps-sub').textContent = q.lapsTruncated ? `of ${s.totalLapsLocal} local` : `${s.pitLapCount} pit · ${s.cautionLapCount} FCY`;
+            document.getElementById('stat-fuel').textContent = s.confirmedFuelUsed !== null ? `${s.confirmedFuelUsed} L` : (s.legacyFuelUsed !== null ? `${s.legacyFuelUsed} L (v1?)` : 'N/A');
+            document.getElementById('stat-fuel-sub').textContent = s.confirmedAvgFuelPerLap !== null ? `Avg ${s.confirmedAvgFuelPerLap} L/lap (${s.fuelEligibleCount} clean)` : (q.isLegacyV1 ? 'Unverified legacy fuel' : 'No confirmed fuel');
+            document.getElementById('stat-fuel-added').textContent = `${s.totalFuelAdded} L`;
+            document.getElementById('stat-completeness-sub').textContent = `${s.refuelLapCount} refuel event(s)`;
+
+            const estPill = document.getElementById('fuel-estimate-pill');
+            if (s.estimatedLapsRemaining !== null) {
+                estPill.textContent = `Est. ~${s.estimatedLapsRemaining} laps rem. (from ${s.fuelEligibleCount} clean fuel laps)`;
+                estPill.className = 'badge badge-primary';
+            } else {
+                estPill.textContent = 'Estimate Unavailable (Insufficient Valid Fuel/Pace)';
+                estPill.className = 'badge badge-muted';
+            }
+
+            renderLapTable();
+
+            // Charts (downsampled for large sessions without altering exact table rows)
+            const normalizer = window.GridUpTelemetryNormalizer;
+            const chartLaps = normalizer.downsampleSeries(norm.laps, 400);
+            document.getElementById('pace-chart-note').textContent = norm.laps.length > 400 ? `Chart downsampled (${chartLaps.length}/${norm.laps.length} pts); table shows exact laps` : '';
+
+            if (typeof Chart !== 'undefined') {
+                const lapCtx = document.getElementById('lapChartCanvas').getContext('2d');
+                state.lapChart = new Chart(lapCtx, {
+                    type: 'line',
+                    data: {
+                        labels: chartLaps.map(l => `L${l.lapNum}`),
+                        datasets: [{
+                            label: 'Lap Time (s)',
+                            data: chartLaps.map(l => l.lapTime),
+                            borderColor: '#A78BFA',
+                            borderWidth: 2,
+                            pointRadius: chartLaps.length > 150 ? 1 : 3,
+                            pointBackgroundColor: chartLaps.map(l => l.cleanLapEligible ? '#22C55E' : (l.isPitLap || l.isCautionLap ? '#F59E0B' : '#9BA3B5')),
+                            tension: 0.15,
+                        }],
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+                });
+
+                const fuelCtx = document.getElementById('fuelChartCanvas').getContext('2d');
+                state.fuelChart = new Chart(fuelCtx, {
+                    type: 'line',
+                    data: {
+                        labels: chartLaps.map(l => `L${l.lapNum}`),
+                        datasets: [
+                            { label: 'Fuel Level (L)', data: chartLaps.map(l => (q.isLegacyV1 || l.fuelValid) ? l.fuelLevel : null), borderColor: '#22C55E', borderWidth: 2, pointRadius: 1, yAxisID: 'y' },
+                            { label: 'Confirmed Burn (L)', data: chartLaps.map(l => l.fuelEligible ? l.fuelUsed : null), borderColor: '#A78BFA', borderWidth: 1.5, pointRadius: 1, yAxisID: 'y1' },
+                        ],
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { position: 'left' }, y1: { position: 'right', grid: { drawOnChartArea: false } } } },
+                });
+            }
+
+            // Refuel & Pit table
+            const refuelBody = document.getElementById('refuel-table-body');
+            const pitLaps = norm.laps.filter(l => l.isPitLap || l.fuelAdded > 0);
+            refuelBody.innerHTML = pitLaps.length ? pitLaps.map(l => `
+                <tr>
+                    <td class="laptime-mono">${escText(l.lapNum)}</td>
+                    <td class="laptime-mono">${escText(formatLapTime(l.lapTime))}</td>
+                    <td class="laptime-mono">${l.fuelAdded > 0 ? `+${escText(l.fuelAdded)} L` : '--'}</td>
+                    <td class="laptime-mono">${l.fuelLevel !== null ? `${escText(l.fuelLevel)} L` : 'N/A'}</td>
+                    <td>${l.isPitLap ? '<span class="badge badge-warn">PIT</span>' : ''}${l.fuelAdded > 0 ? '<span class="badge badge-ok">REFUEL</span>' : ''}</td>
+                </tr>
+            `).join('') : '<tr><td colspan="5" style="text-align:center; color:var(--ink-muted);">No pit or refuelling laps recorded.</td></tr>';
+
+            // Stints
+            const stintsBar = document.getElementById('stints-timeline-bar');
+            const stintsBody = document.getElementById('stints-table-body');
+            const colors = ['#7C3AED', '#2563EB', '#10B981', '#D97706', '#DC2626', '#EC4899'];
+            if (norm.stints.length > 0) {
+                const sumLaps = norm.stints.reduce((a, b) => a + (b.totalLaps || 0), 0) || 1;
+                stintsBar.innerHTML = norm.stints.map((st, idx) => `<div class="stint-segment" style="width:${((st.totalLaps || 0) / sumLaps) * 100}%; background:${colors[idx % colors.length]};">S${escText(st.stintNum)}</div>`).join('');
+                stintsBody.innerHTML = norm.stints.map(st => `
+                    <tr>
+                        <td>Stint ${escText(st.stintNum)}</td>
+                        <td>${escText(st.driver)}</td>
+                        <td class="laptime-mono">${escText(st.totalLaps)} (L${escText(st.startLap ?? '--')}-L${escText(st.endLap ?? '--')})</td>
+                        <td class="laptime-mono">${escText(formatLapTime(st.avgLapTime))}</td>
+                        <td class="laptime-mono">${escText(formatLapTime(st.bestLapTime))}</td>
+                        <td class="laptime-mono">${st.fuelUsed !== null ? `${escText(st.fuelUsed)} L` : (st.legacyFuelUsed !== null ? `${escText(st.legacyFuelUsed)} L (v1?)` : 'N/A')}</td>
+                        <td class="laptime-mono">${escText(formatDuration(st.durationSecs))}</td>
+                        <td><span class="badge badge-muted">${escText(st.reasonEnded)}</span></td>
+                    </tr>
+                `).join('');
+            } else {
+                stintsBar.innerHTML = '';
+                stintsBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">No stint data registered.</td></tr>';
+            }
+
+            // Setups
+            const setupsBody = document.getElementById('setups-table-body');
+            setupsBody.innerHTML = norm.setups.order.length ? norm.setups.order.map(id => {
+                const st = norm.setups.byId[id];
+                return `<tr><td>${escText(st.setupName)}</td><td>${st.isModified ? '<span class="badge badge-warn">Modified</span>' : 'Locked'}</td><td>${st.hasRawYaml ? 'Available' : 'Omitted / Unavailable'}</td><td class="laptime-mono">${escText(st.source)}</td></tr>`;
+            }).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--ink-muted);">No setup metadata recorded.</td></tr>';
+
+            // Quality & Events
+            document.getElementById('quality-summary-grid').innerHTML = `
+                <div class="quality-item"><div class="stat-label">Schema &amp; Completeness</div><div class="laptime-mono">v${q.schemaVersion} · ${escText(q.uploadCompleteness)}</div></div>
+                <div class="quality-item"><div class="stat-label">Invalid / Partial Fuel Laps</div><div class="laptime-mono">${q.invalidFuelLapCount} invalid · ${q.partialFuelLapCount} partial</div></div>
+                <div class="quality-item"><div class="stat-label">Setup Refs &amp; Malformed Rows</div><div class="laptime-mono">${q.missingSetupRefCount} missing setup · ${q.malformedLapCount} bad laps</div></div>
+            `;
+            const diagDetails = document.getElementById('diagnostic-details');
+            if (typeof IS_ADMIN !== 'undefined' && IS_ADMIN) {
+                diagDetails.style.display = 'block';
+                document.getElementById('diagnostic-pre').textContent = JSON.stringify({ sid: m.sid, subsessionId: m.subsessionId, sessionNum: m.sessionNum, recordingInstanceId: m.recordingInstanceId, uid: m.uid, machineId: m.machineId }, null, 2);
+            }
+
+            const eventsBody = document.getElementById('events-table-body');
+            eventsBody.innerHTML = norm.events.length ? norm.events.map(e => `
+                <tr>
+                    <td class="laptime-mono">${escText(e.lapNum ?? '--')}</td>
+                    <td><span class="badge badge-muted">${escText(e.type.toUpperCase())}</span></td>
+                    <td>${escText(e.description)}</td>
+                    <td class="laptime-mono">${e.timestamp ? new Date(e.timestamp * 1000).toLocaleTimeString('en-GB') : '--'}</td>
+                </tr>
+            `).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--ink-muted);">No key race events registered.</td></tr>';
+
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        async function loadSessionById(sessionId) {
+            if (sessionCache.has(sessionId)) { renderNormalizedReport(sessionCache.get(sessionId)); return; }
+            const docSnap = await db.collection('race_logs').doc(sessionId).get();
+            if (!docSnap.exists) {
+                document.getElementById('laps-table-body').innerHTML = '<tr><td colspan="6" style="text-align:center; color:#EF4444; padding:1.5rem;">Race report not found or access denied.</td></tr>';
+                return;
+            }
+            const norm = window.GridUpTelemetryNormalizer.normalizeRaceLog(docSnap.data());
+            sessionCache.set(sessionId, norm);
+            renderNormalizedReport(norm);
+        }
+
+        async function loadAuthorisedSessions(user, reset) {
+            const tbody = document.getElementById('browser-table-body');
+            const statusMsg = document.getElementById('browser-status-msg');
+            if (!user) { statusMsg.textContent = 'Sign in to browse your recorded race logs.'; return; }
+            if (reset) { state.browserLastDoc = null; state.browserRows = []; }
+            const scope = document.getElementById('browser-scope-select').value;
+            let q = db.collection('race_logs');
+            if (scope === 'personal') {
+                q = q.where('uid', '==', user.uid);
+            } else if (scope.startsWith('team:')) {
+                const tid = scope.slice(5);
+                // Verify membership via team_rosters before querying (rules also enforce this)
+                const memSnap = await db.collection('team_rosters').doc(tid).collection('members').doc(user.uid).get();
+                if (!memSnap.exists && !(typeof IS_ADMIN !== 'undefined' && IS_ADMIN)) {
+                    statusMsg.textContent = `Not authorised for team ${tid}.`;
+                    return;
+                }
+                q = q.where('session_info.teamId', '==', tid);
+            }
+            q = q.limit(20);
+            if (state.browserLastDoc) q = q.startAfter(state.browserLastDoc);
+            const snap = await q.get();
+            if (!snap.empty) state.browserLastDoc = snap.docs[snap.docs.length - 1];
+            snap.docs.forEach(d => state.browserRows.push({ id: d.id, norm: window.GridUpTelemetryNormalizer.normalizeRaceLog(d.data()) }));
+            document.getElementById('browser-more-btn').style.display = snap.size === 20 ? 'inline-block' : 'none';
+            document.getElementById('browser-count-txt').textContent = `${state.browserRows.length} session(s) loaded`;
+            statusMsg.textContent = state.browserRows.length ? 'Select a session to inspect.' : 'No recorded sessions found for this scope.';
+            tbody.innerHTML = state.browserRows.length ? state.browserRows.map(r => `
+                <tr>
+                    <td class="laptime-mono">${escText(r.norm.meta.date)}</td>
+                    <td>${escText(r.norm.meta.trackName)}</td>
+                    <td>${escText(r.norm.meta.carName)}</td>
+                    <td>${escText(r.norm.meta.sessionType)}</td>
+                    <td>${escText(r.norm.meta.driverName)}</td>
+                    <td class="laptime-mono">${escText(r.norm.meta.teamId)}</td>
+                    <td><span class="badge ${r.norm.quality.isPartial ? 'badge-warn' : 'badge-ok'}">${r.norm.quality.isPartial ? 'Partial' : 'Complete'}</span></td>
+                    <td><a class="ctrl-btn" href="race-report.html?id=${encodeURIComponent(r.id)}">Open</a></td>
+                </tr>
+            `).join('') : '<tr><td colspan="8" style="text-align:center; color:var(--ink-muted);">No sessions found.</td></tr>';
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
+            document.querySelectorAll('.section-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.section-tab-btn').forEach(b => b.classList.remove('active'));
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+                    btn.classList.add('active');
+                    const target = document.getElementById(`tab-${btn.dataset.tab}`);
+                    if (target) target.classList.add('active');
+                });
+            });
+            document.getElementById('toggle-browser-btn').addEventListener('click', () => {
+                document.getElementById('session-browser-panel').classList.toggle('open');
+            });
+            document.querySelectorAll('#lap-filter-group .ctrl-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('#lap-filter-group .ctrl-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.lapFilter = btn.dataset.filter;
+                    state.page = 1;
+                    renderLapTable();
+                });
+            });
+            document.getElementById('lap-sort-select').addEventListener('change', e => { state.lapSort = e.target.value; state.page = 1; renderLapTable(); });
+            document.getElementById('lap-prev-btn').addEventListener('click', () => { if (state.page > 1) { state.page--; renderLapTable(); } });
+            document.getElementById('lap-next-btn').addEventListener('click', () => { state.page++; renderLapTable(); });
+
             const params = new URLSearchParams(window.location.search);
             const sessionId = params.get('id');
             if (!sessionId) {
-                window.location.href = 'reports.html';
-                return;
+                document.getElementById('session-browser-panel').classList.add('open');
             }
 
             let attempts = 0;
-            while (typeof db === 'undefined' && attempts < 20) {
-                await new Promise(r => setTimeout(r, 200));
-                attempts++;
-            }
+            while (typeof db === 'undefined' && attempts < 20) { await new Promise(r => setTimeout(r, 150)); attempts++; }
             if (typeof db === 'undefined') return;
 
-            try {
-                const docSnap = await db.collection('race_logs').doc(sessionId).get();
-                if (!docSnap.exists) {
-                    document.getElementById('laps-table-body').innerHTML = `
-                        <tr>
-                            <td colspan="6" style="text-align: center; color: var(--status-danger); padding: 2rem;">
-                                Race report not found. Verify Session ID.
-                            </td>
-                        </tr>
-                    `;
-                    return;
-                }
-
-                const data = docSnap.data() || {};
-                const sessionInfo = (data.session_info && typeof data.session_info === 'object') ? data.session_info : {};
-                const sessionTypeTxt = sessionInfo.sessionType || 'Session';
-
-                document.getElementById('report-title').textContent = `${sessionTypeTxt} Telemetry Report`;
-                document.getElementById('report-track-txt').textContent = sessionInfo.trackName || 'Unknown Track';
-                document.getElementById('report-date-txt').textContent = sessionInfo.date || '--';
-                document.getElementById('report-type-badge').textContent = sessionTypeTxt;
-
-                const summ = (data.summary && typeof data.summary === 'object') ? data.summary : {};
-                const incompleteParts = [];
-                if (summ.laps_truncated) {
-                    incompleteParts.push(`lap table truncated to the most recent ${Array.isArray(data.laps) ? data.laps.length : 1000} of ${summ.total_laps_local || summ.total_laps || 'total'} local laps`);
-                }
-                if (summ.events_truncated) {
-                    incompleteParts.push(`events prioritized to ${Array.isArray(data.events) ? data.events.length : 500} of ${summ.total_events_local || 'total'} local events`);
-                }
-                if (summ.setup_yaml_omitted_cloud) {
-                    incompleteParts.push('full garage setup YAML omitted from cloud summary');
-                }
-                if (incompleteParts.length > 0 || summ.upload_completeness === 'partial') {
-                    const banner = document.getElementById('incomplete-record-banner');
-                    if (banner) {
-                        const detailTxt = incompleteParts.length > 0 ? incompleteParts.join('; ') : 'partial cloud summary uploaded';
-                        banner.textContent = `Incomplete Cloud Record: ${detailTxt}. The full race log remains stored locally on the recording PC.`;
-                        banner.style.display = 'block';
-                    }
-                    document.getElementById('report-type-badge').textContent = `${sessionTypeTxt} (Partial Cloud Record)`;
-                }
-
-                document.getElementById('stat-total-laps').textContent = summ.total_laps ?? 0;
-                document.getElementById('stat-best-lap').textContent = formatLapTime(summ.fastest_lap);
-                document.getElementById('stat-avg-lap').textContent = formatLapTime(summ.avg_lap_time);
-                document.getElementById('stat-fuel').textContent = (summ.fuel_used !== null && summ.fuel_used !== undefined) ? `${summ.fuel_used} L` : 'N/A';
-
-                const stints = Array.isArray(data.stints) ? data.stints.filter(s => s && typeof s === 'object') : [];
-                const stintsTimeline = document.getElementById('stints-timeline-bar');
-                const stintsTableBody = document.getElementById('stints-table-body');
-                const stintColors = ['#7C3AED', '#2563EB', '#10B981', '#D97706', '#DC2626', '#EC4899'];
-
-                const esc = typeof escapeHtml === 'function'
-                    ? escapeHtml
-                    : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
-
-                if (stints.length > 0) {
-                    stintsTableBody.innerHTML = '';
-                    stintsTimeline.innerHTML = '';
-                    const totalLaps = stints.reduce((acc, curr) => acc + (curr.total_laps || 0), 0) || 1;
-
-                    stints.forEach((s, idx) => {
-                        const color = stintColors[idx % stintColors.length];
-                        const segment = document.createElement('div');
-                        segment.className = 'stint-segment';
-                        const weight = ((s.total_laps || 0) / totalLaps) * 100;
-                        segment.style.width = `${weight}%`;
-                        segment.style.background = color;
-                        segment.textContent = `S${s.stint_num}`;
-                        segment.title = `${s.driver} (Laps: ${s.start_lap}-${s.end_lap})`;
-                        stintsTimeline.appendChild(segment);
-
-                        const tr = document.createElement('tr');
-                        tr.innerHTML = `
-                            <td><span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${color}; margin-right:6px;"></span>Stint ${esc(s.stint_num)}</td>
-                            <td style="font-weight:600; color:var(--ink-primary);">${esc(s.driver)}</td>
-                            <td class="laptime-mono">${esc(s.total_laps)} <span style="color:var(--ink-muted); font-size:0.78rem;">(L${esc(s.start_lap)}-${esc(s.end_lap)})</span></td>
-                            <td class="laptime-mono">${esc(formatLapTime(s.avg_lap_time))}</td>
-                            <td class="laptime-mono">${esc(formatLapTime(s.best_lap_time))}</td>
-                            <td class="laptime-mono">${esc(s.fuel_used)} L</td>
-                            <td class="laptime-mono">${esc(formatDuration(s.duration_secs))}</td>
-                            <td><span class="badge" style="background:var(--surface-elevated); color:var(--ink-secondary); border:1px solid var(--border-default);">${esc(s.reason_ended)}</span></td>
-                        `;
-                        stintsTableBody.appendChild(tr);
-                    });
-                }
-
-                const laps = Array.isArray(data.laps) ? data.laps.filter(l => l && typeof l === 'object') : [];
-                const lapsTableBody = document.getElementById('laps-table-body');
-                if (laps.length > 0) {
-                    lapsTableBody.innerHTML = '';
-                    const lapsFrag = document.createDocumentFragment();
-                    const isV2 = (sessionInfo.schemaVersion >= 2);
-                    const setupRegistry = (isV2 && data.car_setup && data.car_setup.setups) ? data.car_setup.setups : null;
-                    laps.forEach(l => {
-                        const tr = document.createElement('tr');
-                        const isFastest = l.lap_time === summ.fastest_lap;
-                        const lapTimeClass = isFastest ? 'class="laptime-mono lap-best"' : 'class="laptime-mono"';
-
-                        let stintBadge = '';
-                        stints.forEach((s, idx) => {
-                            if (l.lap_num >= s.start_lap && l.lap_num <= s.end_lap) {
-                                const color = stintColors[idx % stintColors.length];
-                                stintBadge = `<span class="badge" style="background: ${color}22; color: ${color}; border: 1px solid ${color}55;">Stint ${esc(s.stint_num)}</span>`;
-                            }
-                        });
-
-                        const resolvedSetupName = (l.setup_id && setupRegistry && setupRegistry[l.setup_id])
-                            ? (setupRegistry[l.setup_id].setupName || l.setup_name)
-                            : (l.setup_name || (l.car_setup && l.car_setup.setupName) || '');
-                        const fuelLevelTxt = (l.fuel_level !== null && l.fuel_level !== undefined) ? `${esc(l.fuel_level)} L` : 'N/A';
-                        const fuelBurnTxt = (l.fuel_valid === false) ? 'N/A' : (l.fuel_used > 0 ? `${esc(l.fuel_used)} L` : '--');
-
-                        tr.innerHTML = `
-                            <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${esc(l.lap_num)}</td>
-                            <td ${lapTimeClass}>${esc(formatLapTime(l.lap_time))}</td>
-                            <td class="laptime-mono">${fuelLevelTxt}</td>
-                            <td class="laptime-mono">${fuelBurnTxt}</td>
-                            <td class="laptime-mono" style="font-weight:600; color:var(--ink-primary);">P${esc(l.position || '--')}</td>
-                            <td>${stintBadge}</td>
-                        `;
-                        if (resolvedSetupName) tr.title = `Setup: ${resolvedSetupName}`;
-                        lapsFrag.appendChild(tr);
-                    });
-                    lapsTableBody.appendChild(lapsFrag);
-                } else {
-                    lapsTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--ink-muted);">No lap telemetry recorded.</td></tr>';
-                }
-
-                const labels = laps.map(l => `L${l.lap_num}`);
-                const lapTimesSecs = laps.map(l => l.lap_time > 0 ? l.lap_time : null);
-                const datasetColors = laps.map(l => {
-                    let color = '#A78BFA';
-                    stints.forEach((s, idx) => {
-                        if (l.lap_num >= s.start_lap && l.lap_num <= s.end_lap) {
-                            color = stintColors[idx % stintColors.length];
-                        }
-                    });
-                    return color;
+            if (typeof auth !== 'undefined' && typeof auth.onAuthStateChanged === 'function') {
+                auth.onAuthStateChanged(user => {
+                    if (!sessionId && user) loadAuthorisedSessions(user, true).catch(() => {});
+                    document.getElementById('browser-refresh-btn').onclick = () => loadAuthorisedSessions(user, true).catch(() => {});
+                    document.getElementById('browser-more-btn').onclick = () => loadAuthorisedSessions(user, false).catch(() => {});
                 });
+            }
 
-                new Chart(document.getElementById('lapChartCanvas').getContext('2d'), {
-                    type: 'line',
-                    data: {
-                        labels: labels,
-                        datasets: [{
-                            label: 'Lap Time',
-                            data: lapTimesSecs,
-                            borderColor: '#A78BFA',
-                            borderWidth: 2,
-                            pointBackgroundColor: datasetColors,
-                            pointBorderColor: datasetColors,
-                            pointRadius: 4,
-                            pointHoverRadius: 6,
-                            tension: 0.15,
-                            fill: false
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { display: false },
-                            tooltip: {
-                                callbacks: {
-                                    label: function(context) {
-                                        return `Lap Time: ${formatLapTime(context.raw)}`;
-                                    }
-                                }
-                            }
-                        },
-                        scales: {
-                            y: {
-                                grid: { color: 'rgba(255, 255, 255, 0.06)' },
-                                ticks: {
-                                    color: '#9BA3B5',
-                                    callback: function(value) {
-                                        return formatLapTime(value);
-                                    }
-                                }
-                            },
-                            x: {
-                                grid: { display: false },
-                                ticks: { color: '#9BA3B5' }
-                            }
-                        }
-                    }
-                });
-
-                const events = Array.isArray(data.events) ? data.events.filter(e => e && typeof e === 'object') : [];
-                const eventsTableBody = document.getElementById('events-table-body');
-
-                function getEventBadge(type) {
-                    const safeType = String(type || 'event');
-                    let color = '#9BA3B5';
-                    let bg = 'rgba(155, 163, 181, 0.1)';
-                    let border = 'rgba(155, 163, 181, 0.3)';
-                    switch(safeType) {
-                        case 'overtake': color = '#22C55E'; bg = 'rgba(34,197,94,0.14)'; border = 'rgba(34,197,94,0.35)'; break;
-                        case 'lost_position': color = '#EAB308'; bg = 'rgba(234,179,8,0.14)'; border = 'rgba(234,179,8,0.35)'; break;
-                        case 'offtrack': color = '#FACC15'; bg = 'rgba(250,204,21,0.14)'; border = 'rgba(250,204,21,0.35)'; break;
-                        case 'spin': color = '#F472B6'; bg = 'rgba(244,114,182,0.14)'; border = 'rgba(244,114,182,0.35)'; break;
-                        case 'crash':
-                        case 'impact': color = '#EF4444'; bg = 'rgba(239,68,68,0.14)'; border = 'rgba(239,68,68,0.35)'; break;
-                    }
-                    return `<span class="badge" style="background:${bg}; color:${color}; border:1px solid ${border};">${esc(safeType.toUpperCase().replace('_', ' '))}</span>`;
+            if (sessionId) {
+                try { await loadSessionById(sessionId); } catch (err) {
+                    console.error('Error loading race analysis:', err);
+                    document.getElementById('laps-table-body').innerHTML = '<tr><td colspan="6" style="text-align:center; color:#EF4444; padding:1.5rem;">Error loading race report analytics.</td></tr>';
                 }
-
-                if (events.length > 0) {
-                    eventsTableBody.innerHTML = '';
-                    const evFrag = document.createDocumentFragment();
-                    events.forEach(e => {
-                        const tr = document.createElement('tr');
-                        let timeStr = '--';
-                        if (e.timestamp) {
-                            const dateObj = new Date(e.timestamp * 1000);
-                            timeStr = dateObj.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                        }
-                        tr.innerHTML = `
-                            <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${esc(e.lap_num ?? '--')}</td>
-                            <td>${getEventBadge(e.type)}</td>
-                            <td style="color: var(--ink-primary); font-weight: 500;">${esc(e.description || '')}</td>
-                            <td class="laptime-mono" style="color: var(--ink-muted); font-size: 0.82rem;">${timeStr}</td>
-                        `;
-                        evFrag.appendChild(tr);
-                    });
-                    eventsTableBody.appendChild(evFrag);
-                }
-
-                if (typeof lucide !== 'undefined') lucide.createIcons();
-
-            } catch (err) {
-                console.error('Error loading race analysis:', err);
-                document.getElementById('laps-table-body').innerHTML = `
-                    <tr>
-                        <td colspan="6" style="text-align: center; color: var(--status-danger); padding: 2rem;">
-                            Error loading race report analytics.
-                        </td>
-                    </tr>
-                `;
             }
         });
     </script>

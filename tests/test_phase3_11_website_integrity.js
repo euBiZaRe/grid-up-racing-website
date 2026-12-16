@@ -4,7 +4,9 @@ const path = require('path');
 const vm = require('vm');
 
 const htmlPath = path.join(__dirname, '..', 'race-report.html');
+const normPath = path.join(__dirname, '..', 'js', 'telemetry-normalizer.js');
 const html = fs.readFileSync(htmlPath, 'utf8');
+const normModule = require(normPath);
 const scripts = [...html.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
 const reportScript = scripts[scripts.length - 1];
 assert(reportScript && reportScript.includes('incomplete-record-banner'), 'Expected race-report.html inline script');
@@ -18,8 +20,13 @@ async function renderReportWithDoc(docData) {
                 textContent: '',
                 innerHTML: '',
                 title: '',
+                value: 'lap_asc',
+                disabled: false,
+                dataset: {},
                 style: { display: 'none' },
+                classList: { add() {}, remove() {}, toggle() {} },
                 children: [],
+                addEventListener() {},
                 appendChild(child) { this.children.push(child); },
                 getContext() { return {}; }
             };
@@ -27,9 +34,14 @@ async function renderReportWithDoc(docData) {
         return elements[id];
     }
     const ids = [
-        'incomplete-record-banner', 'report-title', 'report-track-txt', 'report-date-txt',
-        'report-type-badge', 'stat-total-laps', 'stat-best-lap', 'stat-avg-lap', 'stat-fuel',
-        'stints-timeline-bar', 'stints-table-body', 'laps-table-body', 'events-table-body', 'lapChartCanvas'
+        'incomplete-record-banner', 'legacy-schema-banner', 'report-title', 'report-track-txt', 'report-date-txt',
+        'report-type-badge', 'report-completeness-badge', 'meta-car', 'meta-driver', 'meta-team',
+        'stat-total-laps', 'stat-best-lap', 'stat-avg-lap', 'stat-fuel', 'stat-fuel-added',
+        'stat-best-sub', 'stat-avg-sub', 'stat-laps-sub', 'stat-fuel-sub', 'stat-completeness-sub',
+        'fuel-estimate-pill', 'pace-chart-note', 'lap-page-txt', 'lap-prev-btn', 'lap-next-btn',
+        'stints-timeline-bar', 'stints-table-body', 'laps-table-body', 'events-table-body',
+        'refuel-table-body', 'setups-table-body', 'quality-summary-grid', 'diagnostic-details', 'diagnostic-pre',
+        'lapChartCanvas', 'fuelChartCanvas'
     ];
     ids.forEach(makeEl);
 
@@ -43,10 +55,13 @@ async function renderReportWithDoc(docData) {
         String,
         Number,
         Boolean,
+        Map,
+        encodeURIComponent,
         URLSearchParams: class { get() { return 'test_session_1'; } },
-        window: { location: { search: '?id=test_session_1', href: '' } },
+        window: { location: { search: '?id=test_session_1', href: '' }, GridUpTelemetryNormalizer: normModule },
         document: {
             addEventListener(ev, fn) { if (ev === 'DOMContentLoaded') domListener = fn; },
+            querySelectorAll() { return []; },
             getElementById(id) { return makeEl(id); },
             createElement(tag) {
                 return { tag, className: '', textContent: '', innerHTML: '', title: '', style: {}, children: [], appendChild(c) { this.children.push(c); } };
@@ -66,7 +81,7 @@ async function renderReportWithDoc(docData) {
                 };
             }
         },
-        Chart: function () { return {}; },
+        Chart: function () { return { destroy() {} }; },
         escapeHtml: (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
         lucide: { createIcons() {} },
         setTimeout,
@@ -134,6 +149,7 @@ async function renderReportWithDoc(docData) {
         summary: { total_laps: 5000, fastest_lap: 138.0, avg_lap_time: 138.0, fuel_used: 14000 }
     });
     const renderMs = Date.now() - t0;
-    assert.strictEqual(big['laps-table-body'].children[0].children.length, 5000);
-    console.log(`ALL WEBSITE INTEGRITY CHECKS PASSED (5000-lap DOM render: ${renderMs} ms)`);
+    assert.strictEqual(big['stat-total-laps'].textContent, 5000);
+    assert.strictEqual(big['laps-table-body'].children[0].children.length, 50, 'Paginated page size must cap DOM rows at 50');
+    console.log(`ALL WEBSITE INTEGRITY CHECKS PASSED (5000-lap paginated render: ${renderMs} ms)`);
 })();

@@ -197,17 +197,17 @@ class TestPhase31021Corrections(unittest.TestCase):
                     self.assertIsNone(bl._file_logger)
 
     def test_race_report_html_has_incomplete_record_warning(self):
-        html_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "race-report.html")
+        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        html_path = os.path.join(root_dir, "race-report.html")
+        norm_path = os.path.join(root_dir, "js", "telemetry-normalizer.js")
         with open(html_path, "r", encoding="utf-8") as f:
             html = f.read()
-        for token in (
-            "incomplete-record-banner",
-            "summ.laps_truncated",
-            "summ.events_truncated",
-            "summ.setup_yaml_omitted_cloud",
-            "Partial Cloud Record",
-        ):
+        with open(norm_path, "r", encoding="utf-8") as f:
+            norm_js = f.read()
+        for token in ("incomplete-record-banner", "Partial Cloud Record", "q.lapsTruncated", "q.eventsTruncated", "q.setupYamlOmitted"):
             self.assertIn(token, html)
+        for token in ("laps_truncated", "events_truncated", "setup_yaml_omitted_cloud"):
+            self.assertIn(token, norm_js)
 
 
 if __name__ == "__main__":
