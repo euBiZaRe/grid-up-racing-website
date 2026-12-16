@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.1"
+BRIDGE_VERSION = "2.3.2"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -4397,9 +4397,9 @@ class GridUpTelemetryTray:
             pystray.MenuItem(f"Driver: {driver_name}", lambda: None, enabled=False),
             pystray.MenuItem(f"Team: {team_id}", lambda: None, enabled=False),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Open Team Portal", lambda: webbrowser.open("https://gridupracing.com/portal.html"), default=True),
-            pystray.MenuItem("Open Live Telemetry", lambda: webbrowser.open("https://gridupracing.com/telemetry.html")),
-            pystray.MenuItem("Open Live Data Center", lambda: webbrowser.open("https://gridupracing.com/data-center.html")),
+            pystray.MenuItem("Open Team Portal", lambda: webbrowser.open("https://gridup.online/portal.html"), default=True),
+            pystray.MenuItem("Open Live Telemetry", lambda: webbrowser.open("https://gridup.online/telemetry")),
+            pystray.MenuItem("Open Live Data Center", lambda: webbrowser.open("https://gridup.online/data-center.html")),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Retry Pending Uploads", lambda: self.bridge.retry_pending_uploads(include_action_required=True)),
             pystray.MenuItem("Check for Updates", lambda: self.bridge.check_and_apply_remote_update(show_dialog=True)),
