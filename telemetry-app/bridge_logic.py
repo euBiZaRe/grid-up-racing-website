@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.4"
+BRIDGE_VERSION = "2.3.5"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2260,7 +2260,7 @@ class TelemetryBridge:
 
             try:
                 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-                h = kernel32.OpenEventW(0x00100000, False, "Local\\IRSDKDataValidEventName")
+                h = kernel32.OpenEventW(0x00100000, False, "Local\\IRSDKDataValidEvent")
                 if h:
                     kernel32.CloseHandle(h)
                     event_status = "OK (Shared memory event openable)"
@@ -2286,7 +2286,7 @@ class TelemetryBridge:
             # or SimStatus is lagging, check shared memory event directly.
             try:
                 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-                h = kernel32.OpenEventW(0x00100000, False, "Local\\IRSDKDataValidEventName")
+                h = kernel32.OpenEventW(0x00100000, False, "Local\\IRSDKDataValidEvent")
                 if h:
                     kernel32.CloseHandle(h)
                     orig_check = getattr(self.ir, "_check_sim_status", None)
@@ -4442,11 +4442,6 @@ class GridUpTelemetryTray:
             return Image.new("RGBA", (64, 64), (0, 207, 255, 255))
 
     def build_menu(self):
-        status_text = "Status: iRacing Connected" if self.is_connected else "Status: Waiting for iRacing..."
-        if getattr(self.bridge, 'is_local_only', False):
-            status_text += " [Local-Only (Offline)]"
-        driver_name = self.bridge.config.get("driverName", "GRiD UP Driver")
-        team_id = self.bridge.config.get("teamId", "solo").upper()
         console_action = "Hide Console Window" if self.console_visible else "Show Console Window"
 
         mode_suffix = ""
@@ -4457,9 +4452,14 @@ class GridUpTelemetryTray:
 
         return pystray.Menu(
             pystray.MenuItem(f"GRiD UP Telemetry (v{BRIDGE_VERSION}){mode_suffix}", lambda: None, enabled=False),
-            pystray.MenuItem(status_text, lambda: None, enabled=False),
-            pystray.MenuItem(f"Driver: {driver_name}", lambda: None, enabled=False),
-            pystray.MenuItem(f"Team: {team_id}", lambda: None, enabled=False),
+            pystray.MenuItem(
+                lambda item: ("Status: iRacing Connected" if (self.is_connected or self.bridge.ir.is_connected) else "Status: Waiting for iRacing...")
+                + (" [Local-Only (Offline)]" if getattr(self.bridge, 'is_local_only', False) else ""),
+                lambda: None,
+                enabled=False,
+            ),
+            pystray.MenuItem(lambda item: f"Driver: {self.bridge.config.get('driverName', 'GRiD UP Driver')}", lambda: None, enabled=False),
+            pystray.MenuItem(lambda item: f"Team: {self.bridge.config.get('teamId', 'solo').upper()}", lambda: None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open Team Portal", lambda: webbrowser.open("https://gridup.online/portal.html"), default=True),
             pystray.MenuItem("Open Live Telemetry", lambda: webbrowser.open("https://gridup.online/telemetry")),
@@ -4535,7 +4535,10 @@ class GridUpTelemetryTray:
         if self.icon:
             try:
                 self.icon.menu = self.build_menu()
-                status_str = "Connected to iRacing" if self.is_connected else "Waiting for iRacing..."
+                if hasattr(self.icon, "update_menu"):
+                    self.icon.update_menu()
+                is_live_conn = bool(self.is_connected or self.bridge.ir.is_connected)
+                status_str = "Connected to iRacing" if is_live_conn else "Waiting for iRacing..."
                 if getattr(self.bridge, 'is_local_only', False):
                     status_str = f"Local-Only (Offline) - {status_str}"
                 self.icon.title = f"GRiD UP Telemetry - {status_str}"
