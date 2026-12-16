@@ -470,14 +470,22 @@
                             }
                         });
 
+                        const isV2 = (data.session_info && data.session_info.schemaVersion >= 2);
+                        const setupRegistry = (isV2 && data.car_setup && data.car_setup.setups) ? data.car_setup.setups : null;
+                        const resolvedSetupName = (l.setup_id && setupRegistry && setupRegistry[l.setup_id])
+                            ? (setupRegistry[l.setup_id].setupName || l.setup_name)
+                            : (l.setup_name || (l.car_setup && l.car_setup.setupName) || '');
+                        const fuelLevelTxt = (l.fuel_level !== null && l.fuel_level !== undefined) ? `${esc(l.fuel_level)} L` : 'N/A';
+
                         tr.innerHTML = `
                             <td class="laptime-mono" style="text-align: center; font-weight: 700; color: var(--brand-accent);">${esc(l.lap_num)}</td>
                             <td ${lapTimeClass}>${esc(formatLapTime(l.lap_time))}</td>
-                            <td class="laptime-mono">${esc(l.fuel_level)} L</td>
+                            <td class="laptime-mono">${fuelLevelTxt}</td>
                             <td class="laptime-mono">${l.fuel_used > 0 ? `${esc(l.fuel_used)} L` : '--'}</td>
                             <td class="laptime-mono" style="font-weight:600; color:var(--ink-primary);">P${esc(l.position || '--')}</td>
                             <td>${stintBadge}</td>
                         `;
+                        if (resolvedSetupName) tr.title = `Setup: ${resolvedSetupName}`;
                         lapsTableBody.appendChild(tr);
                     });
                 }

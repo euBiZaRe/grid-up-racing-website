@@ -11,6 +11,8 @@ import base64
 import re
 import secrets
 import uuid
+import logging
+from logging.handlers import RotatingFileHandler
 import ctypes
 import ctypes.wintypes
 import irsdk
@@ -413,6 +415,10 @@ class TelemetryBridge:
         }
         self._pairing_lock = threading.Lock()
         self._approval_lock = threading.Lock()
+        self._queue_lock = threading.RLock()
+        self._log_lock = threading.Lock()
+        self._file_logger = None
+        self._file_logger_dir = None
         self._approval_in_progress = False
         self.pairing_nonce = secrets.token_urlsafe(24)
         self.pairing_pin = f"{secrets.randbelow(1000000):06d}"
@@ -538,19 +544,29 @@ class TelemetryBridge:
         except Exception as e:
             self.log(f"Failed to save config: {e}")
 
+    def _get_queue_lock(self):
+        lock = getattr(self, "_queue_lock", None)
+        if lock is None:
+            lock = threading.RLock()
+            self._queue_lock = lock
+        return lock
+
     def _load_uploaded_sessions(self):
-        if os.path.exists(UPLOADED_SESSIONS_FILE):
-            try:
-                with open(UPLOADED_SESSIONS_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if isinstance(data, list):
-                        self.uploaded_sessions = set(str(x) for x in data)
-            except Exception:
-                self.uploaded_sessions = set()
+        with self._get_queue_lock():
+            if os.path.exists(UPLOADED_SESSIONS_FILE):
+                try:
+                    with open(UPLOADED_SESSIONS_FILE, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                        if isinstance(data, list):
+                            self.uploaded_sessions = set(str(x) for x in data)
+                except Exception:
+                    self.uploaded_sessions = set()
 
     def _save_uploaded_sessions(self):
+        with self._get_queue_lock():
+            snapshot = sorted(self.uploaded_sessions)
         try:
-            self._atomic_write_json(UPLOADED_SESSIONS_FILE, sorted(self.uploaded_sessions), indent=2)
+            self._atomic_write_json(UPLOADED_SESSIONS_FILE, snapshot, indent=2)
         except Exception:
             pass
 
@@ -630,14 +646,17 @@ class TelemetryBridge:
                         continue
                     if sid in self.uploaded_sessions or sid in self.pending_race_logs:
                         continue
-                    self.pending_race_logs[sid] = {
-                        "file": fpath,
-                        "attempts": 0,
-                        "status": "pending",
-                        "last_status": 0,
-                        "next_retry_ts": 0,
-                    }
-                    recovered += 1
+                    with self._get_queue_lock():
+                        if sid in self.uploaded_sessions or sid in self.pending_race_logs:
+                            continue
+                        self.pending_race_logs[sid] = {
+                            "file": fpath,
+                            "attempts": 0,
+                            "status": "pending",
+                            "last_status": 0,
+                            "next_retry_ts": 0,
+                        }
+                        recovered += 1
                 except Exception as e:
                     self.log(f"[Sync] Preserving unreadable local session file {fname} ({type(e).__name__}).")
         if recovered > 0:
@@ -646,42 +665,46 @@ class TelemetryBridge:
         return recovered
 
     def _load_pending_uploads(self):
-        if os.path.exists(PENDING_UPLOADS_FILE):
-            try:
-                with open(PENDING_UPLOADS_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    if isinstance(data, dict):
-                        self.pending_race_logs = data
-            except Exception as e:
-                self.log(f"[Sync] Pending uploads file corrupted ({type(e).__name__}); preserving backup and scanning local race_logs.")
+        with self._get_queue_lock():
+            if os.path.exists(PENDING_UPLOADS_FILE):
                 try:
-                    os.replace(PENDING_UPLOADS_FILE, PENDING_UPLOADS_FILE + ".corrupt")
-                except Exception:
-                    pass
-                self.pending_race_logs = {}
+                    with open(PENDING_UPLOADS_FILE, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                        if isinstance(data, dict):
+                            self.pending_race_logs = data
+                except Exception as e:
+                    self.log(f"[Sync] Pending uploads file corrupted ({type(e).__name__}); preserving backup and scanning local race_logs.")
+                    try:
+                        os.replace(PENDING_UPLOADS_FILE, PENDING_UPLOADS_FILE + ".corrupt")
+                    except Exception:
+                        pass
+                    self.pending_race_logs = {}
         self.migrate_legacy_race_logs()
         self.recover_pending_race_logs_from_disk()
 
     def _save_pending_uploads(self):
+        with self._get_queue_lock():
+            snapshot = json.loads(json.dumps(self.pending_race_logs))
         try:
-            self._atomic_write_json(PENDING_UPLOADS_FILE, self.pending_race_logs, indent=2)
+            self._atomic_write_json(PENDING_UPLOADS_FILE, snapshot, indent=2)
         except Exception:
             pass
 
     def retry_pending_uploads(self, include_action_required=True):
         """Resets backoff (and optionally requires_action entries) so pending uploads retry immediately."""
         changed = False
-        for sid, entry in self.pending_race_logs.items():
-            if not isinstance(entry, dict):
-                continue
-            if entry.get("status") in ("permanent_error", "requires_action") and include_action_required:
-                entry["status"] = "pending"
-                entry["attempts"] = 0
-                entry["next_retry_ts"] = 0
-                changed = True
-            elif entry.get("status") == "pending":
-                entry["next_retry_ts"] = 0
-                changed = True
+        with self._get_queue_lock():
+            for sid, entry in self.pending_race_logs.items():
+                if not isinstance(entry, dict):
+                    continue
+                if entry.get("status") in ("permanent_error", "requires_action") and include_action_required:
+                    entry["status"] = "pending"
+                    entry["attempts"] = 0
+                    entry["next_retry_ts"] = 0
+                    changed = True
+                elif entry.get("status") == "pending":
+                    entry["next_retry_ts"] = 0
+                    changed = True
         if changed:
             self._save_pending_uploads()
             self.log("[Sync] Pending race logs queued for immediate retry.")
@@ -807,12 +830,40 @@ class TelemetryBridge:
     def log(self, message):
         log_msg = f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] [Bridge] {message}"
         print(log_msg)
+        log_lock = getattr(self, "_log_lock", None)
+        if log_lock is None:
+            log_lock = threading.Lock()
+            self._log_lock = log_lock
         try:
             log_dir = APP_DATA_DIR if APP_DATA_DIR else BASE_DIR
-            os.makedirs(log_dir, exist_ok=True)
-            log_file = os.path.join(log_dir, "telemetry_recorder.log")
-            with open(log_file, "a", encoding="utf-8") as f:
-                f.write(log_msg + "\n")
+            with log_lock:
+                if getattr(self, "_file_logger", None) is None or getattr(self, "_file_logger_dir", None) != log_dir:
+                    os.makedirs(log_dir, exist_ok=True)
+                    log_file = os.path.join(log_dir, "telemetry_recorder.log")
+                    if getattr(self, "_file_logger", None) is not None:
+                        for h in list(self._file_logger.handlers):
+                            try:
+                                h.close()
+                                self._file_logger.removeHandler(h)
+                            except Exception:
+                                pass
+                    logger_name = f"gridup.bridge.{id(self)}"
+                    logger = logging.getLogger(logger_name)
+                    logger.setLevel(logging.INFO)
+                    logger.propagate = False
+                    for h in list(logger.handlers):
+                        logger.removeHandler(h)
+                    handler = RotatingFileHandler(
+                        log_file,
+                        maxBytes=5 * 1024 * 1024,
+                        backupCount=3,
+                        encoding="utf-8",
+                    )
+                    handler.setFormatter(logging.Formatter("%(message)s"))
+                    logger.addHandler(handler)
+                    self._file_logger = logger
+                    self._file_logger_dir = log_dir
+                self._file_logger.info(log_msg)
         except Exception:
             pass
         if self.status_callback:
@@ -3050,10 +3101,14 @@ class TelemetryBridge:
             except Exception:
                 pass
                 
+            initial_setup = self.get_car_setup_snapshot(force_refresh=True)
+            init_setup_id, car_setup_registry = self._register_setup_in_registry({}, initial_setup)
+
             self.race_log = {
                 'uid': self.config.get('driverUid', ''),
                 'machineId': self.config.get('machineId', ''),
                 'session_info': {
+                    'schemaVersion': 2,
                     'sid': sid,
                     'subsessionId': session_data.get('subsessionId'),
                     'sessionNum': session_data.get('sessionNum', 0),
@@ -3065,7 +3120,7 @@ class TelemetryBridge:
                     'driverName': self.config['driverName'],
                     'teamId': self.config['teamId']
                 },
-                'car_setup': self.get_car_setup_snapshot(force_refresh=True),
+                'car_setup': car_setup_registry if init_setup_id else None,
                 'laps': [],
                 'stints': [],
                 'events': [],
@@ -3074,16 +3129,78 @@ class TelemetryBridge:
                     'fastest_lap': -1.0,
                     'fastest_lap_num': -1,
                     'avg_lap_time': -1.0,
-                    'fuel_used': 0.0
+                    'fuel_used': 0.0,
+                    'fuel_added': 0.0
                 }
             }
             self.stint_start_lap = telemetry.get('playerLap', telemetry.get('lap', 1))
-            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0)
+            init_fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
+            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0) if init_fuel_valid else None
+            self._last_logged_fuel = self.stint_start_fuel
             self.stint_start_time = time.time()
             self.current_stint_laps = []
             self.active_driver_name = self.config['driverName']
             self.last_position = telemetry.get('position', 0)
             self.last_incident_count = self.get_safe('PlayerCarIncidentCount', 0)
+
+    @staticmethod
+    def _register_setup_in_registry(car_setup_field, car_setup_snap):
+        """Deduplicates car setup snapshots by content hash so lap records reference setup_id instead of repeating YAML."""
+        if not isinstance(car_setup_field, dict) or "setups" not in car_setup_field:
+            registry = {"activeSetupId": None, "setups": {}}
+        else:
+            registry = {
+                "activeSetupId": car_setup_field.get("activeSetupId"),
+                "setups": dict(car_setup_field.get("setups") or {}),
+            }
+
+        if not isinstance(car_setup_snap, dict):
+            return registry.get("activeSetupId"), registry
+
+        canonical = {k: v for k, v in car_setup_snap.items() if k != "capturedAt"}
+        digest = hashlib.sha256(json.dumps(canonical, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:12]
+        if digest not in registry["setups"]:
+            registry["setups"][digest] = car_setup_snap
+        registry["activeSetupId"] = digest
+        return digest, registry
+
+    @staticmethod
+    def _prepare_firestore_race_log_payload(race_log_doc):
+        """Returns a Firestore-compliant copy within isValidRaceLog limits (<=1000 laps, <=500 events, <900KB)."""
+        doc = json.loads(json.dumps(race_log_doc))
+        laps = list(doc.get("laps") or [])
+        events = list(doc.get("events") or [])
+        summary = dict(doc.get("summary") or {})
+
+        if len(events) > 500:
+            priority_types = {"crash", "spin", "impact", "offtrack", "incident"}
+            prioritized = [e for e in events if isinstance(e, dict) and e.get("type") in priority_types]
+            if len(prioritized) >= 500:
+                doc["events"] = prioritized[-500:]
+            else:
+                others = [e for e in events if not (isinstance(e, dict) and e.get("type") in priority_types)]
+                needed = 500 - len(prioritized)
+                doc["events"] = (others[-needed:] + prioritized)[-500:]
+            summary["events_truncated"] = True
+            summary["total_events_local"] = len(events)
+
+        if len(laps) > 1000:
+            doc["laps"] = laps[-1000:]
+            summary["laps_truncated"] = True
+            summary["total_laps_local"] = len(laps)
+
+        doc["summary"] = summary
+        encoded_size = len(json.dumps(doc).encode("utf-8"))
+        if encoded_size > 900000 and isinstance(doc.get("car_setup"), dict) and isinstance(doc["car_setup"].get("setups"), dict):
+            # Strip bulky garageYaml blobs in cloud summary if needed while keeping local JSON complete
+            compact_setups = {}
+            for sid_key, s_val in doc["car_setup"]["setups"].items():
+                if isinstance(s_val, dict):
+                    compact_setups[sid_key] = {k: v for k, v in s_val.items() if k != "garageYaml"}
+            doc["car_setup"]["setups"] = compact_setups
+            doc["summary"]["setup_yaml_omitted_cloud"] = True
+
+        return doc
 
     def log_completed_lap(self, lap_num, lap_time, telemetry):
         if not hasattr(self, 'race_log') or self.race_log is None:
@@ -3095,39 +3212,57 @@ class TelemetryBridge:
         if any(l['lap_num'] == lap_num for l in self.race_log['laps']):
             return
             
-        # Calculate fuel used on this lap only when valid fuel telemetry is available
+        # Consistent fuel accounting: separate fuel_used (>=0) from fuel_added (>=0)
         fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
-        current_fuel = float(telemetry.get('fuel') or 0.0) if fuel_valid else 0.0
+        current_fuel = round(float(telemetry.get('fuel') or 0.0), 2) if fuel_valid else None
         fuel_used = 0.0
-        if fuel_valid:
-            if len(self.race_log['laps']) > 0:
-                prev_fuel = self.race_log['laps'][-1]['fuel_level']
-                if prev_fuel > current_fuel:
-                    fuel_used = prev_fuel - current_fuel
-            elif hasattr(self, 'stint_start_fuel') and self.stint_start_fuel > current_fuel:
-                fuel_used = self.stint_start_fuel - current_fuel
+        fuel_added = 0.0
+        is_pit_lap = bool(telemetry.get('lap_had_pit', False) or getattr(self, '_in_pits_state', False))
+        is_caution_lap = bool(telemetry.get('lap_had_caution', False))
+
+        if fuel_valid and current_fuel is not None:
+            prev_fuel = getattr(self, '_last_logged_fuel', None)
+            if prev_fuel is None:
+                if len(self.race_log['laps']) > 0 and self.race_log['laps'][-1].get('fuel_valid', True):
+                    prev_fuel = self.race_log['laps'][-1].get('fuel_level')
+                elif getattr(self, 'stint_start_fuel', None) is not None:
+                    prev_fuel = self.stint_start_fuel
+            if prev_fuel is not None:
+                if current_fuel > prev_fuel + 0.5:
+                    fuel_added = round(current_fuel - prev_fuel, 3)
+                    fuel_used = 0.0
+                elif prev_fuel > current_fuel:
+                    fuel_used = round(prev_fuel - current_fuel, 3)
+            self._last_logged_fuel = current_fuel
 
         car_setup_snap = self.get_car_setup_snapshot(force_refresh=True)
+        setup_id = None
         if car_setup_snap:
-            self.race_log['car_setup'] = car_setup_snap
+            setup_id, registry = self._register_setup_in_registry(self.race_log.get('car_setup'), car_setup_snap)
+            self.race_log['car_setup'] = registry
 
         lap_entry = {
             'lap_num': lap_num,
             'lap_time': round(lap_time, 3),
-            'fuel_level': round(current_fuel, 2),
+            'fuel_level': current_fuel,
             'fuel_used': round(max(0.0, fuel_used), 3),
+            'fuel_added': round(max(0.0, fuel_added), 3),
+            'fuel_valid': fuel_valid,
+            'is_pit_lap': is_pit_lap,
+            'is_caution_lap': is_caution_lap,
             'position': telemetry.get('position', 0),
             'track_temp': telemetry.get('track_temp'),
             'air_temp': telemetry.get('air_temp'),
             'tyres': telemetry.get('tyres', {}),
+            'setup_id': setup_id,
             'setup_name': car_setup_snap.get('setupName') if isinstance(car_setup_snap, dict) else 'iRacing Garage Setup',
             'setup_modified': bool(car_setup_snap.get('isModified')) if isinstance(car_setup_snap, dict) else False,
-            'car_setup': car_setup_snap,
             'timestamp': time.time()
         }
         self.race_log['laps'].append(lap_entry)
         self.current_stint_laps.append(lap_entry)
-        self.log(f"Logged Lap {lap_num}: {lap_time}s (Fuel Remaining: {current_fuel}L, Setup: {lap_entry['setup_name']})")
+        fuel_disp = f"{current_fuel}L" if current_fuel is not None else "N/A"
+        self.log(f"Logged Lap {lap_num}: {lap_time}s (Fuel Remaining: {fuel_disp}, Setup: {lap_entry['setup_name']})")
         self.send_local_post("/api/bridge/end_lap", {"lapTime": lap_time})
 
         # Persist incremental race_log checkpoint so Setup Engineer always sees completed laps
@@ -3184,7 +3319,9 @@ class TelemetryBridge:
 
         if not in_pits and prev_in_pits and hasattr(self, 'stint_start_lap') and self.stint_start_lap == -1:
             self.stint_start_lap = telemetry.get('playerLap', telemetry.get('lap', 1))
-            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0) if telemetry.get('fuel_data_valid', True) else 0.0
+            exit_fuel_valid = bool(telemetry.get('fuel_data_valid', True)) and telemetry.get('fuel') is not None
+            self.stint_start_fuel = float(telemetry.get('fuel') or 0.0) if exit_fuel_valid else None
+            self._last_logged_fuel = self.stint_start_fuel
             self.stint_start_time = time.time()
             
         # Check driver swap
@@ -3198,12 +3335,12 @@ class TelemetryBridge:
             return
             
         end_lap = self.current_stint_laps[-1]['lap_num']
-        end_fuel = self.current_stint_laps[-1]['fuel_level']
         end_time = time.time()
         
-        # Calculate stats for the stint
+        # Sum per-lap fuel_used and fuel_added (accurate even with refuelling inside stint)
         total_laps = len(self.current_stint_laps)
-        fuel_used = self.stint_start_fuel - end_fuel
+        fuel_used = sum(max(0.0, float(l.get('fuel_used') or 0.0)) for l in self.current_stint_laps)
+        fuel_added = sum(max(0.0, float(l.get('fuel_added') or 0.0)) for l in self.current_stint_laps)
         duration = end_time - self.stint_start_time
         
         lap_times = [l['lap_time'] for l in self.current_stint_laps if l['lap_time'] > 0]
@@ -3219,6 +3356,7 @@ class TelemetryBridge:
             'avg_lap_time': avg_lap,
             'best_lap_time': best_lap,
             'fuel_used': round(max(0.0, fuel_used), 2),
+            'fuel_added': round(max(0.0, fuel_added), 2),
             'duration_secs': int(duration),
             'reason_ended': reason
         }
@@ -3252,14 +3390,16 @@ class TelemetryBridge:
         fastest_lap = min(lap_times) if lap_times else -1.0
         fastest_lap_num = next((l['lap_num'] for l in laps if l['lap_time'] == fastest_lap), -1)
         avg_lap = round(sum(lap_times) / len(lap_times), 3) if lap_times else -1.0
-        total_fuel = round(sum(l['fuel_used'] for l in laps), 2)
+        total_fuel = round(sum(max(0.0, float(l.get('fuel_used') or 0.0)) for l in laps), 2)
+        total_added = round(sum(max(0.0, float(l.get('fuel_added') or 0.0)) for l in laps), 2)
         
         self.race_log['summary'] = {
             'total_laps': len(laps),
             'fastest_lap': fastest_lap,
             'fastest_lap_num': fastest_lap_num,
             'avg_lap_time': avg_lap,
-            'fuel_used': total_fuel
+            'fuel_used': total_fuel,
+            'fuel_added': total_added
         }
         
         # Make directories if not exist
@@ -3276,28 +3416,31 @@ class TelemetryBridge:
         except Exception as e:
             self.log(f"Failed to write local race log: {e}")
 
-        # Upload to Firebase Firestore (queue locally with backoff/quarantine if failed)
+        # Upload to Firebase Firestore (do not hold queue lock during network call)
         uploaded = False
         status_code = 0
+        cloud_payload = self._prepare_firestore_race_log_payload(self.race_log)
         if self.has_cloud_auth():
-            uploaded, status_code = self.firestore_set_document_detailed("race_logs", str(sid), self.race_log, merge=False)
+            uploaded, status_code = self.firestore_set_document_detailed("race_logs", str(sid), cloud_payload, merge=False)
             if uploaded:
-                self.uploaded_sessions.add(str(sid))
+                with self._get_queue_lock():
+                    self.uploaded_sessions.add(str(sid))
                 self._save_uploaded_sessions()
                 self.log(f"Uploaded race log to Cloud Firestore collection 'race_logs' document ID: {sid}")
             else:
                 self.log(f"Failed to upload race log to Firestore (HTTP {status_code}); queued.")
         if not uploaded:
             is_perm = status_code in (400, 403)
-            self.pending_race_logs[str(sid)] = {
-                'file': log_file,
-                'attempts': 1 if not is_perm else 0,
-                'status': 'requires_action' if is_perm else 'pending',
-                'last_status': status_code,
-                'error_ts': time.time() if is_perm else 0,
-                'last_error': f"HTTP {status_code}" if is_perm else "",
-                'next_retry_ts': 0 if is_perm else (time.time() + 30)
-            }
+            with self._get_queue_lock():
+                self.pending_race_logs[str(sid)] = {
+                    'file': log_file,
+                    'attempts': 1 if not is_perm else 0,
+                    'status': 'requires_action' if is_perm else 'pending',
+                    'last_status': status_code,
+                    'error_ts': time.time() if is_perm else 0,
+                    'last_error': f"HTTP {status_code}" if is_perm else "",
+                    'next_retry_ts': 0 if is_perm else (time.time() + 30)
+                }
             self._save_pending_uploads()
                 
         self.race_log = None
@@ -3695,43 +3838,54 @@ class TelemetryBridge:
                             extra_fields={"online": True, "installer_active": True}
                         )
 
-                        # 1b. Flush any pending race logs saved while offline (exponential backoff, requires_action on 400/403)
+                        # 1b. Flush any pending race logs saved while offline (snapshot under lock; upload outside lock)
                         now_ts = time.time()
-                        for p_sid in list(self.pending_race_logs.keys()):
-                            entry = self.pending_race_logs[p_sid]
-                            if entry.get('status') in ('permanent_error', 'requires_action'):
-                                continue
-                            if now_ts < entry.get('next_retry_ts', 0):
-                                continue
+                        with self._get_queue_lock():
+                            due_items = [
+                                (p_sid, dict(entry))
+                                for p_sid, entry in self.pending_race_logs.items()
+                                if isinstance(entry, dict)
+                                and entry.get('status') not in ('permanent_error', 'requires_action')
+                                and now_ts >= entry.get('next_retry_ts', 0)
+                            ]
+                        for p_sid, entry in due_items:
                             p_file = entry.get('file')
                             if p_file and os.path.exists(p_file):
                                 try:
                                     with open(p_file, 'r', encoding='utf-8') as pf:
                                         p_data = json.load(pf)
-                                    ok, st = self.firestore_set_document_detailed("race_logs", str(p_sid), p_data, merge=False)
+                                    cloud_doc = self._prepare_firestore_race_log_payload(p_data)
+                                    ok, st = self.firestore_set_document_detailed("race_logs", str(p_sid), cloud_doc, merge=False)
                                     if ok:
-                                        self.uploaded_sessions.add(str(p_sid))
+                                        with self._get_queue_lock():
+                                            self.uploaded_sessions.add(str(p_sid))
+                                            self.pending_race_logs.pop(p_sid, None)
                                         self._save_uploaded_sessions()
-                                        self.log(f"[Sync] Uploaded queued race log {p_sid} to Firestore.")
-                                        del self.pending_race_logs[p_sid]
                                         self._save_pending_uploads()
+                                        self.log(f"[Sync] Uploaded queued race log {p_sid} to Firestore.")
                                     elif st in (400, 403):
-                                        entry['status'] = 'requires_action'
-                                        entry['last_status'] = st
-                                        entry['error_ts'] = now_ts
-                                        entry['last_error'] = f"HTTP {st}"
+                                        with self._get_queue_lock():
+                                            if p_sid in self.pending_race_logs:
+                                                self.pending_race_logs[p_sid]['status'] = 'requires_action'
+                                                self.pending_race_logs[p_sid]['last_status'] = st
+                                                self.pending_race_logs[p_sid]['error_ts'] = now_ts
+                                                self.pending_race_logs[p_sid]['last_error'] = f"HTTP {st}"
                                         self.log(f"[Sync] Race log {p_sid} requires action (HTTP {st} permission/schema error).")
                                         self._save_pending_uploads()
                                     else:
-                                        att = entry.get('attempts', 0) + 1
-                                        entry['attempts'] = att
-                                        entry['last_status'] = st
-                                        entry['next_retry_ts'] = now_ts + min(1800, 30 * (2 ** min(att, 6)))
+                                        with self._get_queue_lock():
+                                            if p_sid in self.pending_race_logs:
+                                                att = self.pending_race_logs[p_sid].get('attempts', 0) + 1
+                                                self.pending_race_logs[p_sid]['attempts'] = att
+                                                self.pending_race_logs[p_sid]['last_status'] = st
+                                                self.pending_race_logs[p_sid]['next_retry_ts'] = now_ts + min(1800, 30 * (2 ** min(att, 6)))
                                         self._save_pending_uploads()
                                 except Exception:
-                                    att = entry.get('attempts', 0) + 1
-                                    entry['attempts'] = att
-                                    entry['next_retry_ts'] = now_ts + min(1800, 30 * (2 ** min(att, 6)))
+                                    with self._get_queue_lock():
+                                        if p_sid in self.pending_race_logs:
+                                            att = self.pending_race_logs[p_sid].get('attempts', 0) + 1
+                                            self.pending_race_logs[p_sid]['attempts'] = att
+                                            self.pending_race_logs[p_sid]['next_retry_ts'] = now_ts + min(1800, 30 * (2 ** min(att, 6)))
                                     self._save_pending_uploads()
 
                         # 2. Check pending jobs for this machine
