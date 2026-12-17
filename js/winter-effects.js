@@ -68,21 +68,21 @@
 
     function createFlake(w, h, randomY) {
         const colors = ['rgba(248, 250, 252,', 'rgba(226, 232, 240,', 'rgba(241, 245, 249,'];
-        const isLarge = Math.random() < 0.45;
-        const r = isLarge ? (4.2 + Math.random() * 2.6) : (2.4 + Math.random() * 1.6);
+        const isCrystal = Math.random() < 0.65;
+        const r = isCrystal ? (5.0 + Math.random() * 4.0) : (2.2 + Math.random() * 1.4);
         return {
             x: Math.random() * w,
-            y: randomY ? Math.random() * h : -12 - Math.random() * 20,
+            y: randomY ? Math.random() * h : -14 - Math.random() * 20,
             r,
-            isCrystal: isLarge && Math.random() < 0.65,
+            isCrystal,
             rot: Math.random() * Math.PI * 2,
             rotSpeed: (-0.45 + Math.random() * 0.9),
-            vy: isLarge ? (26 + Math.random() * 28) : (18 + Math.random() * 22),
+            vy: isCrystal ? (24 + Math.random() * 26) : (18 + Math.random() * 20),
             vx: -7 + Math.random() * 14,
             swayAmp: 8 + Math.random() * 14,
             swayFreq: 0.4 + Math.random() * 0.7,
             phase: Math.random() * Math.PI * 2,
-            alpha: isLarge ? (0.48 + Math.random() * 0.34) : (0.34 + Math.random() * 0.34),
+            alpha: isCrystal ? (0.55 + Math.random() * 0.30) : (0.32 + Math.random() * 0.30),
             colorPrefix: colors[Math.floor(Math.random() * colors.length)],
         };
     }
@@ -139,17 +139,24 @@
                 ctx.translate(f.x, f.y);
                 ctx.rotate(f.rot);
                 ctx.strokeStyle = colorStr;
-                ctx.lineWidth = 1.25;
+                ctx.lineWidth = 1.2;
                 ctx.lineCap = 'round';
-                const arm = f.r * 1.35;
-                for (let k = 0; k < 3; k++) {
-                    const ang = (k * Math.PI) / 3;
-                    const dx = Math.cos(ang) * arm;
-                    const dy = Math.sin(ang) * arm;
+                const arm = f.r;
+                const branchDist = arm * 0.56;
+                const branchLen = arm * 0.34;
+                for (let k = 0; k < 6; k++) {
+                    ctx.save();
+                    ctx.rotate((k * Math.PI) / 3);
                     ctx.beginPath();
-                    ctx.moveTo(-dx, -dy);
-                    ctx.lineTo(dx, dy);
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(0, -arm);
+                    // Delicate 45-deg dendritic side branches on each snowflake arm
+                    ctx.moveTo(0, -branchDist);
+                    ctx.lineTo(-branchLen * 0.7, -branchDist - branchLen * 0.7);
+                    ctx.moveTo(0, -branchDist);
+                    ctx.lineTo(branchLen * 0.7, -branchDist - branchLen * 0.7);
                     ctx.stroke();
+                    ctx.restore();
                 }
                 ctx.restore();
             } else {
