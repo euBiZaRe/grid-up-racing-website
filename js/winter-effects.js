@@ -76,8 +76,8 @@
             r,
             isCrystal,
             rot: Math.random() * Math.PI * 2,
-            rotSpeed: (-0.45 + Math.random() * 0.9),
-            vy: isCrystal ? (24 + Math.random() * 26) : (18 + Math.random() * 20),
+            rotSpeed: (-0.8 + Math.random() * 1.6),
+            vy: isCrystal ? (55 + Math.random() * 45) : (40 + Math.random() * 35),
             vx: -7 + Math.random() * 14,
             swayAmp: 8 + Math.random() * 14,
             swayFreq: 0.4 + Math.random() * 0.7,
@@ -174,8 +174,7 @@
             return;
         }
 
-        const rawDt = state.lastTs ? Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000)) : 0.016;
-        const dt = isReducedMotion() ? rawDt * 0.7 : rawDt;
+        const dt = state.lastTs ? Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000)) : 0.016;
         state.lastTs = ts;
         drawFlakesFrame(dt, ts / 1000, true);
         state.rafId = global.requestAnimationFrame(stepSnow);
