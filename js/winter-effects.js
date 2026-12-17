@@ -169,12 +169,13 @@
     }
 
     function stepSnow(ts) {
-        if (!state.canvas || !state.ctx || !isEnabled() || isReducedMotion() || document.hidden) {
+        if (!state.canvas || !state.ctx || !isEnabled() || document.hidden) {
             state.rafId = null;
             return;
         }
 
-        const dt = state.lastTs ? Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000)) : 0.016;
+        const rawDt = state.lastTs ? Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000)) : 0.016;
+        const dt = isReducedMotion() ? rawDt * 0.7 : rawDt;
         state.lastTs = ts;
         drawFlakesFrame(dt, ts / 1000, true);
         state.rafId = global.requestAnimationFrame(stepSnow);
@@ -182,11 +183,6 @@
 
     function startSnowLoop() {
         if (!state.canvas || !isEnabled() || document.hidden) return;
-        if (isReducedMotion()) {
-            stopSnowLoop();
-            drawFlakesFrame(0, 0, false);
-            return;
-        }
         if (state.rafId !== null) return;
         state.lastTs = 0;
         state.rafId = global.requestAnimationFrame(stepSnow);
