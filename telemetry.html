@@ -2258,22 +2258,39 @@
                     const presence = currentDrivers[mid] || {};
                     const isOnline = presence.status === 'online';
                     
-                    // Presence timestamp check (lastActive is typically in ms, e.g. 1788611352515)
-                    const isPresenceRecent = presence.lastActive && (now - presence.lastActive) < 120000;
+                    // Presence timestamp check (lastActive is typically in ms)
+                    const isPresenceRecent = presence.lastActive && (now - presence.lastActive) < 20000;
                     
                     // Stream timestamp check (stream.timestamp or tel.timestamp, can be seconds or ms)
                     let streamTs = stream.timestamp || (stream.telemetry && stream.telemetry.timestamp) || 0;
                     if (streamTs > 0 && streamTs < 10000000000) {
                         streamTs *= 1000; // convert float seconds to ms
                     }
-                    const isStreamRecent = streamTs > 0 && (now - streamTs) < 120000;
+                    const isStreamRecent = streamTs > 0 && (now - streamTs) < 20000;
                     const isLiveFlag = stream.is_live === true || (stream.session && stream.session.is_live === true);
 
-                    // Consider active if presence confirms online & recent, OR stream itself has fresh telemetry/is_live
+                    // Require recent data (<= 20s) so stopped/stale recorders do not keep showing old data
                     return (isOnline && isPresenceRecent) || (isLiveFlag && isStreamRecent) || (isStreamRecent && (presence.status !== 'offline'));
                 });
                 
                 if (activeMids.length === 0) {
+                    renderedCardSignature = '';
+                    traceHistory = {};
+                    trackMapDrivers = {};
+                    fuelTrackers = {};
+                    const cmdStatusEl = document.getElementById('cmd-stream-status');
+                    const cmdStatusText = document.getElementById('cmd-stream-status-text');
+                    const cmdMetaEl = document.getElementById('cmd-stream-meta');
+                    const cmdFlagsBar = document.getElementById('cmd-flags-bar');
+                    const condBar = document.getElementById('global-conditions-bar');
+                    const teamStripEl = document.getElementById('team-drivers-strip');
+                    if (cmdStatusEl) cmdStatusEl.className = 'eng-status-pill is-offline';
+                    if (cmdStatusText) cmdStatusText.textContent = 'OFFLINE';
+                    if (cmdMetaEl) cmdMetaEl.textContent = 'No active stream • Waiting for telemetry recorder';
+                    if (cmdFlagsBar) { cmdFlagsBar.style.display = 'none'; cmdFlagsBar.innerHTML = ''; }
+                    if (condBar) condBar.style.display = 'none';
+                    if (teamStripEl) { teamStripEl.style.display = 'none'; teamStripEl.innerHTML = ''; }
+
                     telemetryContent.innerHTML = `
                         <div class="empty-wrapper">
                             <i data-lucide="activity" class="empty-icon" style="width: 48px; height: 48px;"></i>
