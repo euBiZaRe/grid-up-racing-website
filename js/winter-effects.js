@@ -68,21 +68,21 @@
 
     function createFlake(w, h, randomY) {
         const colors = ['rgba(248, 250, 252,', 'rgba(226, 232, 240,', 'rgba(241, 245, 249,'];
-        const isLarge = Math.random() < 0.35;
-        const r = isLarge ? (3.0 + Math.random() * 1.8) : (1.8 + Math.random() * 1.2);
+        const isLarge = Math.random() < 0.45;
+        const r = isLarge ? (4.2 + Math.random() * 2.6) : (2.4 + Math.random() * 1.6);
         return {
             x: Math.random() * w,
-            y: randomY ? Math.random() * h : -10 - Math.random() * 20,
+            y: randomY ? Math.random() * h : -12 - Math.random() * 20,
             r,
-            isCrystal: isLarge && Math.random() < 0.55,
+            isCrystal: isLarge && Math.random() < 0.65,
             rot: Math.random() * Math.PI * 2,
-            rotSpeed: (-0.4 + Math.random() * 0.8),
-            vy: isLarge ? (24 + Math.random() * 26) : (16 + Math.random() * 20),
+            rotSpeed: (-0.45 + Math.random() * 0.9),
+            vy: isLarge ? (26 + Math.random() * 28) : (18 + Math.random() * 22),
             vx: -7 + Math.random() * 14,
-            swayAmp: 7 + Math.random() * 14,
+            swayAmp: 8 + Math.random() * 14,
             swayFreq: 0.4 + Math.random() * 0.7,
             phase: Math.random() * Math.PI * 2,
-            alpha: isLarge ? (0.42 + Math.random() * 0.30) : (0.28 + Math.random() * 0.32),
+            alpha: isLarge ? (0.48 + Math.random() * 0.34) : (0.34 + Math.random() * 0.34),
             colorPrefix: colors[Math.floor(Math.random() * colors.length)],
         };
     }
@@ -110,44 +110,38 @@
         }
     }
 
-    function stepSnow(ts) {
-        if (!state.canvas || !state.ctx || !isEnabled() || isReducedMotion() || document.hidden) {
-            state.rafId = null;
-            return;
-        }
-
-        const dt = state.lastTs ? Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000)) : 0.016;
-        state.lastTs = ts;
-        const tSec = ts / 1000;
-
+    function drawFlakesFrame(dt, tSec, animate) {
         const ctx = state.ctx;
         const w = state.width;
         const h = state.height;
+        if (!ctx) return;
         ctx.clearRect(0, 0, w, h);
 
         for (let i = 0; i < state.flakes.length; i++) {
             const f = state.flakes[i];
-            const sway = Math.sin(tSec * f.swayFreq + f.phase) * f.swayAmp * dt;
-            f.x += f.vx * dt + sway;
-            f.y += f.vy * dt;
+            if (animate) {
+                const sway = Math.sin(tSec * f.swayFreq + f.phase) * f.swayAmp * dt;
+                f.x += f.vx * dt + sway;
+                f.y += f.vy * dt;
 
-            if (f.y > h + 10) {
-                f.y = -10;
-                f.x = Math.random() * w;
+                if (f.y > h + 12) {
+                    f.y = -12;
+                    f.x = Math.random() * w;
+                }
+                if (f.x < -14) f.x = w + 14;
+                else if (f.x > w + 14) f.x = -14;
+                if (f.isCrystal) f.rot += f.rotSpeed * dt;
             }
-            if (f.x < -12) f.x = w + 12;
-            else if (f.x > w + 12) f.x = -12;
 
             const colorStr = `${f.colorPrefix}${f.alpha.toFixed(2)})`;
             if (f.isCrystal) {
-                f.rot += f.rotSpeed * dt;
                 ctx.save();
                 ctx.translate(f.x, f.y);
                 ctx.rotate(f.rot);
                 ctx.strokeStyle = colorStr;
-                ctx.lineWidth = 1.05;
+                ctx.lineWidth = 1.25;
                 ctx.lineCap = 'round';
-                const arm = f.r * 1.25;
+                const arm = f.r * 1.35;
                 for (let k = 0; k < 3; k++) {
                     const ang = (k * Math.PI) / 3;
                     const dx = Math.cos(ang) * arm;
@@ -165,12 +159,28 @@
                 ctx.fill();
             }
         }
+    }
 
+    function stepSnow(ts) {
+        if (!state.canvas || !state.ctx || !isEnabled() || isReducedMotion() || document.hidden) {
+            state.rafId = null;
+            return;
+        }
+
+        const dt = state.lastTs ? Math.min(0.05, Math.max(0.001, (ts - state.lastTs) / 1000)) : 0.016;
+        state.lastTs = ts;
+        drawFlakesFrame(dt, ts / 1000, true);
         state.rafId = global.requestAnimationFrame(stepSnow);
     }
 
     function startSnowLoop() {
-        if (state.rafId !== null || !state.canvas || !isEnabled() || isReducedMotion() || document.hidden) return;
+        if (!state.canvas || !isEnabled() || document.hidden) return;
+        if (isReducedMotion()) {
+            stopSnowLoop();
+            drawFlakesFrame(0, 0, false);
+            return;
+        }
+        if (state.rafId !== null) return;
         state.lastTs = 0;
         state.rafId = global.requestAnimationFrame(stepSnow);
     }
