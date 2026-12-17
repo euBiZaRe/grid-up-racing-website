@@ -478,7 +478,7 @@
                     if (payload.name || payload.displayName) row.name = String(payload.name || payload.displayName);
                     if (payload.avatarUrl || payload.photoURL) row.avatar_url = String(payload.avatarUrl || payload.photoURL);
                 } else if (tbl === 'claims' || tbl === 'applications' || tbl === 'suggestions' || tbl === 'race_logs' || tbl === 'setups' || tbl === 'driver_registry' || tbl === 'setup_jobs') {
-                    var owner = payload.uid || payload.ownerUid || payload.userId || (currentUserObj ? currentUserObj.uid : null);
+                    var owner = payload.uid || payload.ownerUid || payload.userId || (tbl === 'claims' ? payload.discordId : null) || (currentUserObj ? currentUserObj.uid : null);
                     if (owner) row.owner_uid = owner;
                     if (tbl === 'race_logs' && payload.teamId) row.team_id = payload.teamId;
                     if (tbl === 'driver_registry' && payload.teamId) row.team_id = payload.teamId;
