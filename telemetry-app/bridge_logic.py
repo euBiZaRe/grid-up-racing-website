@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.14"
+BRIDGE_VERSION = "2.4.0"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
