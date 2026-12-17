@@ -1955,9 +1955,13 @@
         function drawTraceGraph(canvas, history) {
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            const w = canvas.width = canvas.offsetWidth;
-            const h = canvas.height = canvas.offsetHeight;
-            if (w <= 0 || h <= 0) return;
+            const targetW = canvas.offsetWidth;
+            const targetH = canvas.offsetHeight;
+            if (targetW <= 0 || targetH <= 0) return;
+            if (canvas.width !== targetW) canvas.width = targetW;
+            if (canvas.height !== targetH) canvas.height = targetH;
+            const w = canvas.width;
+            const h = canvas.height;
             
             ctx.clearRect(0, 0, w, h);
 
@@ -1992,63 +1996,74 @@
             ctx.fillText('0%', 4, h - 3);
 
             if (!history || history.length < 2) return;
-            
-            const step = w / Math.max(1, history.length - 1);
+
+            const windowMs = 10000;
+            const nowMs = Date.now();
+            const getX = (pt) => {
+                const age = Math.max(0, nowMs - (pt.timestamp || nowMs));
+                return w * (1 - age / windowMs);
+            };
             
             ctx.lineJoin = 'round';
             ctx.lineCap = 'round';
 
-            // Draw Steering Line (Cyan #38bdf8, centered at 50% height)
+            // Draw Steering Line (Cyan #38bdf8, centered at 50% height) — smoothed
+            const getSteerY = (pt) => {
+                const strDeg = (pt.steering || 0) * (180 / Math.PI);
+                const y = (h / 2) - ((strDeg / 360) * (h / 2));
+                return Math.max(3, Math.min(h - 3, y));
+            };
             ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            for (let i = 0; i < history.length; i++) {
-                const x = i * step;
-                const strDeg = (history[i].steering || 0) * (180 / Math.PI);
-                const y = (h / 2) - ((strDeg / 360) * (h / 2));
-                const clampedY = Math.max(3, Math.min(h - 3, y));
-                if (i === 0) ctx.moveTo(x, clampedY);
-                else ctx.lineTo(x, clampedY);
+            ctx.moveTo(getX(history[0]), getSteerY(history[0]));
+            for (let i = 0; i < history.length - 1; i++) {
+                const x1 = getX(history[i]);
+                const y1 = getSteerY(history[i]);
+                const x2 = getX(history[i + 1]);
+                const y2 = getSteerY(history[i + 1]);
+                ctx.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2);
             }
+            const lastPt = history[history.length - 1];
+            ctx.lineTo(getX(lastPt), getSteerY(lastPt));
             ctx.stroke();
 
             // Draw Throttle line (green) — smoothed via quadratic curves
+            const getThrY = (pt) => h - (pt.throttle / 100 * (h - 6)) - 3;
             ctx.strokeStyle = '#34d399';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            
-            let firstX = 0;
-            let firstY = h - (history[0].throttle / 100 * (h - 6)) - 3;
-            ctx.moveTo(firstX, firstY);
-            
+            ctx.moveTo(getX(history[0]), getThrY(history[0]));
             for (let i = 0; i < history.length - 1; i++) {
-                const x1 = i * step;
-                const y1 = h - (history[i].throttle / 100 * (h - 6)) - 3;
-                const x2 = (i + 1) * step;
-                const y2 = h - (history[i + 1].throttle / 100 * (h - 6)) - 3;
-                const xc = (x1 + x2) / 2;
-                const yc = (y1 + y2) / 2;
-                ctx.quadraticCurveTo(x1, y1, xc, yc);
+                const x1 = getX(history[i]);
+                const y1 = getThrY(history[i]);
+                const x2 = getX(history[i + 1]);
+                const y2 = getThrY(history[i + 1]);
+                ctx.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2);
             }
-            const lastX = w;
-            const lastY = h - (history[history.length - 1].throttle / 100 * (h - 6)) - 3;
-            ctx.lineTo(lastX, lastY);
+            ctx.lineTo(getX(lastPt), getThrY(lastPt));
             ctx.stroke();
             
-            // Draw Brake line (red/orange) — drawn in segments to dynamically shift colors
+            // Draw Brake line (red/orange) — smooth curve segments, shifting color on ABS
+            const getBrkY = (pt) => h - (pt.brake / 100 * (h - 6)) - 3;
             ctx.lineWidth = 2;
             for (let i = 0; i < history.length - 1; i++) {
-                const x1 = i * step;
-                const y1 = h - (history[i].brake / 100 * (h - 6)) - 3;
-                const x2 = (i + 1) * step;
-                const y2 = h - (history[i + 1].brake / 100 * (h - 6)) - 3;
+                const x1 = getX(history[i]);
+                const y1 = getBrkY(history[i]);
+                const x2 = getX(history[i + 1]);
+                const y2 = getBrkY(history[i + 1]);
+                const mx = (x1 + x2) / 2;
+                const my = (y1 + y2) / 2;
+                const prevMidX = i > 0 ? (getX(history[i - 1]) + x1) / 2 : x1;
+                const prevMidY = i > 0 ? (getBrkY(history[i - 1]) + y1) / 2 : y1;
                 
-                // Color segments orange on ABS active, otherwise red
                 ctx.strokeStyle = (history[i].abs || history[i + 1].abs) ? '#f97316' : '#f87171';
-                
                 ctx.beginPath();
-                ctx.moveTo(x1, y1);
-                ctx.lineTo(x2, y2);
+                ctx.moveTo(prevMidX, prevMidY);
+                ctx.quadraticCurveTo(x1, y1, mx, my);
+                if (i === history.length - 2) {
+                    ctx.lineTo(x2, y2);
+                }
                 ctx.stroke();
             }
         }
@@ -2465,6 +2480,14 @@
                     const brakeDisplay = brakeVal.toFixed(1).replace(/\.0$/, '');
                     const absActive = tel.abs === true;
 
+                    livePedalTargets[mid] = { throttle: throttleVal, brake: brakeVal, steerPct };
+                    if (!livePedalCurrent[mid]) {
+                        livePedalCurrent[mid] = { throttle: throttleVal, brake: brakeVal, steerPct };
+                    }
+                    const animThr = livePedalCurrent[mid].throttle;
+                    const animBrk = livePedalCurrent[mid].brake;
+                    const animStr = livePedalCurrent[mid].steerPct;
+
                     // Live in-car electronics (Brake Bias, TC, ABS)
                     const liveInCar = (tel.car_setup && typeof tel.car_setup === 'object' && tel.car_setup.liveInCar && typeof tel.car_setup.liveInCar === 'object')
                         ? tel.car_setup.liveInCar
@@ -2598,7 +2621,7 @@
                                                     <span style="color: #34d399; font-weight: 900; font-family: monospace;">${throttleDisplay}%</span>
                                                 </div>
                                                 <div class="pedal-bar-bg" style="height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden;">
-                                                    <div class="pedal-bar-fill throttle-fill" style="width: ${throttleVal}%; height: 100%; background: linear-gradient(90deg, #059669, #34d399); transition: width 0.08s linear;"></div>
+                                                    <div id="pedal-thr-fill-${escapeHtml(mid)}" class="pedal-bar-fill throttle-fill" style="width: ${animThr}%; height: 100%; background: linear-gradient(90deg, #059669, #34d399);"></div>
                                                 </div>
                                             </div>
                                             <div class="pedal-bar-wrapper">
@@ -2610,7 +2633,7 @@
                                                     <span style="color: #f87171; font-weight: 900; font-family: monospace;">${brakeDisplay}%</span>
                                                 </div>
                                                 <div class="pedal-bar-bg" style="height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden;">
-                                                    <div class="pedal-bar-fill brake-fill" style="width: ${brakeVal}%; height: 100%; background: linear-gradient(90deg, #b91c1c, #f87171); ${absActive ? 'animation:abs-bar-flash 0.3s steps(1) infinite;' : ''} transition: width 0.08s linear;"></div>
+                                                    <div id="pedal-brk-fill-${escapeHtml(mid)}" class="pedal-bar-fill brake-fill" style="width: ${animBrk}%; height: 100%; background: linear-gradient(90deg, #b91c1c, #f87171); ${absActive ? 'animation:abs-bar-flash 0.3s steps(1) infinite;' : ''}"></div>
                                                 </div>
                                             </div>
                                             <div class="pedal-bar-wrapper">
@@ -2620,7 +2643,7 @@
                                                 </div>
                                                 <div class="steer-bar-bg" style="height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; position: relative; overflow: hidden;">
                                                     <div style="position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.25); transform: translateX(-50%); z-index: 2;"></div>
-                                                    <div class="steer-bar-fill" style="position: absolute; height: 100%; background: #38bdf8; transition: all 0.08s linear; ${steerPct < 0 ? `right: 50%; width: ${Math.abs(steerPct) / 2}%; border-radius: 4px 0 0 4px;` : `left: 50%; width: ${steerPct / 2}%; border-radius: 0 4px 4px 0;`}"></div>
+                                                    <div id="pedal-str-fill-${escapeHtml(mid)}" class="steer-bar-fill" style="position: absolute; height: 100%; background: #38bdf8; ${animStr < 0 ? `right: 50%; left: auto; width: ${Math.abs(animStr) / 2}%; border-radius: 4px 0 0 4px;` : `left: 50%; right: auto; width: ${animStr / 2}%; border-radius: 0 4px 4px 0;`}"></div>
                                                 </div>
                                             </div>
                                         </div>
@@ -3723,6 +3746,8 @@
             setupFirebaseListeners(e.target.value);
         });
 
+        const livePedalTargets = {};
+        const livePedalCurrent = {};
         let traceAnimFrame = null;
         function traceAnimLoop() {
             const activeMids = Object.keys(traceHistory);
@@ -3735,6 +3760,31 @@
                     if (absIndicator) {
                         const latestAbs = history.length > 0 ? history[history.length - 1].abs : false;
                         absIndicator.style.display = latestAbs ? 'inline' : 'none';
+                    }
+                }
+                const target = livePedalTargets[mid];
+                const cur = livePedalCurrent[mid];
+                if (target && cur) {
+                    cur.throttle += (target.throttle - cur.throttle) * 0.28;
+                    cur.brake += (target.brake - cur.brake) * 0.28;
+                    cur.steerPct += (target.steerPct - cur.steerPct) * 0.28;
+                    const thrEl = document.getElementById(`pedal-thr-fill-${mid}`);
+                    if (thrEl) thrEl.style.width = `${cur.throttle.toFixed(1)}%`;
+                    const brkEl = document.getElementById(`pedal-brk-fill-${mid}`);
+                    if (brkEl) brkEl.style.width = `${cur.brake.toFixed(1)}%`;
+                    const strEl = document.getElementById(`pedal-str-fill-${mid}`);
+                    if (strEl) {
+                        if (cur.steerPct < 0) {
+                            strEl.style.left = 'auto';
+                            strEl.style.right = '50%';
+                            strEl.style.width = `${(Math.abs(cur.steerPct) / 2).toFixed(1)}%`;
+                            strEl.style.borderRadius = '4px 0 0 4px';
+                        } else {
+                            strEl.style.right = 'auto';
+                            strEl.style.left = '50%';
+                            strEl.style.width = `${(cur.steerPct / 2).toFixed(1)}%`;
+                            strEl.style.borderRadius = '0 4px 4px 0';
+                        }
                     }
                 }
             });

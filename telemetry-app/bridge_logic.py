@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.13"
+BRIDGE_VERSION = "2.3.14"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -3233,7 +3233,7 @@ class TelemetryBridge:
                         self.status_callback("connection", curr_conn)
                     last_conn_status = curr_conn
 
-                current_interval = 0.2 if (curr_conn and (self.is_on_track or getattr(self, 'is_spectating_active', False))) else 1.0
+                current_interval = 0.1 if (curr_conn and (self.is_on_track or getattr(self, 'is_spectating_active', False))) else 1.0
                 should_consume = (loop_start - last_fb_update) >= current_interval
             
                 self._loop_stage = "loop:get_telemetry"
