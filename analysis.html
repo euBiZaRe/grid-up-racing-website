@@ -407,12 +407,14 @@
     <!-- Firebase SDK (Standard references matching telemetry.html) -->
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js" integrity="sha384-grmC0pfpaPqWq+qECwReRV8PH0JVnrRGo3iRC6FcVXv6Sv2EqgON68UDisDfj5tA" crossorigin="anonymous"></script>
+    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js" integrity="sha384-grmC0pfpaPqWq+qECwReRV8PH0JVnrRGo3iRC6FcVXv6Sv2EqgON68UDisDfj5tA" crossorigin="anonymous"></script>
     <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
     <script defer src="js/auth.js?v=20261211v5"></script>
+    <script defer src="js/telemetry-normalizer.js?v=20261216v2"></script>
     <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
     <link rel="stylesheet" href="css/core.css?v=20261211v5">
     <link rel="stylesheet" href="css/ops.css?v=20261211v5">
+    <link rel="stylesheet" href="css/winter-effects.css?v=20261217v1">
 </head>
 <body class="telemetry-page ops-page ops-analysis">
 
@@ -1088,15 +1090,50 @@
                     }
 
                     if (teamId === "any") {
-                        const teamIds = ['gridUp_sim', 'gridUp_black', 'gridUp_blue', 'gridUp_red', 'gridUp_white', 'gridUp_practice', 'solo'];
-                        const promises = teamIds.map(tKey => {
-                            return database.ref(`teams/${tKey}/laps_analysis`).once('value')
-                                .then(snap => snap.val())
-                                .catch(err => {
-                                    console.warn(`Could not read team ${tKey}:`, err);
-                                    return null;
+                        const user = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser : null;
+                        if (!user) {
+                            console.warn("Sign in required to discover authorised teams.");
+                            processLoadedData({});
+                            return;
+                        }
+                        const promises = [
+                            database.ref('teams/meta_teams').once('value').then(metaSnap => {
+                                const metaVal = metaSnap.val() || {};
+                                const candidateTeams = Object.keys(metaVal).filter(k => k && k !== 'meta_teams');
+                                return Promise.all(candidateTeams.map(tKey =>
+                                    database.ref(`teams/${tKey}/members/${user.uid}`).once('value')
+                                        .then(mSnap => (mSnap.val() === true ? tKey : null))
+                                        .catch(() => null)
+                                ));
+                            }).then(verified => {
+                                const authorised = verified.filter(Boolean);
+                                if (!authorised.includes('solo')) authorised.push('solo');
+                                return Promise.all(authorised.map(tKey =>
+                                    database.ref(`teams/${tKey}/laps_analysis`).once('value')
+                                        .then(snap => snap.val())
+                                        .catch(err => {
+                                            console.warn(`Could not read team ${tKey}:`, err);
+                                            return null;
+                                        })
+                                ));
+                            }).then(teamResults => {
+                                const merged = {};
+                                teamResults.forEach(lapsAnalysis => {
+                                    if (!lapsAnalysis) return;
+                                    Object.keys(lapsAnalysis).forEach(mId => {
+                                        if (!merged[mId]) merged[mId] = lapsAnalysis[mId];
+                                        else {
+                                            if (lapsAnalysis[mId].laps) merged[mId].laps = { ...merged[mId].laps, ...lapsAnalysis[mId].laps };
+                                            if (lapsAnalysis[mId].best && (!merged[mId].best || lapsAnalysis[mId].best.lap_time < merged[mId].best.lap_time)) merged[mId].best = lapsAnalysis[mId].best;
+                                        }
+                                    });
                                 });
-                        });
+                                return merged;
+                            }).catch(err => {
+                                console.warn("Authorised team discovery failed:", err);
+                                return null;
+                            })
+                        ];
 
                         Promise.all(promises).then(results => {
                             let data = {};
@@ -2497,6 +2534,7 @@
         }
     </script>
 <script defer src="script.js?v=20261121v3"></script>
+    <script defer src="js/winter-effects.js?v=20261217v1"></script>
 </body>
 </html>
 

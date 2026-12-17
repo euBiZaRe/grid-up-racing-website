@@ -543,6 +543,7 @@
     <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
     <link rel="stylesheet" href="css/core.css?v=20261211v5">
     <link rel="stylesheet" href="css/ops.css?v=20261211v5">
+    <link rel="stylesheet" href="css/winter-effects.css?v=20261217v1">
 </head>
 <body class="ops-page ops-fuel">
     <nav id="navbar" class="scrolled">
@@ -596,6 +597,7 @@
                 <li><a href="driver-stats.html">Driver Stats</a></li>
                 <li><a href="data-center.html">Race Control</a></li>
                 <li><a href="setup.html">AI Setups</a></li>
+                <li><a href="race-report.html">Race Reports</a></li>
                 <li><a href="profile.html">Profile</a></li>
             </ul>
         </div>
@@ -739,40 +741,40 @@
                     <span id="stint-status-mini" style="font-size: 0.7rem; font-family: var(--font-mono); color: var(--text-dim);">STINT TRACKER</span>
                 </div>
 
-                <!-- PROMINENT STATUS INDICATOR (SAFE / WARNING / PIT REQUIRED) -->
-                <div id="strategy-status-box" class="strategy-status-box status-safe">
+                <!-- PROMINENT STATUS INDICATOR (SAFE / WARNING / PIT REQUIRED / UNAVAILABLE) -->
+                <div id="strategy-status-box" class="strategy-status-box status-warning">
                     <div>
-                        <div id="strategy-status-title" class="status-badge-title">SAFE TO FINISH</div>
-                        <div id="strategy-status-desc" class="status-badge-sub">Car has sufficient fuel to complete the race with safety margin.</div>
+                        <div id="strategy-status-title" class="status-badge-title">FUEL DATA UNAVAILABLE</div>
+                        <div id="strategy-status-desc" class="status-badge-sub">Awaiting telemetry or manual input. Strategy calculations unavailable.</div>
                     </div>
-                    <i id="strategy-status-icon" data-lucide="check-circle" style="width: 32px; height: 32px;"></i>
+                    <i id="strategy-status-icon" data-lucide="alert-circle" style="width: 32px; height: 32px;"></i>
                 </div>
 
                 <!-- Strategy Key Metrics -->
                 <div class="metrics-grid">
                     <div class="metric-tile">
                         <span class="metric-tile-lbl">Fuel Required to Finish</span>
-                        <span id="strat-fuel-needed" class="metric-tile-val">--.- L</span>
+                        <span id="strat-fuel-needed" class="metric-tile-val">--</span>
                     </div>
                     <div class="metric-tile">
                         <span class="metric-tile-lbl">Additional Fuel Needed</span>
-                        <span id="strat-refuel-needed" class="metric-tile-val" style="color: var(--lime);">0.0 L</span>
+                        <span id="strat-refuel-needed" class="metric-tile-val">--</span>
                     </div>
                     <div class="metric-tile">
                         <span class="metric-tile-lbl">Surplus / Deficit</span>
-                        <span id="strat-surplus" class="metric-tile-val">+--.- L</span>
+                        <span id="strat-surplus" class="metric-tile-val">--</span>
                     </div>
                     <div class="metric-tile">
                         <span class="metric-tile-lbl">Estimated Pit Window</span>
-                        <span id="strat-pit-window" class="metric-tile-val">Lap -- - --</span>
+                        <span id="strat-pit-window" class="metric-tile-val">--</span>
                     </div>
                     <div class="metric-tile">
                         <span class="metric-tile-lbl">Target Stint Duration</span>
-                        <span id="strat-stint-duration" class="metric-tile-val">~58m (32 Laps)</span>
+                        <span id="strat-stint-duration" class="metric-tile-val">--</span>
                     </div>
                     <div class="metric-tile">
                         <span class="metric-tile-lbl">Recommended Stop Fuel</span>
-                        <span id="strat-recommended-stop" class="metric-tile-val">--.- L</span>
+                        <span id="strat-recommended-stop" class="metric-tile-val">--</span>
                     </div>
                 </div>
 
@@ -895,6 +897,7 @@
     </main>
 
     <!-- SCRIPT ENGINE -->
+    <script src="js/telemetry-normalizer.js?v=20261216v2"></script>
     <script>
         // State Configuration
         let isManualMode = false;
@@ -977,6 +980,7 @@
 
             if (streamsRef) streamsRef.off();
             if (driversRef) driversRef.off();
+            if (driversRef) driversRef.off();
 
             streamsRef = database.ref(`teams/${activeTeamId}/streams`);
             driversRef = database.ref(`teams/${activeTeamId}/drivers`);
@@ -994,6 +998,9 @@
 
         // Format Utilities
         function formatLapTime(seconds) {
+            if (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.formatLapTime === 'function') {
+                return window.GridUpTelemetryNormalizer.formatLapTime(seconds);
+            }
             if (!seconds || seconds <= 0 || isNaN(seconds) || seconds >= 3599) return "--:--.---";
             const mins = Math.floor(seconds / 60);
             const secs = Math.floor(seconds % 60);
@@ -1083,6 +1090,7 @@
                     setupFirebaseListeners();
                 } else {
                     if (streamsRef) streamsRef.off();
+            if (driversRef) driversRef.off();
                 }
                 renderAll();
             });
@@ -1141,15 +1149,32 @@
                 if (liveStatusText) liveStatusText.textContent = 'NO ACTIVE STREAM';
                 document.getElementById('active-driver-name').textContent = 'Waiting for iRacing...';
                 document.getElementById('active-session-meta').textContent = `Team "${activeTeamId}" is idle. Run Telemetry Bridge to stream live data.`;
+                renderUnavailableFuelState('FUEL DATA UNAVAILABLE', 'Awaiting telemetry or manual input. Strategy calculations unavailable.');
+                return;
+            }
+
+            // Resolve primary active stream
+            const primaryMid = activeMids[0];
+            const primaryStream = currentStreams[primaryMid] || {};
+            const norm = window.GridUpTelemetryNormalizer || {};
+            const fresh = typeof norm.assessStreamFreshness === 'function'
+                ? norm.assessStreamFreshness(primaryStream, now)
+                : { status: 'LIVE', label: 'Live' };
+            if (fresh.status !== 'LIVE') {
+                if (liveStatusPill) liveStatusPill.className = 'fuel-live-pill role-limited';
+                if (liveStatusText) liveStatusText.textContent = fresh.status;
+                document.getElementById('active-driver-name').textContent = 'Stream ' + fresh.status;
+                document.getElementById('active-session-meta').textContent = `${fresh.label} — waiting for fresh telemetry`;
+                renderUnavailableFuelState(
+                    fresh.status === 'STALE' ? 'STALE TELEMETRY STREAM' : 'STREAM OFFLINE',
+                    'Live fuel strategy paused until fresh telemetry arrives.'
+                );
                 return;
             }
 
             if (liveStatusPill) liveStatusPill.className = 'fuel-live-pill';
             if (liveStatusText) liveStatusText.textContent = 'LIVE SYNC';
 
-            // Resolve primary active stream
-            const primaryMid = activeMids[0];
-            const primaryStream = currentStreams[primaryMid] || {};
             const tel = primaryStream.telemetry || {};
             const session = primaryStream.session || {};
             const allDrivers = tel.drivers || {};
@@ -1195,28 +1220,29 @@
             document.getElementById('active-driver-name').textContent = `${activeDriverName} (#${activeCarNum})`;
             document.getElementById('active-session-meta').textContent = `${session.trackName || tel.trackName || 'iRacing'} | ${targetDriver?.className || 'GT3'} | Lap ${targetDriver?.lap || tel.lap || 0}`;
 
-            // Resolve Fuel Metrics
-            const fuelCurrent = typeof tel.fuel === 'number' ? tel.fuel : (typeof session.fuel_level === 'number' ? session.fuel_level : 0.0);
-            const fuelCapacity = tel.fuel_capacity || session.fuel_capacity || 100.0;
-            const fuelPct = fuelCapacity > 0 ? Math.min(Math.max((fuelCurrent / fuelCapacity) * 100, 0), 100) : (tel.fuel_pct || 0);
-
-            // Select rolling average based on window
-            let fuelPerLap = tel.fuel_per_lap || 3.15;
-            if (averagingWindow === 3 && typeof tel.fuel_avg_3 === 'number' && tel.fuel_avg_3 > 0.1) fuelPerLap = tel.fuel_avg_3;
-            else if (averagingWindow === 10 && typeof tel.fuel_avg_10 === 'number' && tel.fuel_avg_10 > 0.1) fuelPerLap = tel.fuel_avg_10;
-            else if (typeof tel.fuel_avg_5 === 'number' && tel.fuel_avg_5 > 0.1) fuelPerLap = tel.fuel_avg_5;
-
-            // Lap times
-            const lastLap = targetDriver?.lastLap > 15 ? targetDriver.lastLap : (tel.lastLap || 0);
-            const avgLapTime = tel.avg_lap_time || (lastLap > 15 ? lastLap : 95.0);
+            const assessed = (window.GridUpTelemetryNormalizer && typeof window.GridUpTelemetryNormalizer.assessLiveFuel === 'function')
+                ? window.GridUpTelemetryNormalizer.assessLiveFuel(tel, session, averagingWindow)
+                : null;
+            if (!assessed || !assessed.fuelValid || assessed.fuelLevel === null) {
+                renderUnavailableFuelState('UNVERIFIED FUEL DATA', 'Telemetry fuel reading is invalid or unavailable. Strategy calculations suppressed.');
+                return;
+            }
+            const fuelCurrent = assessed.fuelLevel;
+            const fuelCapacity = assessed.fuelCapacity && assessed.fuelCapacity > 0 ? assessed.fuelCapacity : null;
+            const fuelPct = fuelCapacity ? Math.min(Math.max((fuelCurrent / fuelCapacity) * 100, 0), 100) : null;
+            const fuelPerLap = assessed.fuelPerLap;
+            const lastLap = targetDriver?.lastLap > 15 ? targetDriver.lastLap : (tel.lastLap > 15 ? tel.lastLap : 0);
+            const avgLapTime = assessed.avgLapTime ?? (lastLap > 15 ? lastLap : 0);
             const currentLap = Number(tel.lap ?? targetDriver?.lap ?? session.current_lap ?? 0) || 0;
+            const fuelPerHour = assessed.fuelPerHour;
+            const lapsRem = assessed.lapsRemaining;
+            const timeRemSec = assessed.timeRemainingSec;
+            const sessionTimeRemain = assessed.sessionTimeRemain ?? 0;
 
-            const fuelPerHour = tel.fuel_per_hour || (fuelPerLap > 0 && avgLapTime > 0 ? (fuelPerLap / avgLapTime) * 3600 : 0);
-            const lapsRem = fuelPerLap > 0 ? (fuelCurrent / fuelPerLap) : 0;
-            const timeRemSec = fuelPerHour > 0 ? (fuelCurrent / fuelPerHour) * 3600 : (lapsRem * avgLapTime);
-
-            // Session remaining
-            const sessionTimeRemain = tel.session_time_remain || session.session_time_remain || 2700; // default 45m
+            window.addEventListener('pagehide', () => {
+                if (streamsRef) streamsRef.off();
+                if (driversRef) driversRef.off();
+            }, { once: true });
 
             renderDashboardValues({
                 fuelCurrent,
@@ -1251,11 +1277,21 @@
             document.getElementById('active-driver-name').textContent = 'Motorsport Fuel Calculator';
             document.getElementById('active-session-meta').textContent = 'Offline planning & race strategy simulation';
 
-            const raceMins = parseFloat(document.getElementById('manual-race-mins').value) || 45;
-            const avgLapTime = parseFloat(document.getElementById('manual-lap-time').value) || 96.5;
-            const fuelCurrent = parseFloat(document.getElementById('manual-fuel-current').value) || 42.5;
-            const fuelPerLap = parseFloat(document.getElementById('manual-fuel-burn').value) || 3.15;
-            const fuelCapacity = parseFloat(document.getElementById('manual-tank-cap').value) || 100.0;
+            const parseStrict = (id) => {
+                const raw = document.getElementById(id)?.value;
+                if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+                const n = Number(raw);
+                return Number.isFinite(n) ? n : null;
+            };
+            const raceMins = parseStrict('manual-race-mins');
+            const avgLapTime = parseStrict('manual-lap-time');
+            const fuelCurrent = parseStrict('manual-fuel-current');
+            const fuelPerLap = parseStrict('manual-fuel-burn');
+            const fuelCapacity = parseStrict('manual-tank-cap');
+            if (raceMins === null || raceMins <= 0 || avgLapTime === null || avgLapTime <= 15 || fuelCurrent === null || fuelCurrent < 0 || fuelPerLap === null || fuelPerLap <= 0.1 || fuelCapacity === null || fuelCapacity <= 0) {
+                renderUnavailableFuelState('INVALID MANUAL INPUT', 'Enter valid positive race, lap, burn, and tank values (fuel remaining >= 0).');
+                return;
+            }
 
             const fuelPct = fuelCapacity > 0 ? Math.min(Math.max((fuelCurrent / fuelCapacity) * 100, 0), 100) : 0;
             const fuelPerHour = (fuelPerLap / avgLapTime) * 3600;
@@ -1279,23 +1315,57 @@
             });
         }
 
+        function renderUnavailableFuelState(title, desc) {
+            const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+            setTxt('hero-time-rem', '--:--');
+            setTxt('hero-laps-rem', '--');
+            setTxt('hero-fuel-rem', '--');
+            setTxt('hero-tank-pct', '--%');
+            setTxt('hero-fuel-per-lap', '--');
+            setTxt('hero-consumption-trend', 'Awaiting verified fuel data...');
+            setTxt('rate-fuel-hourly', '--');
+            setTxt('rate-tank-capacity', '--');
+            setTxt('rate-last-lap-time', '--:--.---');
+            setTxt('rate-avg-lap-time', '--:--.---');
+            setTxt('strat-fuel-needed', '--');
+            setTxt('strat-refuel-needed', '--');
+            const surplusEl = document.getElementById('strat-surplus');
+            if (surplusEl) { surplusEl.textContent = '--'; surplusEl.style.color = ''; }
+            setTxt('strat-stint-duration', '--');
+            setTxt('strat-pit-window', '--');
+            setTxt('strat-recommended-stop', '--');
+            const fillEl = document.getElementById('hero-fuel-fill');
+            if (fillEl) fillEl.style.width = '0%';
+            const statusBox = document.getElementById('strategy-status-box');
+            const statusTitle = document.getElementById('strategy-status-title');
+            const statusDesc = document.getElementById('strategy-status-desc');
+            if (statusBox) statusBox.className = 'strategy-status-box status-warning';
+            if (statusTitle) statusTitle.textContent = title || 'FUEL DATA UNAVAILABLE';
+            if (statusDesc) statusDesc.textContent = desc || 'Awaiting telemetry or manual input. Strategy calculations unavailable.';
+        }
+        window.renderUnavailableFuelState = renderUnavailableFuelState;
+
         // Render Dashboard & Strategy Calculations
         function renderDashboardValues(d) {
-            // Units conversion
-            const fuelVol = useImperial ? (d.fuelCurrent * 0.264172).toFixed(1) : d.fuelCurrent.toFixed(1);
+            // Units conversion (strictly null-safe — never fabricate zeroes)
+            const hasFuel = typeof d.fuelCurrent === 'number' && Number.isFinite(d.fuelCurrent);
+            const hasBurn = typeof d.fuelPerLap === 'number' && Number.isFinite(d.fuelPerLap) && d.fuelPerLap > 0.1;
+            const hasHourly = typeof d.fuelPerHour === 'number' && Number.isFinite(d.fuelPerHour) && d.fuelPerHour > 0.5;
+            const hasCap = typeof d.fuelCapacity === 'number' && Number.isFinite(d.fuelCapacity) && d.fuelCapacity > 0;
+            const fuelVol = hasFuel ? (useImperial ? (d.fuelCurrent * 0.264172).toFixed(1) : d.fuelCurrent.toFixed(1)) : '--';
             const fuelUnit = useImperial ? 'GAL' : 'L';
-            const burnVol = useImperial ? (d.fuelPerLap * 0.264172).toFixed(3) : d.fuelPerLap.toFixed(3);
+            const burnVol = hasBurn ? (useImperial ? (d.fuelPerLap * 0.264172).toFixed(3) : d.fuelPerLap.toFixed(3)) : null;
             const burnUnit = useImperial ? 'gal/lap' : 'L/lap';
-            const rateVol = useImperial ? (d.fuelPerHour * 0.264172).toFixed(1) : d.fuelPerHour.toFixed(1);
+            const rateVol = hasHourly ? (useImperial ? (d.fuelPerHour * 0.264172).toFixed(1) : d.fuelPerHour.toFixed(1)) : null;
             const rateUnit = useImperial ? 'gal/h' : 'L/h';
 
             // 1. Hero Readouts
-            document.getElementById('hero-time-rem').textContent = formatDuration(d.timeRemSec);
-            document.getElementById('hero-laps-rem').textContent = d.lapsRem.toFixed(1);
-            document.getElementById('hero-fuel-rem').textContent = `${fuelVol} ${fuelUnit}`;
-            document.getElementById('hero-tank-pct').textContent = `${d.fuelPct.toFixed(1)}%`;
-            document.getElementById('hero-fuel-fill').style.width = `${d.fuelPct}%`;
-            document.getElementById('hero-fuel-per-lap').textContent = `${burnVol} ${burnUnit}`;
+            document.getElementById('hero-time-rem').textContent = (typeof d.timeRemSec === 'number' && Number.isFinite(d.timeRemSec)) ? formatDuration(d.timeRemSec) : '--:--';
+            document.getElementById('hero-laps-rem').textContent = (typeof d.lapsRem === 'number' && Number.isFinite(d.lapsRem)) ? d.lapsRem.toFixed(1) : '--';
+            document.getElementById('hero-fuel-rem').textContent = hasFuel ? `${fuelVol} ${fuelUnit}` : '--';
+            document.getElementById('hero-tank-pct').textContent = (typeof d.fuelPct === 'number' && Number.isFinite(d.fuelPct)) ? `${d.fuelPct.toFixed(1)}%` : '--%';
+            document.getElementById('hero-fuel-fill').style.width = (typeof d.fuelPct === 'number' && Number.isFinite(d.fuelPct)) ? `${d.fuelPct}%` : '0%';
+            document.getElementById('hero-fuel-per-lap').textContent = burnVol !== null ? `${burnVol} ${burnUnit}` : '--';
 
             // Consumption Trend
             const trendEl = document.getElementById('hero-consumption-trend');
@@ -1316,83 +1386,97 @@
             }
 
             // 2. Calculation Engine Rates
-            document.getElementById('rate-fuel-hourly').textContent = `${rateVol} ${rateUnit}`;
-            document.getElementById('rate-tank-capacity').textContent = useImperial ? `${(d.fuelCapacity * 0.264172).toFixed(1)} GAL` : `${d.fuelCapacity.toFixed(1)} L`;
-            document.getElementById('rate-last-lap-time').textContent = formatLapTime(d.lastLap);
-            document.getElementById('rate-avg-lap-time').textContent = formatLapTime(d.avgLapTime);
+            document.getElementById('rate-fuel-hourly').textContent = rateVol !== null ? `${rateVol} ${rateUnit}` : '--';
+            document.getElementById('rate-tank-capacity').textContent = hasCap ? (useImperial ? `${(d.fuelCapacity * 0.264172).toFixed(1)} GAL` : `${d.fuelCapacity.toFixed(1)} L`) : '--';
+            document.getElementById('rate-last-lap-time').textContent = d.lastLap > 15 ? formatLapTime(d.lastLap) : '--:--.---';
+            document.getElementById('rate-avg-lap-time').textContent = d.avgLapTime > 15 ? formatLapTime(d.avgLapTime) : '--:--.---';
 
-            // 3. Race Strategy & Fuel to Finish Calculations
-            const lapsToFinish = d.avgLapTime > 0 ? Math.ceil(d.sessionTimeRemain / d.avgLapTime) : 0;
-            const marginVal = parseFloat(document.getElementById('safety-margin-val')?.value) || 2.0;
-            const marginInLitres = safetyMarginMode === 'laps' ? (marginVal * d.fuelPerLap) : marginVal;
-
-            const fuelNeededRaw = (lapsToFinish * d.fuelPerLap);
-            const fuelNeededTotal = fuelNeededRaw + marginInLitres;
-            const refuelNeeded = Math.max(0, fuelNeededTotal - d.fuelCurrent);
-            const surplusDeficit = d.fuelCurrent - fuelNeededRaw;
-
-            // Display Strategy
-            const neededDisplay = useImperial ? (fuelNeededTotal * 0.264172).toFixed(1) : fuelNeededTotal.toFixed(1);
-            const refuelDisplay = useImperial ? (refuelNeeded * 0.264172).toFixed(1) : refuelNeeded.toFixed(1);
-            const surplusDisplay = useImperial ? (surplusDeficit * 0.264172).toFixed(1) : surplusDeficit.toFixed(1);
-
-            document.getElementById('strat-fuel-needed').textContent = `${neededDisplay} ${fuelUnit}`;
-            document.getElementById('strat-refuel-needed').textContent = `${refuelDisplay} ${fuelUnit}`;
-
-            const surplusEl = document.getElementById('strat-surplus');
-            if (surplusEl) {
-                surplusEl.textContent = `${surplusDeficit >= 0 ? '+' : ''}${surplusDisplay} ${fuelUnit}`;
-                surplusEl.style.color = surplusDeficit >= marginInLitres ? 'var(--lime)' : (surplusDeficit >= 0 ? 'var(--warning)' : 'var(--danger)');
-            }
-
-            // Pit Window & Stint Duration
-            const stintLaps = d.fuelPerLap > 0 ? Math.floor(d.fuelCapacity / d.fuelPerLap) : 30;
-            const stintMins = Math.round((stintLaps * d.avgLapTime) / 60);
-            document.getElementById('strat-stint-duration').textContent = `~${stintMins}m (${stintLaps} Laps)`;
-
-            const currentLap = Number(d.currentLap || 0);
-            const lapsRemInt = Math.floor(d.lapsRem);
-            if (currentLap > 0) {
-                const earliestPit = Math.max(1, currentLap + lapsRemInt - 3);
-                const latestPit = Math.max(earliestPit, currentLap + lapsRemInt);
-                document.getElementById('strat-pit-window').textContent = `Laps ${earliestPit} - ${latestPit}`;
-            } else {
-                document.getElementById('strat-pit-window').textContent = `In ${Math.max(0, lapsRemInt - 3)}-${lapsRemInt} Laps`;
-            }
-
-            // Recommended Stop Volume
-            const recStopEl = document.getElementById('strat-recommended-stop');
-            if (recStopEl) {
-                if (refuelNeeded <= 0) {
-                    recStopEl.textContent = '0.0 (No Pit)';
-                } else if (fuelNeededTotal <= d.fuelCapacity) {
-                    recStopEl.textContent = `${refuelDisplay} ${fuelUnit} (Splash to Finish)`;
-                } else {
-                    recStopEl.textContent = `${useImperial ? (d.fuelCapacity * 0.264172).toFixed(1) : d.fuelCapacity.toFixed(1)} ${fuelUnit} (Full Tank)`;
-                }
-            }
-
-            // Status Badge (SAFE, WARNING, PIT REQUIRED)
+            // 3. Race Strategy & Fuel to Finish Calculations (requires valid fuel + burn + lap time + remaining session time)
             const statusBox = document.getElementById('strategy-status-box');
             const statusTitle = document.getElementById('strategy-status-title');
             const statusDesc = document.getElementById('strategy-status-desc');
+            const canComputeStrategy = hasFuel && hasBurn && d.avgLapTime > 15 && d.sessionTimeRemain > 0;
 
-            if (d.isLimited) {
-                statusBox.className = 'strategy-status-box status-warning';
-                statusTitle.textContent = 'LIMITED DATA';
-                statusDesc.textContent = 'Opponent live fuel is protected by iRacing SDK. Historical estimates active.';
-            } else if (surplusDeficit >= marginInLitres) {
-                statusBox.className = 'strategy-status-box status-safe';
-                statusTitle.textContent = 'SAFE TO FINISH';
-                statusDesc.textContent = `Enough fuel to complete race with ${marginInLitres.toFixed(1)}L configured safety margin.`;
-            } else if (surplusDeficit >= 0) {
-                statusBox.className = 'strategy-status-box status-warning';
-                statusTitle.textContent = 'MARGIN WARNING';
-                statusDesc.textContent = `Car can finish on fuel, but safety margin is compromised (+${surplusDeficit.toFixed(1)}L buffer remaining).`;
+            if (!canComputeStrategy) {
+                document.getElementById('strat-fuel-needed').textContent = '--';
+                document.getElementById('strat-refuel-needed').textContent = '--';
+                const surplusEl = document.getElementById('strat-surplus');
+                if (surplusEl) { surplusEl.textContent = '--'; surplusEl.style.color = ''; }
+                document.getElementById('strat-stint-duration').textContent = (hasCap && hasBurn && d.avgLapTime > 15)
+                    ? `~${Math.round((Math.floor(d.fuelCapacity / d.fuelPerLap) * d.avgLapTime) / 60)}m (${Math.floor(d.fuelCapacity / d.fuelPerLap)} Laps)`
+                    : '--';
+                document.getElementById('strat-pit-window').textContent = '--';
+                document.getElementById('strat-recommended-stop').textContent = '--';
+                if (statusBox) statusBox.className = 'strategy-status-box status-warning';
+                if (statusTitle) statusTitle.textContent = d.isLimited ? 'LIMITED DATA' : 'COLLECTING TELEMETRY';
+                if (statusDesc) statusDesc.textContent = d.isLimited
+                    ? 'Opponent live fuel is protected by iRacing SDK.'
+                    : 'Waiting for valid per-lap consumption and remaining session time.';
             } else {
-                statusBox.className = 'strategy-status-box status-danger';
-                statusTitle.textContent = 'PIT STOP REQUIRED';
-                statusDesc.textContent = `Car cannot complete remaining distance on current fuel. Need +${refuelDisplay} ${fuelUnit}.`;
+                const lapsToFinish = Math.ceil(d.sessionTimeRemain / d.avgLapTime);
+                const marginVal = parseFloat(document.getElementById('safety-margin-val')?.value) || 2.0;
+                const marginInLitres = safetyMarginMode === 'laps' ? (marginVal * d.fuelPerLap) : marginVal;
+
+                const fuelNeededRaw = (lapsToFinish * d.fuelPerLap);
+                const fuelNeededTotal = fuelNeededRaw + marginInLitres;
+                const refuelNeeded = Math.max(0, fuelNeededTotal - d.fuelCurrent);
+                const surplusDeficit = d.fuelCurrent - fuelNeededRaw;
+
+                const neededDisplay = useImperial ? (fuelNeededTotal * 0.264172).toFixed(1) : fuelNeededTotal.toFixed(1);
+                const refuelDisplay = useImperial ? (refuelNeeded * 0.264172).toFixed(1) : refuelNeeded.toFixed(1);
+                const surplusDisplay = useImperial ? (surplusDeficit * 0.264172).toFixed(1) : surplusDeficit.toFixed(1);
+
+                document.getElementById('strat-fuel-needed').textContent = `${neededDisplay} ${fuelUnit}`;
+                document.getElementById('strat-refuel-needed').textContent = `${refuelDisplay} ${fuelUnit}`;
+
+                const surplusEl = document.getElementById('strat-surplus');
+                if (surplusEl) {
+                    surplusEl.textContent = `${surplusDeficit >= 0 ? '+' : ''}${surplusDisplay} ${fuelUnit}`;
+                    surplusEl.style.color = surplusDeficit >= marginInLitres ? 'var(--lime)' : (surplusDeficit >= 0 ? 'var(--warning)' : 'var(--danger)');
+                }
+
+                const stintLaps = hasCap ? Math.floor(d.fuelCapacity / d.fuelPerLap) : null;
+                const stintMins = stintLaps !== null ? Math.round((stintLaps * d.avgLapTime) / 60) : null;
+                document.getElementById('strat-stint-duration').textContent = stintLaps !== null ? `~${stintMins}m (${stintLaps} Laps)` : '--';
+
+                const currentLap = Number(d.currentLap || 0);
+                const lapsRemInt = typeof d.lapsRem === 'number' ? Math.floor(d.lapsRem) : 0;
+                if (currentLap > 0) {
+                    const earliestPit = Math.max(1, currentLap + lapsRemInt - 3);
+                    const latestPit = Math.max(earliestPit, currentLap + lapsRemInt);
+                    document.getElementById('strat-pit-window').textContent = `Laps ${earliestPit} - ${latestPit}`;
+                } else {
+                    document.getElementById('strat-pit-window').textContent = `In ${Math.max(0, lapsRemInt - 3)}-${lapsRemInt} Laps`;
+                }
+
+                const recStopEl = document.getElementById('strat-recommended-stop');
+                if (recStopEl) {
+                    if (refuelNeeded <= 0) {
+                        recStopEl.textContent = '0.0 (No Pit)';
+                    } else if (!hasCap || fuelNeededTotal <= d.fuelCapacity) {
+                        recStopEl.textContent = `${refuelDisplay} ${fuelUnit} (Splash to Finish)`;
+                    } else {
+                        recStopEl.textContent = `${useImperial ? (d.fuelCapacity * 0.264172).toFixed(1) : d.fuelCapacity.toFixed(1)} ${fuelUnit} (Full Tank)`;
+                    }
+                }
+
+                if (d.isLimited) {
+                    statusBox.className = 'strategy-status-box status-warning';
+                    statusTitle.textContent = 'LIMITED DATA';
+                    statusDesc.textContent = 'Opponent live fuel is protected by iRacing SDK. Historical estimates active.';
+                } else if (surplusDeficit >= marginInLitres) {
+                    statusBox.className = 'strategy-status-box status-safe';
+                    statusTitle.textContent = 'SAFE TO FINISH';
+                    statusDesc.textContent = `Enough fuel to complete race with ${marginInLitres.toFixed(1)}L configured safety margin.`;
+                } else if (surplusDeficit >= 0) {
+                    statusBox.className = 'strategy-status-box status-warning';
+                    statusTitle.textContent = 'MARGIN WARNING';
+                    statusDesc.textContent = `Car can finish on fuel, but safety margin is compromised (+${surplusDeficit.toFixed(1)}L buffer remaining).`;
+                } else {
+                    statusBox.className = 'strategy-status-box status-danger';
+                    statusTitle.textContent = 'PIT STOP REQUIRED';
+                    statusDesc.textContent = `Car cannot complete remaining distance on current fuel. Need +${refuelDisplay} ${fuelUnit}.`;
+                }
             }
 
             // Render Consumption History Chart & Table
@@ -1531,5 +1615,6 @@
             if (window.lucide) lucide.createIcons();
         });
     </script>
+    <script defer src="js/winter-effects.js?v=20261217v1"></script>
 </body>
 </html>

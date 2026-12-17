@@ -1,0 +1,115 @@
+/* ==========================================================================
+   GRiD UP — Winter Edition Seasonal Visual Layer
+   Restrained frosted motorsport atmosphere: snowfall, footer snow drifts,
+   and crystalline header icicles. Purely decorative & pointer-events: none.
+   ========================================================================== */
+
+.gu-winter-snow-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 15;
+    display: block;
+}
+
+/* Ensure fixed/sticky headers and dropdowns sit above snowfall */
+nav#navbar,
+.telemetry-top-bar,
+.dc-superbar,
+.fuel-nav-bar,
+.stints-top-bar,
+.admin-hero-header,
+.m2rc-admin-header,
+.dd-topbar {
+    position: relative;
+}
+
+nav#navbar {
+    position: fixed;
+}
+
+/* Header Hanging Icicles */
+.gu-winter-header-icicles {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    height: 16px;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 2;
+    opacity: 0.88;
+    user-select: none;
+}
+
+.gu-winter-header-icicles svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Subtle crystalline shimmer on desktop when motion is allowed */
+@media (prefers-reduced-motion: no-preference) {
+    .gu-winter-header-icicles {
+        animation: gu-icicle-glint 9s ease-in-out infinite;
+    }
+}
+
+@keyframes gu-icicle-glint {
+    0%, 100% { opacity: 0.82; }
+    50% { opacity: 0.95; }
+}
+
+/* Footer Snow Accumulation */
+.gu-winter-has-footer-snow {
+    position: relative;
+}
+
+.gu-winter-footer-snow {
+    position: absolute;
+    top: -11px;
+    left: 0;
+    width: 100%;
+    height: 18px;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 3;
+    user-select: none;
+}
+
+.gu-winter-footer-snow svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Tablet & Mobile Restraint */
+@media (max-width: 768px) {
+    .gu-winter-header-icicles {
+        height: 12px;
+        opacity: 0.78;
+    }
+    .gu-winter-footer-snow {
+        top: -8px;
+        height: 14px;
+    }
+}
+
+/* Reduced Motion: disable continuous animations, keep static seasonal trim */
+@media (prefers-reduced-motion: reduce) {
+    .gu-winter-snow-canvas {
+        display: none !important;
+    }
+    .gu-winter-header-icicles {
+        animation: none !important;
+    }
+}
+
+/* Disabled State */
+html[data-winter-effects="off"] .gu-winter-snow-canvas,
+html[data-winter-effects="off"] .gu-winter-header-icicles,
+html[data-winter-effects="off"] .gu-winter-footer-snow {
+    display: none !important;
+}

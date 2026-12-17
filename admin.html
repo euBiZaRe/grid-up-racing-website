@@ -20,11 +20,7 @@
     <style>
         /* Scoped Admin Dashboard Theme */
         body.admin-page {
-            --primary: #00d2ff !important;
-            --primary-dim: #0284c7 !important;
-            --primary-glow: rgba(0, 210, 255, 0.3) !important;
-            --primary-gradient: linear-gradient(135deg, #00d2ff 0%, #0077ff 100%) !important;
-            background-color: #060911;
+            background-color: #0B0D12;
         }
 
         .admin-container {
@@ -2859,7 +2855,8 @@ body.meeting-mode-active .btn-summary-confirm {
     <link rel="stylesheet" href="css/tokens.css?v=20261211v1">
     <link rel="stylesheet" href="css/core.css?v=20261211v5">
     <link rel="stylesheet" href="css/ops.css?v=20261211v5">
-    <link rel="stylesheet" href="css/admin.css?v=20261211v5">
+    <link rel="stylesheet" href="css/admin.css?v=20261216v1">
+    <link rel="stylesheet" href="css/winter-effects.css?v=20261217v1">
 </head>
 <body class="admin-page ops-page">
     <nav id="navbar" class="scrolled">
@@ -2959,6 +2956,7 @@ body.meeting-mode-active .btn-summary-confirm {
                         <span>GRiD UP OPERATIONS // ADMIN CONSOLE</span>
                     </div>
                     <h1 class="admin-hero-title" id="admin-title">Team Applications</h1>
+                    <p class="admin-hero-subtitle" id="admin-section-desc">Review incoming driver applications and manage team onboarding.</p>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                     <button onclick="refreshCurrentTab()" class="btn btn-outline admin-refresh-btn" style="padding: 0.48rem 0.9rem; display: inline-flex; align-items: center; gap: 6px; cursor: pointer;" title="Force reload data from database">
@@ -2978,6 +2976,35 @@ body.meeting-mode-active .btn-summary-confirm {
                     </div>
                 </div>
             </header>
+
+            <!-- Compact Operations Overview Strip (populated only from loaded data; never fabricated) -->
+            <section class="admin-ops-overview" id="admin-ops-overview" aria-label="Operations Overview">
+                <button type="button" class="admin-ov-card" onclick="switchTab('applications')">
+                    <span class="admin-ov-label">Applications</span>
+                    <span class="admin-ov-val" id="ov-apps-val">—</span>
+                    <span class="admin-ov-sub" id="ov-apps-sub">Open tab to load</span>
+                </button>
+                <button type="button" class="admin-ov-card" onclick="switchTab('claims')">
+                    <span class="admin-ov-label">Driver Claims</span>
+                    <span class="admin-ov-val" id="ov-claims-val">—</span>
+                    <span class="admin-ov-sub" id="ov-claims-sub">Open tab to load</span>
+                </button>
+                <button type="button" class="admin-ov-card" onclick="switchTab('roster')">
+                    <span class="admin-ov-label">Team Roster</span>
+                    <span class="admin-ov-val" id="ov-roster-val">—</span>
+                    <span class="admin-ov-sub" id="ov-roster-sub">Open tab to load</span>
+                </button>
+                <button type="button" class="admin-ov-card" onclick="switchTab('events')">
+                    <span class="admin-ov-label">Season Events</span>
+                    <span class="admin-ov-val" id="ov-events-val">—</span>
+                    <span class="admin-ov-sub" id="ov-events-sub">Open tab to load</span>
+                </button>
+                <button type="button" class="admin-ov-card" onclick="switchTab('streams')">
+                    <span class="admin-ov-label">Live Streams</span>
+                    <span class="admin-ov-val" id="ov-streams-val">—</span>
+                    <span class="admin-ov-sub" id="ov-streams-sub">Open tab to load</span>
+                </button>
+            </section>
 
             <div class="admin-layout">
                 <aside class="admin-nav-bar" role="tablist" aria-label="Admin Operations Navigation">
@@ -3003,6 +3030,7 @@ body.meeting-mode-active .btn-summary-confirm {
                         <button onclick="switchTab('events')" class="admin-nav-btn" id="tab-events">
                             <i class="fas fa-calendar-alt"></i>
                             <span>Season Schedule</span>
+                            <span class="admin-nav-count" id="nav-badge-events" hidden></span>
                         </button>
                         <button onclick="switchTab('race-results')" class="admin-nav-btn" id="tab-race-results">
                             <i class="fas fa-trophy"></i>
@@ -3020,14 +3048,17 @@ body.meeting-mode-active .btn-summary-confirm {
                         <button onclick="switchTab('applications')" class="admin-nav-btn active" id="tab-applications">
                             <i class="fas fa-file-signature"></i>
                             <span>Applications</span>
+                            <span class="admin-nav-count" id="nav-badge-applications" hidden></span>
                         </button>
                         <button onclick="switchTab('claims')" class="admin-nav-btn" id="tab-claims">
                             <i class="fas fa-id-card"></i>
                             <span>Driver Claims</span>
+                            <span class="admin-nav-count" id="nav-badge-claims" hidden></span>
                         </button>
                         <button onclick="switchTab('roster')" class="admin-nav-btn" id="tab-roster">
                             <i class="fas fa-users-cog"></i>
                             <span>Team Roster</span>
+                            <span class="admin-nav-count" id="nav-badge-roster" hidden></span>
                         </button>
                         <button onclick="switchTab('admins')" class="admin-nav-btn" id="tab-admins">
                             <i class="fas fa-user-shield"></i>
@@ -3040,6 +3071,7 @@ body.meeting-mode-active .btn-summary-confirm {
                         <button onclick="switchTab('streams')" class="admin-nav-btn" id="tab-streams">
                             <i class="fas fa-broadcast-tower"></i>
                             <span>Live Streams</span>
+                            <span class="admin-nav-count" id="nav-badge-streams" hidden></span>
                         </button>
                     </div>
                 </aside>
@@ -3386,7 +3418,7 @@ body.meeting-mode-active .btn-summary-confirm {
                         </div>
                         <div class="tb-modal-footer">
                             <button type="button" onclick="closeAutoBalanceModal()" class="btn btn-outline" style="font-size:0.8rem;">Cancel</button>
-                            <button type="button" onclick="applyAutoBalance()" class="btn btn-primary" style="font-size:0.8rem; font-weight:800; box-shadow: 0 0 20px rgba(0,207,255,0.4);">
+                            <button type="button" onclick="applyAutoBalance()" class="btn btn-primary" style="font-size:0.8rem; font-weight:800;">
                                 <i class="fas fa-check"></i> Apply Balance
                             </button>
                         </div>
@@ -3473,7 +3505,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                 <a href="maintenance.html" target="_blank" rel="noopener noreferrer" class="btn" style="background: rgba(255,255,255,0.08); color: #fff; font-weight: 700; font-size: 0.85rem; padding: 0.75rem 1.25rem; text-decoration: none; border: 1px solid rgba(255,255,255,0.2); border-radius: 6px;">
                                     👁️ Preview Pitstop Screen
                                 </a>
-                                <button id="btn-toggle-maint" onclick="toggleEmergencyMaintenance()" class="btn" style="background: #ef4444; color: #fff; font-weight: 800; font-size: 0.85rem; padding: 0.75rem 1.5rem; box-shadow: 0 0 20px rgba(239,68,68,0.3);">
+                                <button id="btn-toggle-maint" onclick="toggleEmergencyMaintenance()" class="btn" style="background: #ef4444; color: #fff; font-weight: 800; font-size: 0.85rem; padding: 0.75rem 1.5rem;">
                                     Enable Emergency Mode
                                 </button>
                             </div>
@@ -3512,7 +3544,7 @@ body.meeting-mode-active .btn-summary-confirm {
                             <h3 style="color: var(--primary); font-size: 1.2rem; margin-bottom: 0.5rem;">Event Schedule</h3>
                             <p style="color: var(--text-muted); font-size: 0.8rem;">Manage all events, upcoming races, and completed past schedule items.</p>
                         </div>
-                        <button onclick="showEventModal()" class="btn btn-primary" style="box-shadow: 0 0 20px rgba(0,207,255,0.3);">+ Create Event</button>
+                        <button onclick="showEventModal()" class="btn btn-primary">+ Create Event</button>
                     </div>
 
                     <!-- Filter Controls & Search -->
@@ -3716,7 +3748,7 @@ body.meeting-mode-active .btn-summary-confirm {
             </div>
 
             <div id="section-availability" class="tab-content" style="display: none;">
-                <div class="glass" style="padding: 2rem; margin-bottom: 2rem; display: flex; align-items: flex-end; gap: 2rem;">
+                <div class="glass admin-avail-toolbar" style="padding: 1.5rem; margin-bottom: 1.5rem;">
                     <div style="flex: 1;">
                         <h3 style="margin-bottom: 1.5rem; color: var(--primary);">View Mode</h3>
                         <select id="availability-event-selector" class="btn btn-outline" style="width: 100%; text-align: left; padding: 1rem;" onchange="loadAvailability()">
@@ -3741,8 +3773,8 @@ body.meeting-mode-active .btn-summary-confirm {
 
             <!-- Live Streams Management Section -->
             <div id="section-streams" class="tab-content" style="display: none;">
-                <div class="grid" style="grid-template-columns: 1fr 2fr; gap: 2rem; align-items: start;">
-                    <div class="glass" style="padding: 2.5rem; border: 1px solid rgba(255,0,0,0.2);">
+                <div class="admin-split-2col">
+                    <div class="glass" style="padding: 2rem; border: 1px solid rgba(239,68,68,0.28);">
                         <h3 style="color: #ff4444; margin-bottom: 2rem; display: flex; align-items: center; gap: 10px;">
                             <span style="display: inline-block; width: 10px; height: 10px; background: #ff4444; border-radius: 50%; animation: liveDot 1s infinite;"></span>
                             Add Team Stream
@@ -3756,7 +3788,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                 <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem;">STREAM URL (Twitch, TikTok, YouTube)</label>
                                 <input type="text" id="stream-url" class="btn btn-outline" style="width: 100%; text-align: left;" placeholder="https://twitch.tv/gridup">
                             </div>
-                            <button onclick="addStream()" class="btn btn-primary" style="background: #cc0000; border: none; box-shadow: 0 0 20px rgba(204,0,0,0.3);">Add Stream to List</button>
+                            <button onclick="addStream()" class="btn btn-primary" style="background: #dc2626; border-color: #dc2626;">Add Stream to List</button>
                         </div>
                     </div>
 
@@ -3777,19 +3809,19 @@ body.meeting-mode-active .btn-summary-confirm {
                 <div style="display: flex; gap: 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 1.25rem; margin-bottom: 2rem; align-items: center; justify-content: space-between; flex-wrap: wrap;">
                     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                         <button type="button" id="btn-results-subtab-manual" onclick="switchResultsSubTab('manual')" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700;">Manual Entry</button>
-                        <button type="button" id="btn-results-subtab-import" onclick="switchResultsSubTab('import')" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 6px; border-color: rgba(168,85,247,0.45);"><span style="color: #c084fc;">⚡</span> Import iRacing Results</button>
-                        <button type="button" id="btn-results-subtab-history" onclick="switchResultsSubTab('history')" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 6px; border-color: rgba(0,207,255,0.35);"><span style="color: #00cfff;">📋</span> Import History & Audit</button>
+                        <button type="button" id="btn-results-subtab-import" onclick="switchResultsSubTab('import')" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 6px; border-color: var(--brand-border);"><span style="color: var(--brand-accent);">⚡</span> Import iRacing Results</button>
+                        <button type="button" id="btn-results-subtab-history" onclick="switchResultsSubTab('history')" class="btn btn-outline" style="font-size: 0.8rem; padding: 0.6rem 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 6px; border-color: var(--border-default);"><span style="color: var(--brand-accent);">📋</span> Import History & Audit</button>
                     </div>
                     <div style="font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
                         <span>Auto-Importer:</span>
-                        <span style="background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); border-radius: 4px; padding: 2px 7px; font-weight: 700; font-family: monospace;">.JSON</span>
-                        <span style="background: rgba(0,207,255,0.15); color: #00cfff; border: 1px solid rgba(0,207,255,0.3); border-radius: 4px; padding: 2px 7px; font-weight: 700; font-family: monospace;">.CSV</span>
+                        <span style="background: var(--brand-tint); color: var(--brand-accent); border: 1px solid var(--brand-border); border-radius: 4px; padding: 2px 7px; font-weight: 700; font-family: var(--font-mono);">.JSON</span>
+                        <span style="background: var(--surface-elevated); color: var(--ink-primary); border: 1px solid var(--border-default); border-radius: 4px; padding: 2px 7px; font-weight: 700; font-family: var(--font-mono);">.CSV</span>
                     </div>
                 </div>
 
                 <!-- 1. MANUAL ENTRY SUB-SECTION (Preserved) -->
                 <div id="results-subsect-manual">
-                    <div class="grid" style="grid-template-columns: 1fr 2fr; gap: 2rem; align-items: start;">
+                    <div class="admin-split-2col">
                         <div class="glass" style="padding: 2.5rem;">
                             <h3 style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">ADD RACE RESULT</h3>
                             <div style="display: grid; gap: 1.5rem;">
@@ -3801,7 +3833,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                 </div>
                                 <div id="result-lineup-picker-container" style="display: none;">
                                     <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">AUTOFILL FROM CONFIRMED LINEUP</label>
-                                    <select id="result-lineup-picker" class="btn btn-outline" style="width: 100%; text-align: left; padding: 0.75rem; border-color: rgba(0, 207, 255, 0.4);" onchange="applyRaceResultLineup(this.value)">
+                                    <select id="result-lineup-picker" class="btn btn-outline" style="width: 100%; text-align: left; padding: 0.75rem; border-color: var(--brand-border);" onchange="applyRaceResultLineup(this.value)">
                                         <option value="">-- Select Confirmed Team --</option>
                                     </select>
                                 </div>
@@ -3880,7 +3912,7 @@ body.meeting-mode-active .btn-summary-confirm {
                             <span>•</span>
                             <span style="color: #c084fc; font-weight: 700;">✓ Multi-Driver Endurance Stints</span>
                             <span>•</span>
-                            <span style="color: #00cfff; font-weight: 700;">✓ Multiclass Standings</span>
+                            <span style="color: var(--brand-accent); font-weight: 700;">✓ Multiclass Standings</span>
                             <span>•</span>
                             <span style="color: #fbbf24; font-weight: 700;">✓ Duplicate Guard</span>
                         </div>
@@ -3904,7 +3936,7 @@ body.meeting-mode-active .btn-summary-confirm {
                                         <span>📍 <strong id="staging-meta-track" style="color: #fff;">Track pending...</strong></span>
                                         <span>📅 <strong id="staging-meta-date" style="color: #fff;">Jan 18, 2026</strong></span>
                                         <span>🆔 Subsession: <strong id="staging-meta-subsession" style="color: #c084fc; font-family: monospace;">71294821</strong></span>
-                                        <span>⚡ SOF: <strong id="staging-meta-sof" style="color: #00cfff;">2,850</strong> (Split 1)</span>
+                                        <span>⚡ SOF: <strong id="staging-meta-sof" style="color: var(--brand-accent);">2,850</strong> (Split 1)</span>
                                     </div>
                                     <div id="staging-match-reasons" style="margin-top: 0.75rem; font-size: 0.74rem; color: #94a3b8; line-height: 1.4;"></div>
                                 </div>
@@ -4524,7 +4556,7 @@ body.meeting-mode-active .btn-summary-confirm {
                             </label>
                         </div>
                         <div>
-                            <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px; background: linear-gradient(135deg, #a855f7, #6366f1); border: none; font-weight: 700; letter-spacing: 0.5px;">SAVE TEAM</button>
+                            <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px; font-weight: 700; letter-spacing: 0.5px;">SAVE TEAM</button>
                         </div>
                     </form>
                 </div>
@@ -4695,6 +4727,9 @@ body.meeting-mode-active .btn-summary-confirm {
                 if (elTotal)    elTotal.textContent    = snapshot.size;
                 if (elVerified) elVerified.textContent = countVerified;
                 if (elPending)  elPending.textContent  = countPending;
+                if (typeof window.updateAdminOverview === 'function') {
+                    window.updateAdminOverview('claims', countPending, `${snapshot.size} total · ${countVerified} verified`, countPending);
+                }
 
                 if (snapshot.empty) {
                     list.innerHTML = `
@@ -4904,6 +4939,21 @@ body.meeting-mode-active .btn-summary-confirm {
             };
             const titleEl = document.getElementById('admin-title');
             if (titleEl) titleEl.textContent = titleMap[tab] || tab;
+
+            const descMap = {
+                'applications': 'Review incoming driver applications and manage team onboarding.',
+                'claims': 'Verify Discord-to-iRacing profile ownership and member claims.',
+                'races': 'Assemble event lineups, balance iRating squads, and manage Meeting Mode.',
+                'admins': 'Manage administrator privileges and emergency maintenance controls.',
+                'availability': 'Inspect driver availability across upcoming endurance events.',
+                'roster': 'Manage driver profiles, categories, and member portal access.',
+                'events': 'Create, edit, and filter the official GRiD UP season calendar.',
+                'race-results': 'Record race results manually or import iRacing JSON/CSV outputs.',
+                'streams': 'Configure live team broadcast channels shown on the public site.',
+                'telemetry-teams': 'Configure team channels available in the Desktop Telemetry Recorder.'
+            };
+            const descEl = document.getElementById('admin-section-desc');
+            if (descEl) descEl.textContent = descMap[tab] || 'GRiD UP operations control module.';
             
             const tabs = ['applications', 'claims', 'races', 'admins', 'availability', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
             tabs.forEach(t => {
@@ -4945,6 +4995,23 @@ body.meeting-mode-active .btn-summary-confirm {
                 if (tab === 'telemetry-teams') loadTelemetryTeamsAdmin();
             }
         }
+
+        window.updateAdminOverview = function(key, val, sub, badgeCount) {
+            const valEl = document.getElementById(`ov-${key}-val`);
+            const subEl = document.getElementById(`ov-${key}-sub`);
+            if (valEl) valEl.textContent = (val !== undefined && val !== null) ? String(val) : '—';
+            if (subEl && sub !== undefined) subEl.textContent = sub;
+            const badgeMap = { apps: 'nav-badge-applications', claims: 'nav-badge-claims', roster: 'nav-badge-roster', events: 'nav-badge-events', streams: 'nav-badge-streams' };
+            const badgeEl = document.getElementById(badgeMap[key]);
+            if (badgeEl && typeof badgeCount === 'number' && Number.isFinite(badgeCount)) {
+                if (badgeCount > 0) {
+                    badgeEl.textContent = String(badgeCount);
+                    badgeEl.hidden = false;
+                } else {
+                    badgeEl.hidden = true;
+                }
+            }
+        };
 
         function isEventUpcoming(event, now = new Date()) {
             if (!event) return false;
@@ -5055,6 +5122,9 @@ body.meeting-mode-active .btn-summary-confirm {
             if (countAll) countAll.textContent = ALL_EVENTS.length;
             if (countUpcoming) countUpcoming.textContent = upcomingCount;
             if (countPast) countPast.textContent = pastCount;
+            if (typeof window.updateAdminOverview === 'function') {
+                window.updateAdminOverview('events', upcomingCount, `${ALL_EVENTS.length} total · ${pastCount} past`, upcomingCount);
+            }
 
             const filtered = ALL_EVENTS.filter(event => {
                 const isUpcoming = isEventUpcoming(event, now);
@@ -9952,12 +10022,17 @@ body.meeting-mode-active .btn-summary-confirm {
                 const snapshot = await db.collection('streams').get();
                 if (snapshot.empty) {
                     list.innerHTML = '<p style="text-align: center; color: var(--text-muted);">No streams added yet.</p>';
+                    if (typeof window.updateAdminOverview === 'function') {
+                        window.updateAdminOverview('streams', 0, '0 configured', 0);
+                    }
                     return;
                 }
                 
                 let html = '';
+                let liveCount = 0;
                 snapshot.forEach(doc => {
                     const data = doc.data();
+                    if (data.isLive) liveCount++;
                     const statusColor = data.isLive ? '#00ff88' : 'var(--text-muted)';
                     const statusText = data.isLive ? 'LIVE' : 'OFFLINE';
                     const toggleStyle = data.isLive ? 'background: rgba(0,255,136,0.1); border-color: #00ff88; color: #00ff88;' : 'background: rgba(255,255,255,0.05); color: var(--text-muted);';
@@ -9983,6 +10058,9 @@ body.meeting-mode-active .btn-summary-confirm {
                     `;
                 });
                 list.innerHTML = html;
+                if (typeof window.updateAdminOverview === 'function') {
+                    window.updateAdminOverview('streams', liveCount, `${snapshot.size} configured`, liveCount);
+                }
             } catch(e) {
                 console.error("Error loading streams:", e);
                 list.innerHTML = '<p style="text-align: center; color: #ff4444;">Failed to load streams.</p>';
@@ -10423,7 +10501,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 if (btnImport) { btnImport.className = 'btn btn-primary'; btnImport.style.background = 'linear-gradient(135deg, #7928ca 0%, #a855f7 100%)'; }
             } else if (tabName === 'history') {
                 historySub.style.display = 'block';
-                if (btnHistory) { btnHistory.className = 'btn btn-primary'; btnHistory.style.background = '#00cfff'; btnHistory.style.color = '#000'; }
+                if (btnHistory) { btnHistory.className = 'btn btn-primary'; btnHistory.style.background = ''; btnHistory.style.color = ''; }
                 loadResultsImportHistory();
             } else {
                 manualSub.style.display = 'block';
@@ -11375,6 +11453,11 @@ body.meeting-mode-active .btn-summary-confirm {
             if (countEl) {
                 countEl.textContent = `${count} Members`;
             }
+            if (typeof window.updateAdminOverview === 'function') {
+                const totalRoster = Object.keys(ROSTER_CACHE).length;
+                const accessCount = Object.values(ROSTER_CACHE).filter(m => Boolean(m && m.allowAccess)).length;
+                window.updateAdminOverview('roster', totalRoster, `${accessCount} portal access`, 0);
+            }
         }
 
         async function toggleDriverAccess(id, allow) {
@@ -11586,6 +11669,9 @@ body.meeting-mode-active .btn-summary-confirm {
                 }
 
                 if (snapshot.empty) {
+                    if (typeof window.updateAdminOverview === 'function') {
+                        window.updateAdminOverview('apps', 0, '0 total', 0);
+                    }
                     list.innerHTML = `
                         <tr>
                             <td colspan="5" style="padding: 0;">
@@ -11601,8 +11687,10 @@ body.meeting-mode-active .btn-summary-confirm {
                 }
 
                 let html = '';
+                let pendingApps = 0;
                 snapshot.forEach(doc => {
                     const data = doc.data();
+                    if (!data.status || String(data.status).toLowerCase() === 'pending') pendingApps++;
                     let date = 'Unknown';
                     if (data.timestamp) {
                         try {
@@ -11647,6 +11735,9 @@ body.meeting-mode-active .btn-summary-confirm {
                     `;
                 });
                 list.innerHTML = html;
+                if (typeof window.updateAdminOverview === 'function') {
+                    window.updateAdminOverview('apps', pendingApps, `${snapshot.size} total`, pendingApps);
+                }
             } catch (error) {
                 console.error("Error loading applications:", error);
                 list.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Error loading data: ${escapeHtml(error.message)}</td></tr>`;
@@ -13315,6 +13406,7 @@ body.meeting-mode-active .btn-summary-confirm {
             </div>
         </div>
     </footer>
+    <script defer src="js/winter-effects.js?v=20261217v1"></script>
 </body>
 </html>
 
