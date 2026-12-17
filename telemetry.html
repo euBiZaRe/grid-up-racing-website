@@ -2457,23 +2457,45 @@
                     }
 
                     // Pedals
-                    const throttleVal = (!isDriverSpectating || (targetDriver && targetDriver.isPlayer)) ? (tel.throttle || 0) : (targetDriver?.throttle || 0);
-                    const brakeVal = (!isDriverSpectating || (targetDriver && targetDriver.isPlayer)) ? (tel.brake || 0) : (targetDriver?.brake || 0);
+                    const rawThrottleVal = (!isDriverSpectating || (targetDriver && targetDriver.isPlayer)) ? (tel.throttle ?? 0) : (targetDriver?.throttle ?? 0);
+                    const rawBrakeVal = (!isDriverSpectating || (targetDriver && targetDriver.isPlayer)) ? (tel.brake_applied ?? tel.brake ?? 0) : (targetDriver?.brake ?? 0);
+                    const throttleVal = Math.max(0, Math.min(100, Number(rawThrottleVal) || 0));
+                    const brakeVal = Math.max(0, Math.min(100, Number(rawBrakeVal) || 0));
+                    const throttleDisplay = throttleVal.toFixed(1).replace(/\.0$/, '');
+                    const brakeDisplay = brakeVal.toFixed(1).replace(/\.0$/, '');
                     const absActive = tel.abs === true;
 
-                    // Accumulate trace history with exponential smoothing
+                    // Live in-car electronics (Brake Bias, TC, ABS)
+                    const liveInCar = (tel.car_setup && typeof tel.car_setup === 'object' && tel.car_setup.liveInCar && typeof tel.car_setup.liveInCar === 'object')
+                        ? tel.car_setup.liveInCar
+                        : {};
+                    const rawBb = liveInCar.dcBrakeBias ?? tel.dcBrakeBias ?? null;
+                    const bbDisplay = (rawBb !== null && rawBb !== undefined && Number.isFinite(Number(rawBb)))
+                        ? `${Number(rawBb).toFixed(1)}%`
+                        : '--';
+                    const rawTc1 = liveInCar.dcTractionControl ?? tel.dcTractionControl ?? null;
+                    const rawTc2 = liveInCar.dcTractionControl2 ?? tel.dcTractionControl2 ?? null;
+                    let tcDisplay = '--';
+                    if (rawTc1 !== null && rawTc1 !== undefined && Number.isFinite(Number(rawTc1))) {
+                        const t1 = Math.round(Number(rawTc1));
+                        tcDisplay = (rawTc2 !== null && rawTc2 !== undefined && Number.isFinite(Number(rawTc2)))
+                            ? `${t1} / ${Math.round(Number(rawTc2))}`
+                            : String(t1);
+                    }
+                    const rawAbsSetting = liveInCar.dcABS ?? tel.dcABS ?? null;
+                    const absSettingDisplay = (rawAbsSetting !== null && rawAbsSetting !== undefined && Number.isFinite(Number(rawAbsSetting)))
+                        ? (Number(rawAbsSetting) === 0 ? 'OFF' : String(Math.round(Number(rawAbsSetting))))
+                        : '--';
+
+                    // Accumulate trace history directly from live measured pedal values
                     if (!traceHistory[mid]) {
                         traceHistory[mid] = [];
                     }
                     const history = traceHistory[mid];
                     if (history.length === 0 || tel.timestamp !== history[history.length - 1].telTimestamp) {
-                        const prevPoint = history.length > 0 ? history[history.length - 1] : null;
-                        const smoothT = prevPoint ? prevPoint.throttle + 0.35 * (throttleVal - prevPoint.throttle) : throttleVal;
-                        const smoothB = prevPoint ? prevPoint.brake + 0.35 * (brakeVal - prevPoint.brake) : brakeVal;
-                        
                         history.push({
-                            throttle: smoothT,
-                            brake: smoothB,
+                            throttle: throttleVal,
+                            brake: brakeVal,
                             steering: steerAngleRaw,
                             abs: absActive,
                             timestamp: Date.now(),
@@ -2573,7 +2595,7 @@
                                             <div class="pedal-bar-wrapper">
                                                 <div class="pedal-label" style="display: flex; justify-content: space-between; font-size: 0.7rem; margin-bottom: 3px;">
                                                     <span style="font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Throttle</span>
-                                                    <span style="color: #34d399; font-weight: 900; font-family: monospace;">${throttleVal}%</span>
+                                                    <span style="color: #34d399; font-weight: 900; font-family: monospace;">${throttleDisplay}%</span>
                                                 </div>
                                                 <div class="pedal-bar-bg" style="height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden;">
                                                     <div class="pedal-bar-fill throttle-fill" style="width: ${throttleVal}%; height: 100%; background: linear-gradient(90deg, #059669, #34d399); transition: width 0.08s linear;"></div>
@@ -2585,7 +2607,7 @@
                                                         Brake
                                                         ${absActive ? `<span style="font-size:0.55rem; font-weight:900; color:#fff; background:#dc2626; border-radius:3px; padding:1px 4px; letter-spacing:1px; animation:abs-flash 0.3s steps(1) infinite;">ABS</span>` : ''}
                                                     </span>
-                                                    <span style="color: #f87171; font-weight: 900; font-family: monospace;">${brakeVal}%</span>
+                                                    <span style="color: #f87171; font-weight: 900; font-family: monospace;">${brakeDisplay}%</span>
                                                 </div>
                                                 <div class="pedal-bar-bg" style="height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden;">
                                                     <div class="pedal-bar-fill brake-fill" style="width: ${brakeVal}%; height: 100%; background: linear-gradient(90deg, #b91c1c, #f87171); ${absActive ? 'animation:abs-bar-flash 0.3s steps(1) infinite;' : ''} transition: width 0.08s linear;"></div>
@@ -2646,6 +2668,20 @@
                                             <div class="engine-vital-tile ${oilPressState}" id="eng-oilp-tile-${escapeHtml(mid)}">
                                                 <span class="engine-vital-label">Oil Pressure</span>
                                                 <span class="engine-vital-val" id="eng-oilp-${escapeHtml(mid)}">${oilPress}</span>
+                                            </div>
+                                        </div>
+                                        <div class="engine-vitals-grid" style="margin-top: 0.5rem;">
+                                            <div class="engine-vital-tile" id="eng-bb-tile-${escapeHtml(mid)}">
+                                                <span class="engine-vital-label">Brake Bias</span>
+                                                <span class="engine-vital-val" id="eng-bb-${escapeHtml(mid)}">${escapeHtml(bbDisplay)}</span>
+                                            </div>
+                                            <div class="engine-vital-tile" id="eng-tc-tile-${escapeHtml(mid)}">
+                                                <span class="engine-vital-label">TC Setting</span>
+                                                <span class="engine-vital-val" id="eng-tc-${escapeHtml(mid)}">${escapeHtml(tcDisplay)}</span>
+                                            </div>
+                                            <div class="engine-vital-tile ${absActive ? 'is-warn' : ''}" id="eng-abs-tile-${escapeHtml(mid)}">
+                                                <span class="engine-vital-label">ABS Setting</span>
+                                                <span class="engine-vital-val" id="eng-abs-${escapeHtml(mid)}">${escapeHtml(absSettingDisplay)}${absActive ? ' (ACT)' : ''}</span>
                                             </div>
                                         </div>
                                     </div>

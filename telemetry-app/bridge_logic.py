@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.11"
+BRIDGE_VERSION = "2.3.12"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -2203,7 +2203,26 @@ class TelemetryBridge:
             and self._cached_car_setup is not None
             and (now - getattr(self, "_cached_car_setup_ts", 0)) < 2.0
         ):
-            return self._cached_car_setup
+            cached = dict(self._cached_car_setup)
+            cached['liveInCar'] = {
+                'dcBrakeBias': self.get_safe('dcBrakeBias', None),
+                'dcAntiRollFront': self.get_safe('dcAntiRollFront', None),
+                'dcAntiRollRear': self.get_safe('dcAntiRollRear', None),
+                'dcABS': self.get_safe('dcABS', None),
+                'dcTractionControl': self.get_safe('dcTractionControl', None),
+                'dcTractionControl2': self.get_safe('dcTractionControl2', None),
+                'dcWingSetting': self.get_safe('dcWingSetting', None),
+                'LFcoldPressure': round(self.get_safe('LFcoldPressure', 0), 1),
+                'RFcoldPressure': round(self.get_safe('RFcoldPressure', 0), 1),
+                'LRcoldPressure': round(self.get_safe('LRcoldPressure', 0), 1),
+                'RRcoldPressure': round(self.get_safe('RRcoldPressure', 0), 1),
+                'LFrideHeight': round(self.get_safe('LFrideHeight', 0) * 1000, 1) if self.get_safe('LFrideHeight', 0) < 1.0 else round(self.get_safe('LFrideHeight', 0), 1),
+                'RFrideHeight': round(self.get_safe('RFrideHeight', 0) * 1000, 1) if self.get_safe('RFrideHeight', 0) < 1.0 else round(self.get_safe('RFrideHeight', 0), 1),
+                'LRrideHeight': round(self.get_safe('LRrideHeight', 0) * 1000, 1) if self.get_safe('LRrideHeight', 0) < 1.0 else round(self.get_safe('LRrideHeight', 0), 1),
+                'RRrideHeight': round(self.get_safe('RRrideHeight', 0) * 1000, 1) if self.get_safe('RRrideHeight', 0) < 1.0 else round(self.get_safe('RRrideHeight', 0), 1),
+                'FuelLevel': round(self.get_safe('FuelLevel', 0), 2),
+            }
+            return cached
 
         if not self.ir.is_connected:
             return None
@@ -2257,6 +2276,7 @@ class TelemetryBridge:
                 'dcAntiRollRear': self.get_safe('dcAntiRollRear', None),
                 'dcABS': self.get_safe('dcABS', None),
                 'dcTractionControl': self.get_safe('dcTractionControl', None),
+                'dcTractionControl2': self.get_safe('dcTractionControl2', None),
                 'dcWingSetting': self.get_safe('dcWingSetting', None),
                 'LFcoldPressure': round(self.get_safe('LFcoldPressure', 0), 1),
                 'RFcoldPressure': round(self.get_safe('RFcoldPressure', 0), 1),
@@ -3000,26 +3020,29 @@ class TelemetryBridge:
 
             self._loop_stage = "get_telemetry:accum_lock"
             with self.accum_lock:
-                if self.accum_throttle:
-                    current_throttle = sum(self.accum_throttle) / len(self.accum_throttle)
-                    current_brake = sum(self.accum_brake) / len(self.accum_brake)
-                    if consume:
-                        self.accum_throttle = []
-                        self.accum_brake = []
-                else:
-                    current_throttle = self.get_safe('Throttle', 0.0)
-                    current_brake = self.get_safe('BrakeRaw', 0.0) or self.get_safe('Brake', 0.0)
+                if consume:
+                    self.accum_throttle = []
+                    self.accum_brake = []
+
+            raw_thr = self.get_safe('Throttle', None)
+            raw_brk_applied = self.get_safe('Brake', None)
+            raw_brk_pedal = self.get_safe('BrakeRaw', None)
+            current_throttle = float(raw_thr) if raw_thr is not None else 0.0
+            current_brake = float(raw_brk_applied) if raw_brk_applied is not None else (float(raw_brk_pedal) if raw_brk_pedal is not None else 0.0)
+            current_brake_raw = float(raw_brk_pedal) if raw_brk_pedal is not None else current_brake
 
             # Pedals
             if not is_spectating and is_player_on_track:
-                target_throttle = int(current_throttle * 100)
-                target_brake = int(current_brake * 100)
-                target_brake_applied = int(self.get_safe('Brake', 0) * 100)
+                target_throttle = round(max(0.0, min(100.0, current_throttle * 100.0)), 1)
+                target_brake = round(max(0.0, min(100.0, current_brake * 100.0)), 1)
+                target_brake_applied = target_brake
+                target_brake_raw = round(max(0.0, min(100.0, current_brake_raw * 100.0)), 1)
                 target_abs = is_abs
             else:
-                target_throttle = 0
-                target_brake = 0
-                target_brake_applied = 0
+                target_throttle = 0.0
+                target_brake = 0.0
+                target_brake_applied = 0.0
+                target_brake_raw = 0.0
                 target_abs = False
 
             telemetry_source = 'LOCAL_DRIVING' if (not is_spectating and is_player_on_track) else ('LOCAL_SPOTTING' if fuel_data_valid else 'LIMITED_DATA')
@@ -3031,6 +3054,7 @@ class TelemetryBridge:
                 'throttle': target_throttle,
                 'brake': target_brake,
                 'brake_applied': target_brake_applied,
+                'brake_raw': target_brake_raw,
                 'fuel': target_fuel,
                 'fuel_capacity': fuel_capacity,
                 'fuel_pct': target_fuel_pct,
