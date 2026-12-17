@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.4.0"
+BRIDGE_VERSION = "2.4.1"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
@@ -1497,46 +1497,89 @@ class TelemetryBridge:
 
     # --- Dynamic Telemetry Channel Routing from Firestore ---
     def sync_telemetry_routing(self):
-        """Checks Firestore settings/telemetry_routing and dynamically sets destination teamId."""
+        """Checks settings/telemetry_routing (Supabase or Firestore) and dynamically sets destination teamId."""
         if not self._cloud_network_allowed():
             return
         try:
-            proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
-            url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/settings/telemetry_routing"
-            req = urllib.request.Request(url, headers={'User-Agent': f'GRiDUP-Bridge/{BRIDGE_VERSION}'})
-            with urllib.request.urlopen(req, timeout=3.0) as res:
-                if res.status == 200:
+            driver_name_clean = (self.config.get('driverName') or '').strip().lower()
+            target_team = None
+            target_team_name = None
+            route_reason = None
+
+            if self._is_supabase_backend():
+                ok, status, res_data = self._supabase_request(
+                    "GET",
+                    "/rest/v1/settings?id=eq.telemetry_routing&select=data",
+                    timeout=3.0,
+                )
+                if not ok or not isinstance(res_data, list) or not res_data:
+                    return
+                row_data = res_data[0].get("data") if isinstance(res_data[0], dict) else None
+                if not isinstance(row_data, dict):
+                    return
+
+                manual_overrides = row_data.get("manualOverrides") or {}
+                if isinstance(manual_overrides, dict) and driver_name_clean in manual_overrides:
+                    entry = manual_overrides.get(driver_name_clean) or {}
+                    target_team = self._normalize_team_id(entry.get("teamId") or "solo")
+                    target_team_name = str(entry.get("teamName") or target_team)
+                    evt_lbl = str(entry.get("eventLabel") or "").strip()
+                    route_reason = f"MANUAL OVERRIDE{f' ({evt_lbl})' if evt_lbl else ''}"
+                else:
+                    mode = str(row_data.get("mode") or "solo")
+                    active_event = str(row_data.get("activeEventName") or "")
+                    active_event_id = str(row_data.get("activeEventId") or "")
+                    drivers_map = row_data.get("driversMap") or {}
+                    if mode == "event" and active_event_id and isinstance(drivers_map, dict) and driver_name_clean in drivers_map:
+                        entry = drivers_map.get(driver_name_clean) or {}
+                        target_team = self._normalize_team_id(entry.get("teamId") or "solo")
+                        target_team_name = str(entry.get("teamName") or target_team)
+                        route_reason = f"EVENT '{active_event or active_event_id}'"
+                    else:
+                        target_team = "solo"
+                        target_team_name = "Solo / Practice"
+                        route_reason = "STANDBY"
+            else:
+                proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
+                url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/settings/telemetry_routing"
+                req = urllib.request.Request(url, headers={'User-Agent': f'GRiDUP-Bridge/{BRIDGE_VERSION}'})
+                with urllib.request.urlopen(req, timeout=3.0) as res:
+                    if res.status != 200:
+                        return
                     raw = json.loads(res.read().decode('utf-8'))
                     fields = raw.get('fields', {})
-                    mode = fields.get('mode', {}).get('stringValue', 'solo')
-                    active_event = fields.get('activeEventName', {}).get('stringValue', '')
-                    active_event_id = fields.get('activeEventId', {}).get('stringValue', '')
-
-                    if mode == 'event' and active_event_id:
-                        drivers_map_val = fields.get('driversMap', {}).get('mapValue', {}).get('fields', {})
-                        driver_name_clean = (self.config.get('driverName') or '').strip().lower()
-
-                        if driver_name_clean in drivers_map_val:
-                            entry = drivers_map_val[driver_name_clean].get('mapValue', {}).get('fields', {})
-                            target_team = self._normalize_team_id(entry.get('teamId', {}).get('stringValue', 'solo'))
-                            target_team_name = entry.get('teamName', {}).get('stringValue', target_team)
-
-                            if self.config.get('teamId') != target_team:
-                                self.config['teamId'] = target_team
-                                self.save_config()
-                                self.log(f"[EVENT ROUTE ACTIVE] Switched to: {target_team_name} ({target_team}) for '{active_event}'")
-                                if self.status_callback:
-                                    self.status_callback("route", {"teamId": target_team, "teamName": target_team_name, "event": active_event})
-                        else:
-                            if self.config.get('teamId') != 'solo':
-                                self.config['teamId'] = 'solo'
-                                self.save_config()
-                                self.log(f"[STANDBY] '{self.config.get('driverName')}' not in '{active_event}' lineup -> Practice / Solo")
+                    manual_map = fields.get('manualOverrides', {}).get('mapValue', {}).get('fields', {})
+                    if driver_name_clean in manual_map:
+                        entry = manual_map[driver_name_clean].get('mapValue', {}).get('fields', {})
+                        target_team = self._normalize_team_id(entry.get('teamId', {}).get('stringValue', 'solo'))
+                        target_team_name = entry.get('teamName', {}).get('stringValue', target_team)
+                        route_reason = "MANUAL OVERRIDE"
                     else:
-                        if self.config.get('teamId') != 'solo':
-                            self.config['teamId'] = 'solo'
-                            self.save_config()
-                            self.log("[STANDBY] No active race event -> routed to Practice / Solo")
+                        mode = fields.get('mode', {}).get('stringValue', 'solo')
+                        active_event = fields.get('activeEventName', {}).get('stringValue', '')
+                        active_event_id = fields.get('activeEventId', {}).get('stringValue', '')
+                        if mode == 'event' and active_event_id:
+                            drivers_map_val = fields.get('driversMap', {}).get('mapValue', {}).get('fields', {})
+                            if driver_name_clean in drivers_map_val:
+                                entry = drivers_map_val[driver_name_clean].get('mapValue', {}).get('fields', {})
+                                target_team = self._normalize_team_id(entry.get('teamId', {}).get('stringValue', 'solo'))
+                                target_team_name = entry.get('teamName', {}).get('stringValue', target_team)
+                                route_reason = f"EVENT '{active_event}'"
+                            else:
+                                target_team = 'solo'
+                                target_team_name = 'Solo / Practice'
+                                route_reason = "STANDBY"
+                        else:
+                            target_team = 'solo'
+                            target_team_name = 'Solo / Practice'
+                            route_reason = "STANDBY"
+
+            if target_team and self.config.get('teamId') != target_team:
+                self.config['teamId'] = target_team
+                self.save_config()
+                self.log(f"[{route_reason}] Switched telemetry route to: {target_team_name} ({target_team})")
+                if self.status_callback:
+                    self.status_callback("route", {"teamId": target_team, "teamName": target_team_name, "event": route_reason})
         except Exception:
             pass
 
