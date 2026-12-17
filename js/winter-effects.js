@@ -67,17 +67,22 @@
     }
 
     function createFlake(w, h, randomY) {
-        const colors = ['rgba(248, 250, 252,', 'rgba(226, 232, 240,', 'rgba(203, 213, 225,'];
+        const colors = ['rgba(248, 250, 252,', 'rgba(226, 232, 240,', 'rgba(241, 245, 249,'];
+        const isLarge = Math.random() < 0.35;
+        const r = isLarge ? (3.0 + Math.random() * 1.8) : (1.8 + Math.random() * 1.2);
         return {
             x: Math.random() * w,
-            y: randomY ? Math.random() * h : -6 - Math.random() * 20,
-            r: 0.9 + Math.random() * 1.7,
-            vy: 18 + Math.random() * 28,
-            vx: -6 + Math.random() * 12,
-            swayAmp: 6 + Math.random() * 12,
+            y: randomY ? Math.random() * h : -10 - Math.random() * 20,
+            r,
+            isCrystal: isLarge && Math.random() < 0.55,
+            rot: Math.random() * Math.PI * 2,
+            rotSpeed: (-0.4 + Math.random() * 0.8),
+            vy: isLarge ? (24 + Math.random() * 26) : (16 + Math.random() * 20),
+            vx: -7 + Math.random() * 14,
+            swayAmp: 7 + Math.random() * 14,
             swayFreq: 0.4 + Math.random() * 0.7,
             phase: Math.random() * Math.PI * 2,
-            alpha: 0.16 + Math.random() * 0.36,
+            alpha: isLarge ? (0.42 + Math.random() * 0.30) : (0.28 + Math.random() * 0.32),
             colorPrefix: colors[Math.floor(Math.random() * colors.length)],
         };
     }
@@ -126,17 +131,39 @@
             f.x += f.vx * dt + sway;
             f.y += f.vy * dt;
 
-            if (f.y > h + 8) {
-                f.y = -8;
+            if (f.y > h + 10) {
+                f.y = -10;
                 f.x = Math.random() * w;
             }
-            if (f.x < -10) f.x = w + 10;
-            else if (f.x > w + 10) f.x = -10;
+            if (f.x < -12) f.x = w + 12;
+            else if (f.x > w + 12) f.x = -12;
 
-            ctx.beginPath();
-            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-            ctx.fillStyle = `${f.colorPrefix}${f.alpha.toFixed(2)})`;
-            ctx.fill();
+            const colorStr = `${f.colorPrefix}${f.alpha.toFixed(2)})`;
+            if (f.isCrystal) {
+                f.rot += f.rotSpeed * dt;
+                ctx.save();
+                ctx.translate(f.x, f.y);
+                ctx.rotate(f.rot);
+                ctx.strokeStyle = colorStr;
+                ctx.lineWidth = 1.05;
+                ctx.lineCap = 'round';
+                const arm = f.r * 1.25;
+                for (let k = 0; k < 3; k++) {
+                    const ang = (k * Math.PI) / 3;
+                    const dx = Math.cos(ang) * arm;
+                    const dy = Math.sin(ang) * arm;
+                    ctx.beginPath();
+                    ctx.moveTo(-dx, -dy);
+                    ctx.lineTo(dx, dy);
+                    ctx.stroke();
+                }
+                ctx.restore();
+            } else {
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = colorStr;
+                ctx.fill();
+            }
         }
 
         state.rafId = global.requestAnimationFrame(stepSnow);
