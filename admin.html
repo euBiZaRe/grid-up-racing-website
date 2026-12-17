@@ -4515,6 +4515,69 @@ body.meeting-mode-active .btn-summary-confirm {
 
             <!-- Telemetry Teams Management Tab -->
             <div id="section-telemetry-teams" class="tab-content" style="display: none;">
+                <!-- Driver Telemetry Routing Panel -->
+                <div class="glass" style="padding: 2rem; margin-bottom: 2rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
+                        <div>
+                            <h3 style="color: #c084fc; font-size: 1.2rem; margin-bottom: 0.25rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px;">Driver Telemetry Routing</h3>
+                            <p style="color: var(--text-muted); font-size: 0.8rem; margin: 0;">Manually route any driver's desktop Telemetry Recorder to a specific team for endurance events, practice, or testing.</p>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <span id="telemetry-routing-mode-badge" class="status-badge" style="background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.25);">STANDBY (SOLO)</span>
+                            <button type="button" onclick="loadTelemetryRoutingAdmin()" class="btn btn-outline" style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; padding: 0.4rem 0.8rem;">
+                                <i class="fas fa-sync-alt"></i> Refresh Routes
+                            </button>
+                        </div>
+                    </div>
+
+                    <form id="manual-route-form" onsubmit="handleSaveManualTelemetryRoute(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; align-items: end; margin-bottom: 1.5rem;">
+                        <div>
+                            <label style="display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 0.5rem; font-weight: 700;">Driver</label>
+                            <input type="text" id="route-driver-input" list="route-driver-datalist" placeholder="Select or type driver name" required style="width: 100%; background: rgba(0,0,0,0.5); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.6rem 0.8rem; color: #fff; font-size: 0.85rem;">
+                            <datalist id="route-driver-datalist"></datalist>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 0.5rem; font-weight: 700;">Target Telemetry Team</label>
+                            <select id="route-team-select" required style="width: 100%; background: rgba(0,0,0,0.5); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.6rem 0.8rem; color: #fff; font-size: 0.85rem;">
+                                <option value="solo">Solo / Practice (solo)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); margin-bottom: 0.5rem; font-weight: 700;">Event / Note (Optional)</label>
+                            <input type="text" id="route-event-input" placeholder="e.g. Daytona 24h / Test" style="width: 100%; background: rgba(0,0,0,0.5); border: 1px solid var(--glass-border); border-radius: 8px; padding: 0.6rem 0.8rem; color: #fff; font-size: 0.85rem;">
+                        </div>
+                        <div>
+                            <button type="submit" class="btn btn-primary" style="width: 100%; height: 42px; font-weight: 700; letter-spacing: 0.5px;">ASSIGN DRIVER ROUTE</button>
+                        </div>
+                    </form>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 8px;">
+                        <h4 style="color: var(--text-main); font-size: 0.95rem; margin: 0; font-weight: 700;">Active Driver Telemetry Routes</h4>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <span id="telemetry-routes-count" style="font-size: 0.8rem; color: var(--text-muted); font-weight: 700;">0 Routes</span>
+                            <button type="button" id="btn-clear-manual-routes" onclick="clearAllManualTelemetryRoutes()" class="btn btn-outline" style="display: none; font-size: 0.7rem; padding: 0.3rem 0.65rem; border-color: #ef4444; color: #f87171;">Clear All Manual</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="claims-table">
+                            <thead>
+                                <tr>
+                                    <th>Driver</th>
+                                    <th>Target Team</th>
+                                    <th>Source</th>
+                                    <th>Event / Note</th>
+                                    <th style="text-align: right;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="telemetry-routes-list">
+                                <tr>
+                                    <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Loading driver routes...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
                 <!-- Add New Team Form -->
                 <div class="glass" style="padding: 2rem; margin-bottom: 2rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 1rem;">
@@ -13257,9 +13320,219 @@ body.meeting-mode-active .btn-summary-confirm {
                 if (window.lucide && typeof lucide.createIcons === 'function') {
                     lucide.createIcons();
                 }
+                window._adminTelemetryTeamsCache = teams;
+                loadTelemetryRoutingAdmin();
             } catch (err) {
                 console.error("Failed to load telemetry teams:", err);
                 list.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #ef4444; padding: 2rem;">Error: ${err.message}</td></tr>`;
+                loadTelemetryRoutingAdmin();
+            }
+        }
+
+        async function loadTelemetryRoutingAdmin() {
+            const list = document.getElementById('telemetry-routes-list');
+            const countEl = document.getElementById('telemetry-routes-count');
+            const modeBadge = document.getElementById('telemetry-routing-mode-badge');
+            const clearBtn = document.getElementById('btn-clear-manual-routes');
+            const teamSelect = document.getElementById('route-team-select');
+            const driverDatalist = document.getElementById('route-driver-datalist');
+            if (!list) return;
+
+            // Populate Target Team dropdown from cached meta_teams
+            if (teamSelect) {
+                const prevVal = teamSelect.value;
+                const teams = Array.isArray(window._adminTelemetryTeamsCache) ? window._adminTelemetryTeamsCache : [];
+                teamSelect.innerHTML = '<option value="solo">Solo / Practice (solo)</option>';
+                teams.forEach(t => {
+                    if (!t || !t.id || t.id === 'solo') return;
+                    const opt = document.createElement('option');
+                    opt.value = t.id;
+                    opt.textContent = `${t.name} (${t.id})${t.enabled === false ? ' [Disabled]' : ''}`;
+                    opt.dataset.teamName = t.name;
+                    teamSelect.appendChild(opt);
+                });
+                if (prevVal) teamSelect.value = prevVal;
+            }
+
+            // Populate Driver datalist from public.drivers
+            if (driverDatalist && driverDatalist.options.length === 0 && typeof db !== 'undefined') {
+                try {
+                    const dSnap = await db.collection('drivers').get();
+                    const names = [];
+                    dSnap.forEach(doc => {
+                        const nm = doc.data() && doc.data().name ? String(doc.data().name).trim() : '';
+                        if (nm && !names.includes(nm)) names.push(nm);
+                    });
+                    names.sort((a, b) => a.localeCompare(b));
+                    driverDatalist.innerHTML = '';
+                    names.forEach(nm => {
+                        const opt = document.createElement('option');
+                        opt.value = nm;
+                        driverDatalist.appendChild(opt);
+                    });
+                } catch (e) {
+                    console.warn("Could not load drivers for routing dropdown:", e);
+                }
+            }
+
+            try {
+                const doc = await db.collection('settings').doc('telemetry_routing').get();
+                const state = doc.exists ? (doc.data() || {}) : {};
+                window._telemetryRoutingState = state;
+                if (typeof updateTelemetryBroadcastUI === 'function') updateTelemetryBroadcastUI();
+
+                const manualOverrides = (state.manualOverrides && typeof state.manualOverrides === 'object') ? state.manualOverrides : {};
+                const eventDrivers = (state.mode === 'event' && state.driversMap && typeof state.driversMap === 'object') ? state.driversMap : {};
+
+                const manualKeys = Object.keys(manualOverrides);
+                const eventKeys = Object.keys(eventDrivers);
+
+                if (modeBadge) {
+                    if (manualKeys.length > 0 && state.mode === 'event') {
+                        modeBadge.textContent = `EVENT (${state.activeEventName || state.activeEventId}) + ${manualKeys.length} MANUAL`;
+                        modeBadge.style.background = 'rgba(0, 255, 136, 0.14)';
+                        modeBadge.style.color = '#34d399';
+                        modeBadge.style.borderColor = 'rgba(52, 211, 153, 0.35)';
+                    } else if (state.mode === 'event') {
+                        modeBadge.textContent = `EVENT ACTIVE: ${state.activeEventName || state.activeEventId || 'Event'}`;
+                        modeBadge.style.background = 'rgba(0, 255, 136, 0.14)';
+                        modeBadge.style.color = '#34d399';
+                        modeBadge.style.borderColor = 'rgba(52, 211, 153, 0.35)';
+                    } else if (manualKeys.length > 0) {
+                        modeBadge.textContent = `MANUAL ROUTING (${manualKeys.length} OVERRIDES)`;
+                        modeBadge.style.background = 'rgba(168, 85, 247, 0.16)';
+                        modeBadge.style.color = '#c084fc';
+                        modeBadge.style.borderColor = 'rgba(192, 132, 252, 0.35)';
+                    } else {
+                        modeBadge.textContent = 'STANDBY (SOLO)';
+                        modeBadge.style.background = 'rgba(148, 163, 184, 0.12)';
+                        modeBadge.style.color = '#94a3b8';
+                        modeBadge.style.borderColor = 'rgba(148, 163, 184, 0.25)';
+                    }
+                }
+
+                if (clearBtn) {
+                    clearBtn.style.display = manualKeys.length > 0 ? 'inline-flex' : 'none';
+                }
+
+                const totalCount = manualKeys.length + eventKeys.filter(k => !manualOverrides[k]).length;
+                if (countEl) countEl.textContent = `${totalCount} Route${totalCount === 1 ? '' : 's'}`;
+
+                if (totalCount === 0) {
+                    list.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No manual overrides or active event routes. All recorders default to Solo / Practice.</td></tr>';
+                    return;
+                }
+
+                list.innerHTML = '';
+
+                manualKeys.sort().forEach(key => {
+                    const item = manualOverrides[key] || {};
+                    const tr = document.createElement('tr');
+                    const displayDriver = item.driverName || key;
+                    const teamLabel = item.teamName ? `${item.teamName} (${item.teamId})` : (item.teamId || 'solo');
+                    const noteLabel = item.eventLabel || '—';
+                    tr.innerHTML = `
+                        <td style="font-weight: 700; color: #fff;">${typeof escapeHtml === 'function' ? escapeHtml(displayDriver) : displayDriver}</td>
+                        <td><strong style="font-family: monospace; color: var(--primary);">${typeof escapeHtml === 'function' ? escapeHtml(teamLabel) : teamLabel}</strong></td>
+                        <td><span class="status-badge" style="background: rgba(168, 85, 247, 0.16); color: #c084fc; border: 1px solid rgba(192, 132, 252, 0.35);">MANUAL OVERRIDE</span></td>
+                        <td style="color: var(--text-muted); font-size: 0.82rem;">${typeof escapeHtml === 'function' ? escapeHtml(noteLabel) : noteLabel}</td>
+                        <td style="text-align: right;">
+                            <button type="button" class="btn btn-outline btn-remove-route" style="font-size: 0.7rem; padding: 0.3rem 0.65rem; border-color: #ef4444; color: #f87171;">Remove</button>
+                        </td>
+                    `;
+                    tr.querySelector('.btn-remove-route').addEventListener('click', () => removeManualTelemetryRoute(key));
+                    list.appendChild(tr);
+                });
+
+                eventKeys.sort().forEach(key => {
+                    if (manualOverrides[key]) return;
+                    const item = eventDrivers[key] || {};
+                    const tr = document.createElement('tr');
+                    const teamLabel = item.teamName ? `${item.teamName} (${item.teamId})` : (item.teamId || 'solo');
+                    const noteLabel = state.activeEventName || state.activeEventId || 'Event Lineup';
+                    tr.innerHTML = `
+                        <td style="font-weight: 700; color: #fff;">${typeof escapeHtml === 'function' ? escapeHtml(key) : key}</td>
+                        <td><strong style="font-family: monospace; color: #34d399;">${typeof escapeHtml === 'function' ? escapeHtml(teamLabel) : teamLabel}</strong></td>
+                        <td><span class="status-badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3);">EVENT LINEUP</span></td>
+                        <td style="color: var(--text-muted); font-size: 0.82rem;">${typeof escapeHtml === 'function' ? escapeHtml(noteLabel) : noteLabel}</td>
+                        <td style="text-align: right; color: var(--text-muted); font-size: 0.72rem;">Managed in Team Builder</td>
+                    `;
+                    list.appendChild(tr);
+                });
+            } catch (err) {
+                console.error("Failed to load telemetry routing:", err);
+                list.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #ef4444; padding: 1.5rem;">Error loading routes: ${err.message}</td></tr>`;
+            }
+        }
+
+        async function handleSaveManualTelemetryRoute(event) {
+            event.preventDefault();
+            const driverInput = document.getElementById('route-driver-input');
+            const teamSelect = document.getElementById('route-team-select');
+            const eventInput = document.getElementById('route-event-input');
+
+            const driverName = driverInput ? driverInput.value.trim() : '';
+            const teamId = teamSelect ? teamSelect.value.trim() : '';
+            const selectedOpt = (teamSelect && teamSelect.selectedOptions && teamSelect.selectedOptions[0]) ? teamSelect.selectedOptions[0] : null;
+            const teamName = (selectedOpt && selectedOpt.dataset && selectedOpt.dataset.teamName) ? selectedOpt.dataset.teamName : (teamId === 'solo' ? 'Solo / Practice' : teamId);
+            const eventLabel = eventInput ? eventInput.value.trim() : '';
+
+            if (!driverName || !teamId) return;
+
+            try {
+                const doc = await db.collection('settings').doc('telemetry_routing').get();
+                const current = doc.exists ? (doc.data() || {}) : {};
+                const manualOverrides = Object.assign({}, (current.manualOverrides && typeof current.manualOverrides === 'object') ? current.manualOverrides : {});
+                manualOverrides[driverName.toLowerCase()] = {
+                    driverName: driverName,
+                    teamId: teamId,
+                    teamName: teamName,
+                    eventLabel: eventLabel,
+                    updatedAt: new Date().toISOString(),
+                    updatedBy: (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : 'admin'
+                };
+                await db.collection('settings').doc('telemetry_routing').set({
+                    manualOverrides: manualOverrides,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedBy: (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : 'admin'
+                }, { merge: true });
+
+                if (driverInput) driverInput.value = '';
+                if (eventInput) eventInput.value = '';
+                await loadTelemetryRoutingAdmin();
+            } catch (err) {
+                alert("Failed to save driver route: " + err.message);
+            }
+        }
+
+        async function removeManualTelemetryRoute(driverKey) {
+            try {
+                const doc = await db.collection('settings').doc('telemetry_routing').get();
+                const current = doc.exists ? (doc.data() || {}) : {};
+                const manualOverrides = Object.assign({}, (current.manualOverrides && typeof current.manualOverrides === 'object') ? current.manualOverrides : {});
+                delete manualOverrides[driverKey];
+                await db.collection('settings').doc('telemetry_routing').set({
+                    manualOverrides: manualOverrides,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedBy: (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : 'admin'
+                }, { merge: true });
+                await loadTelemetryRoutingAdmin();
+            } catch (err) {
+                alert("Failed to remove driver route: " + err.message);
+            }
+        }
+
+        async function clearAllManualTelemetryRoutes() {
+            if (!confirm("Remove all manual driver telemetry overrides?")) return;
+            try {
+                await db.collection('settings').doc('telemetry_routing').set({
+                    manualOverrides: {},
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedBy: (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : 'admin'
+                }, { merge: true });
+                await loadTelemetryRoutingAdmin();
+            } catch (err) {
+                alert("Failed to clear manual routes: " + err.message);
             }
         }
 
