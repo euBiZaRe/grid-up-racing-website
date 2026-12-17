@@ -9,7 +9,7 @@
     try {
         const cached = JSON.parse(localStorage.getItem('gridup_auth_cache') || '{}');
         const uid = cached.user ? cached.user.uid : null;
-        const admins = ['B0t4f4nqqpZIQKpT8Ed97xka5gM2', '8nojtKUFKUUKDFFpnU6EdueLhkN2', 'uYUa2WYZ5TPg98vle6jQzzrItR53', '2TfuhZVILNQerQK95YL1304jYp83'];
+        const admins = ['3b52d492-e7ee-4302-9b0f-d86006f0c8cb', 'B0t4f4nqqpZIQKpT8Ed97xka5gM2', '8nojtKUFKUUKDFFpnU6EdueLhkN2', 'uYUa2WYZ5TPg98vle6jQzzrItR53', '2TfuhZVILNQerQK95YL1304jYp83'];
         if (uid && admins.includes(uid)) return;
     } catch(_) {}
 
@@ -53,6 +53,7 @@ if (typeof firebase !== 'undefined') {
 // Hardcoded Verified Admin UIDs failsafe (guarantees access even if Firestore rules or network restricts settings/admins)
 const MASTER_ADMIN = 'B0t4f4nqqpZIQKpT8Ed97xka5gM2'; // Matty Roberts (Protected Master)
 const KNOWN_ADMIN_UIDS = Object.freeze([
+    '3b52d492-e7ee-4302-9b0f-d86006f0c8cb', // Matty Roberts (Supabase Master)
     'B0t4f4nqqpZIQKpT8Ed97xka5gM2', // Matty Roberts (Master)
     'uYUa2WYZ5TPg98vle6jQzzrItR53', // Andrew Fabian (Team Admin)
     '8nojtKUFKUUKDFFpnU6EdueLhkN2', // Martyn Cook (Team Admin)
