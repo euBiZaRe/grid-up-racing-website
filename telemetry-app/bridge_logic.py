@@ -104,6 +104,8 @@ def dpapi_decrypt(stored_value):
 BRIDGE_VERSION = "2.3.14"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
+SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
+SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im13a3BzdGt4bGpyZXpveXFxeWpzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1MDg5NTAsImV4cCI6MjExMzA4NDk1MH0.g2TzL_SqIDZfshtt8DwnWMLQ5aomCT9xhVNa33pcMa8"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
 PROD_RTDB_HOSTS = {
     "grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app",
@@ -976,6 +978,77 @@ class TelemetryBridge:
             except Exception:
                 pass
 
+    def _is_supabase_backend(self):
+        return (
+            self.config.get("backend") == "supabase"
+            or bool(self.config.get("supabaseUrl"))
+            or bool(self.config.get("supabaseRefreshToken"))
+        )
+
+    def _supabase_url(self):
+        return str(self.config.get("supabaseUrl") or SUPABASE_URL).strip().rstrip("/")
+
+    def _supabase_key(self):
+        return str(self.config.get("supabaseAnonKey") or SUPABASE_ANON_KEY).strip()
+
+    def _supabase_request(self, method, path, body_obj=None, extra_headers=None, timeout=3.0):
+        tok = self.ensure_id_token()
+        url = f"{self._supabase_url()}{path}"
+        headers = {
+            "apikey": self._supabase_key(),
+            "Content-Type": "application/json",
+        }
+        if tok:
+            headers["Authorization"] = f"Bearer {tok}"
+        if extra_headers:
+            headers.update(extra_headers)
+        data_bytes = json.dumps(body_obj).encode("utf-8") if body_obj is not None else None
+        req = urllib.request.Request(url, data=data_bytes, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as res:
+                raw = res.read()
+                return True, res.status, (json.loads(raw.decode("utf-8")) if raw else None)
+        except urllib.error.HTTPError as he:
+            if he.code == 401 and tok:
+                new_tok = self.ensure_id_token(force_refresh=True)
+                if new_tok and new_tok != tok:
+                    headers["Authorization"] = f"Bearer {new_tok}"
+                    req2 = urllib.request.Request(url, data=data_bytes, headers=headers, method=method)
+                    try:
+                        with urllib.request.urlopen(req2, timeout=timeout) as res2:
+                            raw2 = res2.read()
+                            return True, res2.status, (json.loads(raw2.decode("utf-8")) if raw2 else None)
+                    except Exception:
+                        pass
+            self.log(f"[Supabase] HTTP {he.code} on {method} {path}")
+            return False, he.code, None
+        except Exception as e:
+            self.log(f"[Supabase] Error on {method} {path}: {type(e).__name__}")
+            return False, 0, None
+
+    def _supabase_broadcast_stream(self, team_id, stream_key, payload):
+        url = f"{self._supabase_url()}/realtime/v1/api/broadcast"
+        tok = self.ensure_id_token()
+        headers = {
+            "apikey": self._supabase_key(),
+            "Content-Type": "application/json",
+        }
+        if tok:
+            headers["Authorization"] = f"Bearer {tok}"
+        body = json.dumps({
+            "messages": [{
+                "topic": f"telemetry:{team_id}",
+                "event": "telemetry_tick",
+                "payload": {"streamKey": stream_key, "data": payload}
+            }]
+        }).encode("utf-8")
+        try:
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=1.5) as res:
+                return 200 <= res.status < 300
+        except Exception:
+            return False
+
     def ensure_id_token(self, force_refresh=False):
         """Returns a valid Firebase ID token using cached token or refreshToken exchange."""
         if not self._cloud_network_allowed():
@@ -987,7 +1060,40 @@ class TelemetryBridge:
             if cached_tok and now < (cached_exp - 60):
                 return cached_tok
 
-        refresh_tok = self.config.get('firebaseRefreshToken', '')
+        if self._is_supabase_backend():
+            supa_refresh = self.config.get('supabaseRefreshToken') or self.config.get('firebaseRefreshToken', '')
+            if supa_refresh:
+                try:
+                    t_url = f"{self._supabase_url()}/auth/v1/token?grant_type=refresh_token"
+                    req = urllib.request.Request(
+                        t_url,
+                        data=json.dumps({"refresh_token": supa_refresh}).encode("utf-8"),
+                        headers={"apikey": self._supabase_key(), "Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req, timeout=5.0) as res:
+                        sdata = json.loads(res.read().decode("utf-8"))
+                        acc = sdata.get("access_token")
+                        if acc:
+                            self._firebase_id_token = acc
+                            self._firebase_token_expiry = now + int(sdata.get("expires_in", 3600))
+                            self.auth_state = "OK"
+                            self.auth_error_msg = ""
+                            new_ref = sdata.get("refresh_token")
+                            if new_ref and new_ref != supa_refresh:
+                                self.config["supabaseRefreshToken"] = new_ref
+                                self.config["firebaseRefreshToken"] = new_ref
+                                self.save_config()
+                            return acc
+                except Exception as se:
+                    self.log(f"[Supabase Auth] Refresh note: {type(se).__name__}")
+            fallback_tok = self.config.get('firebaseIdToken')
+            fallback_exp = self.config.get('firebaseIdTokenExpiry', 0)
+            if fallback_tok and now < fallback_exp:
+                return fallback_tok
+            return None
+
+        refresh_tok = self.config.get('firebaseRefreshToken', '')
         api_key = self.config.get('firebaseApiKey', '')
         if refresh_tok and api_key:
             try:
@@ -1096,10 +1202,76 @@ class TelemetryBridge:
                 return False, 0, None
         return False, last_status, None
 
+    def _supa_rtdb_write(self, path, payload, merge=False):
+        parts = [x for x in str(path or "").strip("/").split("/") if x]
+        if parts[:2] == ["teams", "meta_teams"] and len(parts) >= 3:
+            ok, st, _ = self._supabase_request("POST", "/rest/v1/meta_teams?on_conflict=id", {"id": parts[2], "data": payload}, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+            return ok, st
+        if parts[:1] == ["driver_registry"] and len(parts) >= 2:
+            existing = {}
+            if merge:
+                existing = self._supa_rtdb_read(path) or {}
+            merged = {**existing, **(payload if isinstance(payload, dict) else {})} if merge else payload
+            row = {"id": parts[1], "data": merged, "owner_uid": (merged.get("ownerUid") if isinstance(merged, dict) else None) or self.config.get("driverUid"), "team_id": (merged.get("teamId") if isinstance(merged, dict) else None)}
+            ok, st, _ = self._supabase_request("POST", "/rest/v1/driver_registry?on_conflict=id", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+            return ok, st
+        if parts[:1] == ["setup_jobs"] and len(parts) >= 3:
+            existing = self._supa_rtdb_read(path) or {} if merge else {}
+            merged = {**existing, **(payload if isinstance(payload, dict) else {})} if merge else payload
+            row = {"id": parts[2], "machine_id": parts[1], "data": merged, "owner_uid": self.config.get("driverUid")}
+            ok, st, _ = self._supabase_request("POST", "/rest/v1/setup_jobs?on_conflict=id", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+            return ok, st
+        if len(parts) >= 4 and parts[0] == "teams" and parts[2] == "streams":
+            team_id, stream_key = parts[1], parts[3]
+            if payload is None:
+                ok, st, _ = self._supabase_request("DELETE", f"/rest/v1/live_streams?team_id=eq.{urllib.parse.quote(team_id)}&stream_key=eq.{urllib.parse.quote(stream_key)}")
+                return ok, st
+            b_ok = self._supabase_broadcast_stream(team_id, stream_key, payload)
+            now = time.time()
+            last_db = getattr(self, "_last_supa_stream_upsert", 0.0)
+            if (now - last_db) >= 3.0 or not b_ok:
+                self._last_supa_stream_upsert = now
+                row = {"team_id": team_id, "stream_key": stream_key, "owner_uid": self.config.get("driverUid"), "driver_name": payload.get("driverName") if isinstance(payload, dict) else None, "payload": payload}
+                ok, st, _ = self._supabase_request("POST", "/rest/v1/live_streams?on_conflict=team_id,stream_key", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+                return (ok or b_ok), (st or 200)
+            return True, 200
+        parent_path = "rtdb/" + ("/".join(parts[:-1]) if len(parts) > 1 else "")
+        doc_id = parts[-1] if parts else "root"
+        row = {"parent_path": parent_path, "doc_id": doc_id, "data": payload, "owner_uid": self.config.get("driverUid")}
+        ok, st, _ = self._supabase_request("POST", "/rest/v1/subcollection_docs?on_conflict=parent_path,doc_id", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+        return ok, st
+
+    def _supa_rtdb_read(self, path):
+        parts = [x for x in str(path or "").strip("/").split("/") if x]
+        if parts[:2] == ["teams", "meta_teams"]:
+            if len(parts) == 2:
+                ok, _, rows = self._supabase_request("GET", "/rest/v1/meta_teams?select=id,data")
+                return {r["id"]: r["data"] for r in (rows or [])} if ok else None
+            ok, _, rows = self._supabase_request("GET", f"/rest/v1/meta_teams?id=eq.{urllib.parse.quote(parts[2])}&select=data")
+            return rows[0]["data"] if (ok and rows) else None
+        if parts[:1] == ["driver_registry"] and len(parts) >= 2:
+            ok, _, rows = self._supabase_request("GET", f"/rest/v1/driver_registry?id=eq.{urllib.parse.quote(parts[1])}&select=data")
+            return rows[0]["data"] if (ok and rows) else None
+        if parts[:1] == ["setup_jobs"]:
+            if len(parts) == 2:
+                ok, _, rows = self._supabase_request("GET", f"/rest/v1/setup_jobs?machine_id=eq.{urllib.parse.quote(parts[1])}&select=id,data")
+                return {r["id"]: r["data"] for r in (rows or [])} if ok else None
+            if len(parts) >= 3:
+                ok, _, rows = self._supabase_request("GET", f"/rest/v1/setup_jobs?id=eq.{urllib.parse.quote(parts[2])}&select=data")
+                return rows[0]["data"] if (ok and rows) else None
+        parent_path = "rtdb/" + ("/".join(parts[:-1]) if len(parts) > 1 else "")
+        doc_id = parts[-1] if parts else "root"
+        ok, _, rows = self._supabase_request("GET", f"/rest/v1/subcollection_docs?parent_path=eq.{urllib.parse.quote(parent_path)}&doc_id=eq.{urllib.parse.quote(doc_id)}&select=data")
+        return rows[0]["data"] if (ok and rows) else None
+
     def send_rtdb_payload(self, path, payload):
         """Sends payload to Realtime Database via Admin SDK if initialized, or authenticated REST API."""
         if not self._cloud_network_allowed():
             return False
+        if self._is_supabase_backend():
+            ok, st = self._supa_rtdb_write(path, payload, merge=False)
+            self._last_rtdb_put_status = f"{'OK' if ok else 'FAIL'} (HTTP {st})"
+            return ok
         if self.has_firebase:
             try:
                 db.reference(path).set(payload)
@@ -1122,6 +1294,9 @@ class TelemetryBridge:
         """Patches fields in Realtime Database via Admin SDK or authenticated REST API."""
         if not self._cloud_network_allowed():
             return False
+        if self._is_supabase_backend():
+            ok, _ = self._supa_rtdb_write(path, payload, merge=True)
+            return ok
         if self.has_firebase:
             try:
                 db.reference(path).update(payload)
@@ -1143,6 +1318,8 @@ class TelemetryBridge:
         """Reads a node from Realtime Database via Admin SDK or authenticated REST API."""
         if not self._cloud_network_allowed():
             return None
+        if self._is_supabase_backend():
+            return self._supa_rtdb_read(path)
         if self.has_firebase:
             try:
                 return db.reference(path).get()
@@ -1202,6 +1379,16 @@ class TelemetryBridge:
         """Writes a Firestore document and returns (ok: bool, http_status: int)."""
         if not self._cloud_network_allowed():
             return False, 0
+        if self._is_supabase_backend():
+            existing = (self.firestore_get_document(collection, doc_id) or {}) if merge else {}
+            merged = {**existing, **(data if isinstance(data, dict) else {})} if merge else data
+            row = {"id": str(doc_id), "data": merged}
+            if collection in ("race_logs", "setups", "claims", "applications", "suggestions"):
+                row["owner_uid"] = self.config.get("driverUid")
+            if collection == "race_logs" and isinstance(merged, dict) and merged.get("teamId"):
+                row["team_id"] = merged.get("teamId")
+            ok, st, _ = self._supabase_request("POST", f"/rest/v1/{urllib.parse.quote(str(collection))}?on_conflict=id", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+            return ok, st
         if self.has_firebase and self.db_fs:
             try:
                 self.db_fs.collection(collection).document(str(doc_id)).set(data, merge=merge)
@@ -1261,6 +1448,9 @@ class TelemetryBridge:
         """Fetches a Firestore document dict if it exists, or None."""
         if not self._cloud_network_allowed():
             return None
+        if self._is_supabase_backend():
+            ok, _, rows = self._supabase_request("GET", f"/rest/v1/{urllib.parse.quote(str(collection))}?id=eq.{urllib.parse.quote(str(doc_id))}&select=data")
+            return rows[0]["data"] if (ok and rows) else None
         proj_id = getattr(self, "firebase_project_id", PROD_PROJECT_ID)
         target_url = f"https://firestore.googleapis.com/v1/projects/{urllib.parse.quote(proj_id)}/databases/(default)/documents/{urllib.parse.quote(str(collection))}/{urllib.parse.quote(str(doc_id))}"
         ok, status, body = self._http_request_with_retry(
@@ -1668,32 +1858,60 @@ class TelemetryBridge:
                             bridge_self.pairing_failed_attempts = 0
                             bridge_self.pairing_cooldown_until = 0.0
 
-                        try:
-                            bridge_self.verify_pairing_credentials(id_token, api_key, driver_uid)
-                        except PermissionError as pe:
-                            err_str = str(pe)
-                            err_code = 'PROJECT_MISMATCH' if 'PROJECT_MISMATCH' in err_str else 'INVALID_AUTH_TOKEN'
-                            bridge_self.log(f"[Pairing] Rejected /pair request ({err_code}).")
-                            self.send_response(403)
-                            self._send_cors_headers(allowed)
-                            self.send_header('Content-Type', 'application/json')
-                            self.end_headers()
-                            self.wfile.write(json.dumps({
-                                'code': err_code,
-                                'error': f"Pairing credentials rejected for configured project '{bridge_self.firebase_project_id}'."
-                            }).encode('utf-8'))
-                            return
-                        except Exception:
-                            bridge_self.log("[Pairing] Rejected /pair request: Firebase ID token verification failed.")
-                            self.send_response(403)
-                            self._send_cors_headers(allowed)
-                            self.send_header('Content-Type', 'application/json')
-                            self.end_headers()
-                            self.wfile.write(json.dumps({
-                                'code': 'INVALID_AUTH_TOKEN',
-                                'error': 'Firebase ID token verification failed.'
-                            }).encode('utf-8'))
-                            return
+                        is_supabase_pair = (data.get('backend') == 'supabase')
+                        if is_supabase_pair:
+                            s_url = str(data.get('supabaseUrl') or SUPABASE_URL).strip().rstrip('/')
+                            s_key = str(data.get('supabaseAnonKey') or api_key or SUPABASE_ANON_KEY).strip()
+                            try:
+                                u_req = urllib.request.Request(
+                                    f"{s_url}/auth/v1/user",
+                                    headers={"apikey": s_key, "Authorization": f"Bearer {id_token}"},
+                                    method="GET"
+                                )
+                                with urllib.request.urlopen(u_req, timeout=5.0) as u_res:
+                                    u_obj = json.loads(u_res.read().decode("utf-8"))
+                                if str(u_obj.get("id") or "").strip() != str(driver_uid).strip():
+                                    raise PermissionError("Supabase user ID mismatch.")
+                                bridge_self.config['backend'] = 'supabase'
+                                bridge_self.config['supabaseUrl'] = s_url
+                                bridge_self.config['supabaseAnonKey'] = s_key
+                                if refresh_token:
+                                    bridge_self.config['supabaseRefreshToken'] = refresh_token
+                            except Exception as se:
+                                bridge_self.log(f"[Pairing] Rejected Supabase /pair request: {type(se).__name__}")
+                                self.send_response(403)
+                                self._send_cors_headers(allowed)
+                                self.send_header('Content-Type', 'application/json')
+                                self.end_headers()
+                                self.wfile.write(json.dumps({'code': 'INVALID_AUTH_TOKEN', 'error': 'Supabase access token verification failed.'}).encode('utf-8'))
+                                return
+                        else:
+                            try:
+                                bridge_self.verify_pairing_credentials(id_token, api_key, driver_uid)
+                            except PermissionError as pe:
+                                err_str = str(pe)
+                                err_code = 'PROJECT_MISMATCH' if 'PROJECT_MISMATCH' in err_str else 'INVALID_AUTH_TOKEN'
+                                bridge_self.log(f"[Pairing] Rejected /pair request ({err_code}).")
+                                self.send_response(403)
+                                self._send_cors_headers(allowed)
+                                self.send_header('Content-Type', 'application/json')
+                                self.end_headers()
+                                self.wfile.write(json.dumps({
+                                    'code': err_code,
+                                    'error': f"Pairing credentials rejected for configured project '{bridge_self.firebase_project_id}'."
+                                }).encode('utf-8'))
+                                return
+                            except Exception:
+                                bridge_self.log("[Pairing] Rejected /pair request: Firebase ID token verification failed.")
+                                self.send_response(403)
+                                self._send_cors_headers(allowed)
+                                self.send_header('Content-Type', 'application/json')
+                                self.end_headers()
+                                self.wfile.write(json.dumps({
+                                    'code': 'INVALID_AUTH_TOKEN',
+                                    'error': 'Firebase ID token verification failed.'
+                                }).encode('utf-8'))
+                                return
 
                         with bridge_self._approval_lock:
                             if bridge_self._approval_in_progress:

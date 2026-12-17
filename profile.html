@@ -1047,11 +1047,9 @@
 
 
 
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js" integrity="sha384-Nc5ARm3RyW8KveEJE95Jpt7ImqwhlOwGfqVpFGgF4Ao//x1qi8KIDcSj+OLG4ekb" crossorigin="anonymous"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js" integrity="sha384-86kXGYkdFocjUe4AWPRLlnQjzMA29UWeFlyne4xC/mwpqoVrwkFrRC/mbWZdYsO7" crossorigin="anonymous"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js" integrity="sha384-7KEsLxyAvzBXN/Ln39jh2knr7dO7QETWBRvJaSYB+KoJOUipOi6LS4Hxi7hIclWO" crossorigin="anonymous"></script>
-    <script defer src="https://www.gstatic.com/firebasejs/9.6.10/firebase-storage-compat.js" integrity="sha384-4s4o5fPwqMeQnZAFIAep4aIscaOq5IJVkGUMvwcs3txY9018FlaijuGrgvuuiIrm" crossorigin="anonymous"></script>
-    <script defer src="js/auth.js?v=20261211v5"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="js/supabase-compat.js?v=20261217"></script>
+    <script defer src="js/auth.js?v=20261217v2"></script>
     <script defer src="script.js?v=20261121v3"></script>
     <script>
         // Tab Navigation Logic
@@ -1527,13 +1525,28 @@
                 }
                 showPairingFeedback('🖥️ Check the confirmation popup on your PC and click Yes to finish pairing.', false);
 
+                let supaRefreshToken = user.refreshToken || '';
+                let supaAccessToken = idToken;
+                if (window.supabaseClient && window.supabaseClient.auth) {
+                    try {
+                        const sRes = await window.supabaseClient.auth.getSession();
+                        if (sRes && sRes.data && sRes.data.session) {
+                            supaAccessToken = sRes.data.session.access_token || supaAccessToken;
+                            supaRefreshToken = sRes.data.session.refresh_token || supaRefreshToken;
+                        }
+                    } catch (_) {}
+                }
+
                 const payload = {
+                    backend: 'supabase',
+                    supabaseUrl: window.GRIDUP_SUPABASE_URL || '',
+                    supabaseAnonKey: window.GRIDUP_SUPABASE_ANON_KEY || '',
                     uid: user.uid,
                     driverName: _currentDriverNameResolved || user.displayName || 'Driver',
                     streamKey: _currentDriverStreamKey,
-                    refreshToken: user.refreshToken || '',
-                    idToken: idToken,
-                    apiKey: apiKey,
+                    refreshToken: supaRefreshToken,
+                    idToken: supaAccessToken,
+                    apiKey: window.GRIDUP_SUPABASE_ANON_KEY || apiKey,
                     nonce: pairingNonce,
                     timestamp: Date.now()
                 };

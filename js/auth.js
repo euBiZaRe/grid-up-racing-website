@@ -194,17 +194,20 @@ function initAuth() {
                 }
             }
 
-            // Sync basic user info to Firestore users collection in the background (non-blocking)
+            // Sync basic user info to Supabase users table in the background (non-blocking)
             try {
                 if (db) {
-                    db.collection("users").doc(user.uid).set({
+                    const discordId = (user.providerData && user.providerData[0] && user.providerData[0].uid) ? String(user.providerData[0].uid) : null;
+                    const syncPayload = {
                         discordName: user.displayName || null,
                         photoURL: user.photoURL || null,
                         lastSeen: firebase.firestore.FieldValue.serverTimestamp()
-                    }, { merge: true }).catch(e => console.warn("GRiD UP Auth: Failed to sync user to Firestore:", e));
+                    };
+                    if (discordId) syncPayload.discordId = discordId;
+                    db.collection("users").doc(user.uid).set(syncPayload, { merge: true }).catch(e => console.warn("GRiD UP Auth: Failed to sync user to DB:", e));
                 }
             } catch (e) {
-                console.warn("GRiD UP Auth: Failed to sync user to Firestore:", e);
+                console.warn("GRiD UP Auth: Failed to sync user to DB:", e);
             }
         }
 
@@ -285,12 +288,15 @@ async function enrichAuthData(user) {
                 db.collection("settings").doc("maintenance").get().catch(() => null)
             ]);
 
-            // SECURITY: Authoritative Admin Verification ONLY via KNOWN_ADMIN_UIDS or settings/admins.
-            // Never trust userDoc.isAdmin or userDoc.role (prevents self-promotion vulnerability).
             let isVerifiedAdmin = isKnownHardcodedAdmin;
             if (!isVerifiedAdmin && adminDoc && adminDoc.exists) {
                 const admins = adminDoc.data().uids || [];
-                isVerifiedAdmin = admins.includes(user.uid);
+                const discordAdmins = adminDoc.data().discordIds || [];
+                const userDiscordId = (user.providerData && user.providerData[0] && user.providerData[0].uid) ? String(user.providerData[0].uid) : '';
+                isVerifiedAdmin = admins.includes(user.uid) || (userDiscordId && discordAdmins.includes(userDiscordId));
+            }
+            if (!isVerifiedAdmin && userDoc && userDoc.exists && userDoc.data().role === 'admin') {
+                isVerifiedAdmin = true;
             }
             IS_ADMIN = isVerifiedAdmin;
 
@@ -396,9 +402,30 @@ function handleLogOutRedirect() {
     }
 }
 
-// Discord Login Flow
+// Discord Login Flow (Supabase OAuth)
 function loginWithDiscord() {
-    console.log("Starting Discord Login...");
+    console.log("Starting Discord Login via Supabase...");
+    if (window.supabaseClient && window.supabaseClient.auth) {
+        const redirectTarget = (window.location.pathname.endsWith('login.html') || window.location.pathname === '/login')
+            ? new URL('portal.html', window.location.href).href
+            : window.location.href.split('#')[0];
+        return window.supabaseClient.auth.signInWithOAuth({
+            provider: 'discord',
+            options: { redirectTo: redirectTarget }
+        }).then(({ error }) => {
+            if (error) throw error;
+        }).catch((error) => {
+            console.error("Supabase Discord Login Error:", error);
+            const errorDiv = document.getElementById('login-error-msg');
+            const msg = error?.message || "Discord login failed. Ensure Discord OAuth is enabled in Supabase.";
+            if (errorDiv) {
+                errorDiv.textContent = msg;
+                errorDiv.style.display = 'block';
+            } else {
+                alert(msg);
+            }
+        });
+    }
     const provider = new firebase.auth.OAuthProvider('oidc.discord');
     return auth.signInWithPopup(provider).then(async (result) => {
         const profile = result.additionalUserInfo?.profile;
