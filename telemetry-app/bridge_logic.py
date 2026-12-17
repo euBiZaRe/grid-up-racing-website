@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.3.12"
+BRIDGE_VERSION = "2.3.13"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 PROD_STORAGE_BUCKETS = ("grid-up.firebasestorage.app", "grid-up.appspot.com")
@@ -1997,7 +1997,7 @@ class TelemetryBridge:
                 return 0
         return 0
 
-    def check_and_apply_remote_update(self, show_dialog=False):
+    def check_and_apply_remote_update(self, show_dialog=False, prompt_if_available=False):
         if not self._cloud_network_allowed() or getattr(self, "is_staging_build", False):
             self.log("[OTA] Automatic OTA updates are disabled in staging/local-only builds.")
             if show_dialog:
@@ -2025,7 +2025,7 @@ class TelemetryBridge:
 
                 if target_v > current_v:
                     self.log(f"[OTA] Newer version available: v{remote_ver} (current: v{BRIDGE_VERSION}).")
-                    if show_dialog and sys.platform == "win32" and "--no-tray" not in sys.argv:
+                    if (show_dialog or prompt_if_available) and sys.platform == "win32" and "--no-tray" not in sys.argv:
                         prompt_msg = (
                             f"A new version of GRiD UP Telemetry is available!\n\n"
                             f"Current: v{BRIDGE_VERSION}\n"
@@ -2093,13 +2093,16 @@ class TelemetryBridge:
                             "  if not errorlevel 1 goto launch_exe\r\n"
                             "  ping -n 2 127.0.0.1 >NUL\r\n"
                             ")\r\n"
-                            "echo [%date% %time%] ERROR: Failed to overwrite target exe >> \"%LOG%\"\r\n"
+                            "echo [%date% %time%] ERROR: Failed to overwrite target exe, launching downloaded update directly >> \"%LOG%\"\r\n"
+                            "set \"_MEIPASS2=\"\r\n"
+                            "set \"_PYI_APPLICATION_HOME_DIR=\"\r\n"
+                            f"powershell -NoProfile -WindowStyle Hidden -Command \"Start-Process -FilePath '{new_exe_path}'\" >> \"%LOG%\" 2>&1 || start \"\" \"{new_exe_path}\"\r\n"
                             "goto cleanup\r\n"
                             ":launch_exe\r\n"
                             f"echo [%date% %time%] Copy succeeded, launching v{remote_ver} >> \"%LOG%\"\r\n"
                             "set \"_MEIPASS2=\"\r\n"
                             "set \"_PYI_APPLICATION_HOME_DIR=\"\r\n"
-                            f"start \"\" \"{target_exe}\"\r\n"
+                            f"powershell -NoProfile -WindowStyle Hidden -Command \"Start-Process -FilePath '{target_exe}'\" >> \"%LOG%\" 2>&1 || start \"\" \"{target_exe}\"\r\n"
                             ":cleanup\r\n"
                             "del \"%~f0\" >NUL 2>&1\r\n"
                         )
@@ -2114,6 +2117,8 @@ class TelemetryBridge:
                         self.running = False
                         if self.status_callback:
                             self.status_callback("exit_for_update", {"version": remote_ver})
+                        time.sleep(0.3)
+                        os._exit(0)
                         return
 
                     res_payload = {
@@ -3169,6 +3174,12 @@ class TelemetryBridge:
         self.start_pairing_listener()
         if self._cloud_network_allowed():
             threading.Thread(target=self.sync_telemetry_routing, daemon=True).start()
+            if not getattr(self, "is_staging_build", False):
+                def _startup_ota_check():
+                    time.sleep(4.0)
+                    if self.running:
+                        self.check_and_apply_remote_update(show_dialog=False, prompt_if_available=True)
+                threading.Thread(target=_startup_ota_check, daemon=True).start()
 
         self.start_setup_installer_worker()
         
