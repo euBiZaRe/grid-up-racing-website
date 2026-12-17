@@ -277,6 +277,18 @@ async function enrichAuthData(user) {
     
     if (db) {
         try {
+            if (window.gridupSupabase && typeof window.gridupSupabase.rpc === 'function') {
+                try {
+                    const { data: linkRes, error: linkErr } = await window.gridupSupabase.rpc('auto_link_driver_profile');
+                    if (linkErr) {
+                        console.warn("GRiD UP Auth: auto_link_driver_profile error:", linkErr.message);
+                    } else if (linkRes && linkRes.linked && !linkRes.alreadyLinked) {
+                        console.log("GRiD UP Auth: Auto-linked Discord account to driver profile:", linkRes.driverName);
+                    }
+                } catch (eLink) {
+                    console.warn("GRiD UP Auth: auto_link_driver_profile failed:", eLink);
+                }
+            }
             const isKnownHardcodedAdmin = KNOWN_ADMIN_UIDS.includes(user.uid);
             const [adminDoc, claimSnapshot, userDoc, maintDoc] = await Promise.all([
                 !isKnownHardcodedAdmin ? db.collection("settings").doc("admins").get().catch(e => {
