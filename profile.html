@@ -1929,24 +1929,23 @@
             for (const cand of candidates) {
                 if (!cand) continue;
                 const candNorm = normalizeDriverName(cand);
-                const candSurname = normalizeDriverName(extractDriverSurname(cand));
                 if (!candNorm) continue;
+                const candParts = candNorm.split(/\s+/).filter(Boolean);
 
                 for (const rd of rDrivers) {
                     if (!rd) continue;
                     const rdNorm = normalizeDriverName(rd);
-                    const rdSurname = normalizeDriverName(extractDriverSurname(rd));
                     if (!rdNorm) continue;
 
-                    // 1. Exact normalized match
+                    // 1. Exact normalized full-name match
                     if (candNorm === rdNorm) return true;
 
-                    // 2. Substring match (e.g. "Alex Cortez" includes "Cortez", "Andrew B Fabian" includes "Andrew Fabian")
-                    if (candNorm.includes(rdNorm) || rdNorm.includes(candNorm)) return true;
-
-                    // 3. Surname match (ensure surname length >= 3 to avoid single initials)
-                    if (candSurname.length >= 3 && rdSurname.length >= 3) {
-                        if (candSurname === rdSurname || candSurname === rdNorm || rdSurname === candNorm) return true;
+                    // 2. First + Last name match (handles middle initials like "Andrew B Fabian" vs "Andrew Fabian")
+                    const rdParts = rdNorm.split(/\s+/).filter(Boolean);
+                    if (candParts.length >= 2 && rdParts.length >= 2) {
+                        if (candParts[0] === rdParts[0] && candParts[candParts.length - 1] === rdParts[rdParts.length - 1]) {
+                            return true;
+                        }
                     }
                 }
             }
