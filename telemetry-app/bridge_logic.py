@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.4.1"
+BRIDGE_VERSION = "2.4.2"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
@@ -3432,8 +3432,54 @@ class TelemetryBridge:
         }
         return telemetry, session
 
+    def _startup_reg_value(self):
+        if getattr(sys, "frozen", False):
+            return f'"{sys.executable}"'
+        return None
+
+    def is_windows_startup_enabled(self):
+        if sys.platform != "win32":
+            return False
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_READ) as key:
+                val, _ = winreg.QueryValueEx(key, "GridUpTelemetryRecorder")
+                return bool(str(val or "").strip())
+        except FileNotFoundError:
+            return False
+        except Exception:
+            return False
+
+    def set_windows_startup(self, enabled=True):
+        if sys.platform != "win32":
+            return False
+        if getattr(self, "is_staging_build", False):
+            return False
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run", 0, winreg.KEY_ALL_ACCESS) as key:
+                if enabled:
+                    reg_val = self._startup_reg_value()
+                    if not reg_val:
+                        return False
+                    winreg.SetValueEx(key, "GridUpTelemetryRecorder", 0, winreg.REG_SZ, reg_val)
+                else:
+                    try:
+                        winreg.DeleteValue(key, "GridUpTelemetryRecorder")
+                    except FileNotFoundError:
+                        pass
+            self.config["autoStartWithWindows"] = bool(enabled)
+            self.save_config()
+            return True
+        except Exception as e:
+            self.log(f"[Startup] Failed to update Windows startup setting: {type(e).__name__}")
+            return False
+
     def loop(self):
         self.running = True
+        if sys.platform == "win32" and getattr(sys, "frozen", False) and not getattr(self, "is_staging_build", False):
+            if self.config.get("autoStartWithWindows", True):
+                self.set_windows_startup(True)
         self.start_websocket_server()
         self.start_pairing_listener()
         if self._cloud_network_allowed():
@@ -4846,6 +4892,7 @@ class GridUpTelemetryTray:
             pystray.MenuItem("Retry Pending Uploads", lambda: self.bridge.retry_pending_uploads(include_action_required=True)),
             pystray.MenuItem("Connection Diagnostics", self.show_connection_diagnostics),
             pystray.MenuItem("Check for Updates", lambda: self.bridge.check_and_apply_remote_update(show_dialog=True)),
+            pystray.MenuItem("Start with Windows", self.toggle_windows_startup, checked=lambda item: self.bridge.is_windows_startup_enabled()),
             pystray.MenuItem(console_action, self.toggle_console),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Exit Telemetry Tool", self.exit_app)
@@ -4883,6 +4930,10 @@ class GridUpTelemetryTray:
                 ).start()
             except Exception:
                 pass
+
+    def toggle_windows_startup(self, icon=None, item=None):
+        next_state = not self.bridge.is_windows_startup_enabled()
+        self.bridge.set_windows_startup(next_state)
 
     def toggle_console(self):
         if sys.platform == "win32" and "--no-tray" not in sys.argv:
