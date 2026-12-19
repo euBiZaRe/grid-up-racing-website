@@ -1212,7 +1212,7 @@ class TelemetryBridge:
             if merge:
                 existing = self._supa_rtdb_read(path) or {}
             merged = {**existing, **(payload if isinstance(payload, dict) else {})} if merge else payload
-            row = {"id": parts[1], "data": merged, "owner_uid": (merged.get("ownerUid") if isinstance(merged, dict) else None) or self.config.get("driverUid"), "team_id": (merged.get("teamId") if isinstance(merged, dict) else None)}
+            row = {"id": parts[1], "data": merged, "owner_uid": (merged.get("ownerUid") if isinstance(merged, dict) else None) or self.config.get("driverUid")}
             ok, st, _ = self._supabase_request("POST", "/rest/v1/driver_registry?on_conflict=id", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
             return ok, st
         if parts[:1] == ["setup_jobs"] and len(parts) >= 3:
@@ -1223,22 +1223,25 @@ class TelemetryBridge:
             return ok, st
         if len(parts) >= 4 and parts[0] == "teams" and parts[2] == "streams":
             team_id, stream_key = parts[1], parts[3]
+            stream_path = f"teams/{team_id}/streams/{stream_key}"
             if payload is None:
-                ok, st, _ = self._supabase_request("DELETE", f"/rest/v1/live_streams?team_id=eq.{urllib.parse.quote(team_id)}&stream_key=eq.{urllib.parse.quote(stream_key)}")
+                ok, st, _ = self._supabase_request("DELETE", f"/rest/v1/live_streams?path=eq.{urllib.parse.quote(stream_path, safe='')}")
                 return ok, st
             b_ok = self._supabase_broadcast_stream(team_id, stream_key, payload)
             now = time.time()
             last_db = getattr(self, "_last_supa_stream_upsert", 0.0)
             if (now - last_db) >= 3.0 or not b_ok:
                 self._last_supa_stream_upsert = now
-                row = {"team_id": team_id, "stream_key": stream_key, "owner_uid": self.config.get("driverUid"), "driver_name": payload.get("driverName") if isinstance(payload, dict) else None, "payload": payload}
-                ok, st, _ = self._supabase_request("POST", "/rest/v1/live_streams?on_conflict=team_id,stream_key", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+                row = {"path": stream_path, "team_id": team_id, "stream_key": stream_key, "owner_uid": self.config.get("driverUid"), "data": payload}
+                ok, st, _ = self._supabase_request("POST", "/rest/v1/live_streams?on_conflict=path", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
                 return (ok or b_ok), (st or 200)
             return True, 200
         parent_path = "rtdb/" + ("/".join(parts[:-1]) if len(parts) > 1 else "")
         doc_id = parts[-1] if parts else "root"
-        row = {"parent_path": parent_path, "doc_id": doc_id, "data": payload, "owner_uid": self.config.get("driverUid")}
-        ok, st, _ = self._supabase_request("POST", "/rest/v1/subcollection_docs?on_conflict=parent_path,doc_id", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
+        sub_path = f"{parent_path}/{doc_id}".strip("/")
+        collection_name = parts[-2] if len(parts) >= 2 else "rtdb"
+        row = {"path": sub_path, "parent_path": parent_path, "collection_name": collection_name, "doc_id": doc_id, "data": payload, "owner_uid": self.config.get("driverUid")}
+        ok, st, _ = self._supabase_request("POST", "/rest/v1/subcollection_docs?on_conflict=path", row, {"Prefer": "resolution=merge-duplicates,return=minimal"})
         return ok, st
 
     def _supa_rtdb_read(self, path):
