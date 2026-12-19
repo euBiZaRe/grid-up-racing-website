@@ -138,6 +138,7 @@
             car: ['car', 'vehicle', 'car name', 'car model', 'car_name'],
             carClass: ['class', 'car class', 'car_class', 'category'],
             qualy: ['start pos', 'start', 'grid', 'qualy', 'qualifying', 'qual pos', 'starting position'],
+            classQualy: ['class start pos', 'class start', 'start pos in class', 'starting position in class', 'class grid'],
             laps: ['laps', 'laps comp', 'laps completed', 'completed laps', 'lap'],
             fastestLap: ['fastest lap', 'best lap', 'fastest lap time', 'best lap time', 'fastest', 'best'],
             averageLap: ['avg lap', 'average lap', 'avg lap time', 'average'],
@@ -228,6 +229,9 @@
                 const carModel = getVal('car');
                 const carClass = getVal('carClass');
                 const qualy = getVal('qualy');
+                const classQualy = getVal('classQualy');
+                const startPosOverall = this.parseIntSafe(qualy, null);
+                const startPosClass = this.parseIntSafe(classQualy, null);
                 const laps = this.parseIntSafe(getVal('laps'), 0);
                 const incidents = this.parseIntSafe(getVal('incidents'), 0);
                 const fastestLap = getVal('fastestLap');
@@ -241,16 +245,20 @@
                 const groupKey = carNum ? `car_${carNum}` : (teamName ? `team_${teamName}` : `driver_${driverName}`);
 
                 if (!carGroups.has(groupKey)) {
+                    const effectiveFinish = classPos || finishPos;
+                    const effectiveStart = startPosClass || startPosOverall;
                     carGroups.set(groupKey, {
                         finishPositionOverall: finishPos,
                         finishPositionInClass: classPos,
-                        finish: finishPos ? `P${finishPos}` : finishStr,
+                        startingPosition: startPosOverall,
+                        startingPositionInClass: startPosClass,
+                        finish: effectiveFinish ? `P${effectiveFinish}` : finishStr,
                         classFinish: classPos ? `P${classPos}` : '',
                         carNumber: carNum,
                         teamName: teamName || driverName,
                         car: carModel || 'Race Car',
                         carClass: carClass || 'All',
-                        qualy: qualy ? (qualy.startsWith('P') ? qualy : `P${qualy}`) : '-',
+                        qualy: effectiveStart ? `P${effectiveStart}` : (qualy ? (qualy.startsWith('P') ? qualy : `P${qualy}`) : '-'),
                         lapsCompleted: laps,
                         incidents: incidents,
                         fastestLap: this.formatLapTime(fastestLap),
@@ -275,6 +283,22 @@
             }
 
             const entries = Array.from(carGroups.values());
+            // Derive in-class qualifying position if CSV only provided overall start pos
+            const csvClassGroups = new Map();
+            entries.forEach(e => {
+                const cls = e.carClass || 'All';
+                if (!csvClassGroups.has(cls)) csvClassGroups.set(cls, []);
+                csvClassGroups.get(cls).push(e);
+            });
+            csvClassGroups.forEach(group => {
+                const ranked = group.filter(e => e.startingPosition !== null).sort((a, b) => a.startingPosition - b.startingPosition);
+                ranked.forEach((e, idx) => {
+                    if (e.startingPositionInClass === null) {
+                        e.startingPositionInClass = idx + 1;
+                        e.qualy = `P${e.startingPositionInClass}`;
+                    }
+                });
+            });
             // Sort by finishing position
             entries.sort((a, b) => (a.finishPositionOverall || 999) - (b.finishPositionOverall || 999));
 
@@ -400,6 +424,8 @@
                 // Starting positions
                 const rawStart = r.starting_position !== undefined ? r.starting_position : (r.start_position !== undefined ? r.start_position : null);
                 const startPos = rawStart !== null ? (isZeroIndexed ? rawStart + 1 : rawStart) : null;
+                const rawClassStart = r.starting_position_in_class !== undefined ? r.starting_position_in_class : (r.startingPositionInClass !== undefined ? r.startingPositionInClass : null);
+                const classStartPos = rawClassStart !== null ? (isZeroIndexed ? rawClassStart + 1 : rawClassStart) : null;
 
                 // Car info
                 const carModel = r.car_name || r.carName || (r.car && r.car.name ? r.car.name : 'Race Car');
@@ -494,10 +520,11 @@
                 entries.push({
                     finishPositionOverall: finishPos,
                     finishPositionInClass: classPos,
-                    finish: `P${finishPos}`,
+                    finish: `P${classPos}`,
                     classFinish: `P${classPos}`,
                     startingPosition: startPos,
-                    qualy: startPos !== null ? `P${startPos}` : '-',
+                    startingPositionInClass: classStartPos,
+                    qualy: classStartPos !== null ? `P${classStartPos}` : (startPos !== null ? `P${startPos}` : '-'),
                     carNumber: carNum,
                     teamName,
                     teamId: teamId ? String(teamId) : null,
@@ -515,6 +542,23 @@
                     drivers,
                     customerIds,
                     driverPerformances
+                });
+            });
+
+            // Derive in-class qualifying position when JSON omits starting_position_in_class
+            const jsonClassGroups = new Map();
+            entries.forEach(e => {
+                const cls = e.carClass || 'All';
+                if (!jsonClassGroups.has(cls)) jsonClassGroups.set(cls, []);
+                jsonClassGroups.get(cls).push(e);
+            });
+            jsonClassGroups.forEach(group => {
+                const ranked = group.filter(e => e.startingPosition !== null).sort((a, b) => a.startingPosition - b.startingPosition);
+                ranked.forEach((e, idx) => {
+                    if (e.startingPositionInClass === null) {
+                        e.startingPositionInClass = idx + 1;
+                        e.qualy = `P${e.startingPositionInClass}`;
+                    }
                 });
             });
 

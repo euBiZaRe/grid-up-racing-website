@@ -25,8 +25,10 @@ class MockResponse:
     def __init__(self, data):
         self.data = data
 
-    def read(self):
-        return self.data
+    def read(self, amt=None):
+        if amt is None:
+            return self.data
+        return self.data[:amt]
 
     def __enter__(self):
         return self
@@ -101,16 +103,20 @@ class TestSetupLibraryAndInstaller(unittest.TestCase):
         setup_content = b"IRACING_SETUP_MOCK_PAYLOAD_VALID_STUFF_12345678"
         checksum = hashlib.sha256(setup_content).hexdigest()
 
-        # Mock urllib.request.urlopen
+        # Mock urllib.request.build_opener (process_setup_job uses build_opener(_NoRedirectHandler))
         import urllib.request
-        orig_urlopen = urllib.request.urlopen
+        orig_build_opener = urllib.request.build_opener
+
+        class MockOpener:
+            def open(self, req, timeout=15):
+                return MockResponse(setup_content)
 
         try:
-            urllib.request.urlopen = lambda req, timeout=15: MockResponse(setup_content)
+            urllib.request.build_opener = lambda *handlers: MockOpener()
 
             job_id = "test_job_101"
             job = {
-                "downloadUrl": "https://example.com/fake_setup.sto",
+                "downloadUrl": "https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setups%2FSpa_Race_v1.0.sto?alt=media",
                 "checksum": checksum,
                 "carName": "Ferrari 296 GT3",
                 "carFolder": "ferrari296gt3",
@@ -128,7 +134,7 @@ class TestSetupLibraryAndInstaller(unittest.TestCase):
             self.assertEqual(installed_content, setup_content)
 
         finally:
-            urllib.request.urlopen = orig_urlopen
+            urllib.request.build_opener = orig_build_opener
 
     def test_installation_checksum_mismatch_rejection(self):
         """Verify corrupted download with mismatched checksum is rejected and not written."""
@@ -136,14 +142,18 @@ class TestSetupLibraryAndInstaller(unittest.TestCase):
         wrong_checksum = "0000000000000000000000000000000000000000000000000000000000000000"
 
         import urllib.request
-        orig_urlopen = urllib.request.urlopen
+        orig_build_opener = urllib.request.build_opener
+
+        class MockOpener:
+            def open(self, req, timeout=15):
+                return MockResponse(setup_content)
 
         try:
-            urllib.request.urlopen = lambda req, timeout=15: MockResponse(setup_content)
+            urllib.request.build_opener = lambda *handlers: MockOpener()
 
             job_id = "test_job_corrupt"
             job = {
-                "downloadUrl": "https://example.com/corrupt.sto",
+                "downloadUrl": "https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setups%2Fcorrupt.sto?alt=media",
                 "checksum": wrong_checksum,
                 "carName": "Porsche 911 GT3 R (992)",
                 "fileName": "Corrupt_Setup.sto"
@@ -155,21 +165,25 @@ class TestSetupLibraryAndInstaller(unittest.TestCase):
             self.assertFalse(os.path.exists(expected_file_path), "Corrupt file should NOT be written!")
 
         finally:
-            urllib.request.urlopen = orig_urlopen
+            urllib.request.build_opener = orig_build_opener
 
     def test_installation_oversized_file_rejection(self):
         """Verify files exceeding 3MB limit are rejected."""
         oversized_content = b"X" * (3 * 1024 * 1024 + 1024)
 
         import urllib.request
-        orig_urlopen = urllib.request.urlopen
+        orig_build_opener = urllib.request.build_opener
+
+        class MockOpener:
+            def open(self, req, timeout=15):
+                return MockResponse(oversized_content)
 
         try:
-            urllib.request.urlopen = lambda req, timeout=15: MockResponse(oversized_content)
+            urllib.request.build_opener = lambda *handlers: MockOpener()
 
             job_id = "test_job_oversized"
             job = {
-                "downloadUrl": "https://example.com/too_big.sto",
+                "downloadUrl": "https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setups%2Ftoo_big.sto?alt=media",
                 "checksum": hashlib.sha256(oversized_content).hexdigest(),
                 "carName": "Ferrari 296 GT3",
                 "fileName": "Huge.sto"
@@ -181,7 +195,7 @@ class TestSetupLibraryAndInstaller(unittest.TestCase):
             self.assertFalse(os.path.exists(expected_file_path), "Oversized file should NOT be written!")
 
         finally:
-            urllib.request.urlopen = orig_urlopen
+            urllib.request.build_opener = orig_build_opener
 
     def test_insecure_url_scheme_rejection(self):
         """SEC-006: Verify non-HTTPS schemes (file://, http://, ftp://) are rejected to prevent LFI."""
@@ -217,18 +231,55 @@ class TestSetupLibraryAndInstaller(unittest.TestCase):
                 f"SSRF URL was not rejected: {url}"
             )
 
-    def test_safe_https_urls_accepted(self):
-        """Verify legitimate public HTTPS URLs are accepted."""
-        safe_urls = [
-            "https://firebasestorage.googleapis.com/v0/b/app/o/setup.sto",
-            "https://storage.googleapis.com/bucket/setup.sto",
-            "https://example.com/setups/race.sto"
+    def test_safe_https_urls_accepted_and_untrusted_rejected(self):
+        """Verify legitimate configured Firebase Storage URLs are accepted and untrusted/malformed URLs are rejected."""
+        safe_prod_urls = [
+            "https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setups%2Frace.sto?alt=media",
+            "https://firebasestorage.googleapis.com/v0/b/grid-up.appspot.com/o/setups%2Frace.sto",
+            "https://storage.googleapis.com/grid-up.firebasestorage.app/setups/race.sto",
         ]
-        for url in safe_urls:
+        for url in safe_prod_urls:
             self.assertTrue(
                 self.bridge.is_safe_download_url(url),
-                f"Valid public HTTPS URL was incorrectly rejected: {url}"
+                f"Valid configured Firebase Storage URL was rejected: {url}"
             )
+
+        rejected_urls = [
+            "https://firebasestorage.googleapis.com/v0/b/app/o/setup.sto",  # generic unknown bucket
+            "https://storage.googleapis.com/bucket/setup.sto",  # unknown bucket
+            "https://example.com/setups/race.sto",  # arbitrary external host
+            "https://firebasestorage.googleapis.com/v0/b/evil-bucket/o/grid-up.firebasestorage.app%2Fsetup.sto",  # substring spoof
+            "https://firebasestorage.googleapis.com:8443/v0/b/grid-up.firebasestorage.app/o/setup.sto",  # unexpected port
+            "https://user:pass@firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setup.sto",  # embedded credentials
+            "https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/..%2F..%2Fsecret.sto",  # encoded path traversal
+            "not-a-valid-url",
+        ]
+        for url in rejected_urls:
+            self.assertFalse(
+                self.bridge.is_safe_download_url(url),
+                f"Unsafe or untrusted URL was not rejected: {url}"
+            )
+
+    def test_staging_storage_url_isolation(self):
+        """Verify staging accepts staging bucket URLs and rejects production bucket URLs."""
+        orig_staging = getattr(self.bridge, "is_staging_build", False)
+        orig_buckets = getattr(self.bridge, "storage_buckets", ("grid-up.firebasestorage.app",))
+        try:
+            self.bridge.is_staging_build = True
+            self.bridge.storage_buckets = ("gridup-staging.firebasestorage.app", "gridup-staging.appspot.com")
+            self.assertTrue(
+                self.bridge.is_safe_download_url(
+                    "https://firebasestorage.googleapis.com/v0/b/gridup-staging.firebasestorage.app/o/setups%2Fspa.sto?alt=media"
+                )
+            )
+            self.assertFalse(
+                self.bridge.is_safe_download_url(
+                    "https://firebasestorage.googleapis.com/v0/b/grid-up.firebasestorage.app/o/setups%2Fspa.sto?alt=media"
+                )
+            )
+        finally:
+            self.bridge.is_staging_build = orig_staging
+            self.bridge.storage_buckets = orig_buckets
 
     def test_websocket_origin_security(self):
         """Verify WebSocket server rejects untrusted origins (CSWSH) and permits official team origins."""
