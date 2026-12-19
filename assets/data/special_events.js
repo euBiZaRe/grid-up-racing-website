@@ -633,7 +633,8 @@ window.__SPECIAL_EVENTS_DATA__ = [
       "GT3",
       "PCup",
       "GT4",
-      "TCR"
+      "TCR",
+      "MX-5"
     ],
     "description": "24 hours around the Green Hell. Multi-class endurance racing around the combined Nurburgring GP and Nordschleife 24h layout."
   },
