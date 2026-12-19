@@ -1,0 +1,42 @@
+name: Sync Printify Merchandise
+
+on:
+  schedule:
+    - cron: '*/30 * * * *' # Every 30 minutes
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  sync-printify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync Printify Products
+        env:
+          PRINTIFY_API_TOKEN: ${{ secrets.PRINTIFY_API_TOKEN }}
+          PRINTIFY_SHOP_ID: ${{ secrets.PRINTIFY_SHOP_ID }}
+        run: |
+          if [ -z "$PRINTIFY_API_TOKEN" ]; then
+            echo "PRINTIFY_API_TOKEN secret is not configured; skipping sync."
+            exit 0
+          fi
+          node scripts/sync-printify.js
+
+      - name: Commit and Push Changes
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add js/shop-products.js
+          if ! git diff --staged --quiet; then
+            git commit -m "auto: sync Printify merchandise catalogue [skip ci]"
+            git pull --rebase origin master
+            git push
+          fi
