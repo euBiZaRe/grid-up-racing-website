@@ -2334,12 +2334,15 @@
                         svgPath: 'M 15 35 Q 12 18 30 16 L 75 16 Q 92 18 90 35 Q 88 50 72 48 L 52 44 L 32 48 Q 15 50 15 35 Z'
                     };
 
-                    const eventUrl = resolveProfileEventUrl(d.eventId, d.eventName);
+                    const isGtc = d.isLeague || /\bgtc\b/i.test(`${d.eventId || ''} ${d.eventName || ''}`) || String(d.eventId || '').toLowerCase().startsWith('gtc-');
+                    const eventUrl = isGtc ? '' : resolveProfileEventUrl(d.eventId, d.eventName);
                     const card = document.createElement('article');
                     card.className = `featured-card ${posClass}`;
-                    card.style.cursor = 'pointer';
-                    card.title = 'View official event details';
-                    card.onclick = () => { window.location.href = eventUrl; };
+                    if (eventUrl) {
+                        card.style.cursor = 'pointer';
+                        card.title = 'View official event details';
+                        card.onclick = () => { window.location.href = eventUrl; };
+                    }
 
                     card.innerHTML = `
                         <div class="featured-stage">
@@ -2370,7 +2373,7 @@
                             </div>
                             <div class="featured-card-footer">
                                 <span>${esc(trackObj.name || d.trackName || '')}${trackObj.length ? ` &middot; ${esc(trackObj.length)}` : ''}</span>
-                                <a href="${esc(eventUrl)}" style="color: var(--brand-accent); text-decoration: none;" onclick="event.stopPropagation()">View Event &rarr;</a>
+                                ${eventUrl ? `<a href="${esc(eventUrl)}" style="color: var(--brand-accent); text-decoration: none;" onclick="event.stopPropagation()">View Event &rarr;</a>` : ''}
                             </div>
                         </div>
                     `;
