@@ -1,11 +1,24 @@
 import json
 import html as html_lib
-import firebase_admin
-from firebase_admin import credentials, firestore
 import requests
 import csv
 import os
 import re
+
+try:
+    from scripts.supabase_rest import (
+        delete_doc,
+        get_config,
+        get_doc,
+        merge_subdoc,
+    )
+except ImportError:
+    from supabase_rest import (
+        delete_doc,
+        get_config,
+        get_doc,
+        merge_subdoc,
+    )
 
 # Configuration
 SHEET_ID = "181MOfjcifgL-UhEo-4PG3NjbKqa7XlbXnUtatjhASTw"
@@ -20,36 +33,23 @@ GIDS = {
 
 EVENT_DIR = os.path.join(os.path.dirname(__file__), "../events")
 
-# Initialize Firebase
-def init_firebase():
-    sa_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
-    if sa_json:
-        try:
-            if not firebase_admin._apps:
-                cred = credentials.Certificate(json.loads(sa_json))
-                firebase_admin.initialize_app(cred)
-            return firestore.client()
-        except Exception as e:
-            print(f"Firebase init failed: {e}")
-    return None
-
-db = init_firebase()
-if db:
+has_supabase_write = bool(get_config(require_service_role=True))
+if has_supabase_write:
     try:
         for bad_id in ['TEST-EVENT', 'test-event']:
-            bad_doc = db.collection("events").document(bad_id)
-            if bad_doc.get().exists:
-                bad_doc.delete()
+            if get_doc("events", bad_id, require_service_role=True):
+                delete_doc("events", bad_id)
                 print(f"[OK] Purged '{bad_id}' from events collection.")
-            db.collection("race_lineups").document(bad_id).delete()
-            db.collection("event_availability").document(bad_id).delete()
-    except Exception as e:
+            delete_doc("race_lineups", bad_id)
+            delete_doc("event_availability", bad_id)
+    except Exception:
         pass
 
+
 def report_progress(current, total, event_name):
-    if db:
+    if has_supabase_write:
         try:
-            db.collection('sync_requests').doc('update-events.yml').update({
+            merge_subdoc('sync_requests', 'update-events.yml', {
                 'currentStep': current,
                 'totalSteps': total,
                 'currentEvent': event_name,

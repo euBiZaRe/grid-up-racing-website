@@ -21,16 +21,20 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          pip install requests==2.32.3 firebase-admin==6.6.0
+          pip install requests==2.32.3
           
       - name: Check for Sync Request
         id: check_sync
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/check_sync_requests.py update-events.yml
         continue-on-error: false
 
       - name: Run Sync Script
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python scripts/sync_sheets.py
 
       - name: Commit and Push Changes
@@ -47,15 +51,7 @@ jobs:
       - name: Cleanup Sync Request
         if: always()
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          python -c "
-          import firebase_admin, os, json
-          from firebase_admin import credentials, firestore
-          sa_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
-          if sa_json:
-              cred = credentials.Certificate(json.loads(sa_json))
-              firebase_admin.initialize_app(cred)
-              db = firestore.client()
-              db.collection('sync_requests').doc('update-events.yml').delete()
-          "
+          python -c "from scripts.supabase_rest import delete_subdoc; delete_subdoc('sync_requests', 'update-events.yml')"

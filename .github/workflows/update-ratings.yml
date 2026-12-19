@@ -21,12 +21,13 @@ jobs:
 
       - name: Install Dependencies
         run: |
-          pip install requests==2.32.3 firebase-admin==6.6.0
+          pip install requests==2.32.3
 
       - name: Run Rating Updater
         run: python scripts/update_iracing_ratings.py
         env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Commit and Push Changes
         run: |

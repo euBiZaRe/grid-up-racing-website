@@ -5,13 +5,11 @@ import sys
 import time
 from datetime import datetime, timezone
 import requests
+
 try:
-    import firebase_admin
-    from firebase_admin import credentials, firestore
+    from scripts.supabase_rest import get_config, list_docs, merge_doc
 except ImportError:
-    firebase_admin = None
-    credentials = None
-    firestore = None
+    from supabase_rest import get_config, list_docs, merge_doc
 
 # File paths
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -199,31 +197,8 @@ def fetch_garage61_team_ratings():
     print(f"[OK] Loaded Garage 61 ratings across {len(G61_TEAM_IDS)} teams (Mapped {len(by_cid)} unique iRacing accounts, {len(by_slug)} slugs)")
     return by_cid, by_name, by_slug
 
-def init_firebase():
-    """Initializes Firebase Admin SDK using environment variable or local credential."""
-    if not firebase_admin:
-        return None
-    sa_json = os.environ.get('FIREBASE_SERVICE_ACCOUNT')
-    if sa_json:
-        try:
-            cred = credentials.Certificate(json.loads(sa_json))
-            firebase_admin.initialize_app(cred)
-            return firestore.client()
-        except Exception as e:
-            print(f"Firebase init via env failed: {e}")
-
-    # Use standard GOOGLE_APPLICATION_CREDENTIALS env var if running locally
-    cred_path = os.environ.get('GOOGLE_APPLICATION_CREDENTIALS')
-    if cred_path and os.path.exists(cred_path):
-        try:
-            cred = credentials.Certificate(cred_path)
-            firebase_admin.initialize_app(cred)
-            return firestore.client()
-        except Exception as e:
-            print(f"Firebase init via GOOGLE_APPLICATION_CREDENTIALS failed: {e}")
-    return None
-
-db = init_firebase()
+def has_supabase_write():
+    return bool(get_config(require_service_role=True))
 
 def license_level_to_letter(license_level):
     """Converts iRacing license_level integer to letter code."""
@@ -434,81 +409,34 @@ def main():
     print(f"Timestamp: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')}")
     print("=" * 60)
 
-    # 1. Load Drivers from Firestore (with fallbacks)
+    # 1. Load Drivers from Supabase (with local fallback)
     drivers_list = []
     claims_map = {}
     users_map = {}
-    firestore_docs_map = {}
+    can_write_supabase = has_supabase_write()
 
-    if db:
-        try:
-            print("Fetching claims and users for customer ID resolution...")
-            claims_snap = db.collection("claims").get()
-            for doc in claims_snap:
-                d = doc.to_dict()
-                if d and d.get("iracingId"):
-                    claims_map[doc.id.strip().lower()] = str(d["iracingId"]).strip()
-                    if d.get("driverIdentity"):
-                        claims_map[d["driverIdentity"].strip().lower()] = str(d["iracingId"]).strip()
+    try:
+        print("Fetching claims and users for customer ID resolution from Supabase...")
+        for d in list_docs("claims"):
+            doc_id = str(d.get("_docId") or "").strip().lower()
+            if d.get("iracingId"):
+                if doc_id:
+                    claims_map[doc_id] = str(d["iracingId"]).strip()
+                if d.get("driverIdentity"):
+                    claims_map[str(d["driverIdentity"]).strip().lower()] = str(d["iracingId"]).strip()
 
-            users_snap = db.collection("users").get()
-            for doc in users_snap:
-                d = doc.to_dict()
-                if d and d.get("iracingId"):
-                    users_map[doc.id] = str(d["iracingId"]).strip()
+        for d in list_docs("users"):
+            doc_id = str(d.get("_docId") or "").strip()
+            if doc_id and d.get("iracingId"):
+                users_map[doc_id] = str(d["iracingId"]).strip()
 
-            print("Fetching drivers collection from Firestore...")
-            drivers_snap = db.collection("drivers").get()
-            for doc in drivers_snap:
-                data = doc.to_dict()
-                firestore_docs_map[doc.id] = data
-                data["_docId"] = doc.id
-                drivers_list.append(data)
-            print(f"Loaded {len(drivers_list)} drivers from Firestore via Admin SDK.")
-        except Exception as e:
-            print(f"Firestore Admin SDK error: {e}")
+        print("Fetching drivers collection from Supabase...")
+        drivers_list = list_docs("drivers")
+        print(f"Loaded {len(drivers_list)} drivers from Supabase.")
+    except Exception as e:
+        print(f"Supabase fetch error: {e}")
 
-    # Fallback: Query Firestore REST API if no service account credential in GitHub Actions
-    if not drivers_list:
-        try:
-            print("Fetching driver list from Firestore via REST API...")
-            url = "https://firestore.googleapis.com/v1/projects/grid-up/databases/(default)/documents/drivers?pageSize=100"
-            r = requests.get(url, timeout=15)
-            if r.status_code == 200:
-                docs = r.json().get("documents", [])
-
-                def parse_val(v):
-                    if not isinstance(v, dict):
-                        return v
-                    if "stringValue" in v:
-                        return v["stringValue"]
-                    if "integerValue" in v:
-                        return int(v["integerValue"])
-                    if "doubleValue" in v:
-                        return float(v["doubleValue"])
-                    if "booleanValue" in v:
-                        return v["booleanValue"]
-                    if "mapValue" in v:
-                        sub_fields = v.get("mapValue", {}).get("fields", {})
-                        return {k: parse_val(val) for k, val in sub_fields.items()}
-                    if "arrayValue" in v:
-                        sub_vals = v.get("arrayValue", {}).get("values", [])
-                        return [parse_val(val) for val in sub_vals]
-                    return None
-
-                for doc in docs:
-                    doc_path = doc.get("name", "")
-                    doc_id = doc_path.split("/")[-1]
-                    fields = doc.get("fields", {})
-                    driver_dict = {k: parse_val(v) for k, v in fields.items()}
-                    driver_dict["_docId"] = doc_id
-                    drivers_list.append(driver_dict)
-                print(f"Loaded {len(drivers_list)} drivers from Firestore via REST API.")
-
-        except Exception as e:
-            print(f"Firestore REST API fetch failed: {e}")
-
-    # Fallback to local files if Firestore is not available
+    # Fallback to local files if Supabase is not available
     if not drivers_list and os.path.exists(DRIVERS_JSON):
         print(f"Loading drivers from {DRIVERS_JSON}...")
         with open(DRIVERS_JSON, "r", encoding="utf-8") as f:
@@ -714,18 +642,21 @@ def main():
                 if ck:
                     local_stats[ck] = json.loads(json.dumps(clean_entry))
 
-            # Update Firestore if available
+            # Update Supabase if service-role key is available
             doc_id = driver.get("_docId")
-            if db and doc_id:
+            if can_write_supabase and doc_id:
                 try:
-                    db.collection("drivers").document(doc_id).set({
+                    merge_doc("drivers", doc_id, {
                         "iracing": driver["iracing"],
                         "iracingId": cid_str,
                         "stats": driver["stats"],
-                        "lastUpdated": firestore.SERVER_TIMESTAMP
-                    }, merge=True)
+                        "lastUpdated": {
+                            "iso": datetime.now(timezone.utc).isoformat(),
+                            "__type": "timestamp",
+                        },
+                    })
                 except Exception as fe:
-                    print(f"  Firestore update warning for {name}: {fe}")
+                    print(f"  Supabase update warning for {name}: {fe}")
 
             print(f"  [OK] Updated ratings for {name}")
         else:
