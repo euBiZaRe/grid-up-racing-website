@@ -163,7 +163,18 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     });
 });
 
-// Past Events Toggle
+// Special Events Year Tab & Past Events Toggle
+window.switchSpecialYear = function (yr) {
+    const activeYear = yr === '2026' ? '2026' : '2027';
+    document.querySelectorAll('[data-special-year]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-special-year') === activeYear);
+    });
+    const panel2027 = document.getElementById('special-2027-panel');
+    const pastSection = document.getElementById('pastEventsSection');
+    if (panel2027) panel2027.style.display = activeYear === '2027' ? 'block' : 'none';
+    if (pastSection) pastSection.style.display = activeYear === '2026' ? 'block' : 'none';
+};
+
 function initPastEventsToggle() {
     const toggleBtn = document.getElementById('togglePastEvents');
     const pastSection = document.getElementById('pastEventsSection');
@@ -1940,6 +1951,15 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
             `;
             pastList.appendChild(card);
         });
+    }
+
+    const badge2027 = document.getElementById('special-2027-badge');
+    if (badge2027 && Array.isArray(upcomingEvents)) {
+        badge2027.textContent = `${upcomingEvents.length} Events`;
+    }
+    const badge2026 = document.getElementById('special-2026-badge');
+    if (badge2026 && Array.isArray(pastEvents)) {
+        badge2026.textContent = `${pastEvents.length} Events`;
     }
 
     if (typeof window.refreshAdminEventControls === 'function') {
