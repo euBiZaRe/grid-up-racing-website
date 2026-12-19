@@ -11580,6 +11580,14 @@ body.meeting-mode-active .btn-summary-confirm {
             const allowAccess = document.getElementById('roster-allow-access').checked;
             const linkedSelect = document.getElementById('roster-linked-user');
             const linkedUid = linkedSelect ? (linkedSelect.value || '') : '';
+            const customAvatarInput = document.getElementById('roster-custom-avatar');
+            const rawCustomAvatar = customAvatarInput ? customAvatarInput.value.trim() : '';
+            const customAvatarUrl = rawCustomAvatar
+                ? (typeof window.sanitizeAvatarUrl === 'function' ? window.sanitizeAvatarUrl(rawCustomAvatar) : rawCustomAvatar)
+                : '';
+            if (rawCustomAvatar && !customAvatarUrl) {
+                return alert("Please enter a valid http/https image URL for Custom Profile Picture.");
+            }
             let linkedDiscordName = '';
             if (linkedUid && linkedSelect && linkedSelect.selectedIndex >= 0) {
                 const optText = linkedSelect.options[linkedSelect.selectedIndex].text;
@@ -11598,6 +11606,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 allowAccess,
                 linkedUid,
                 linkedDiscordName,
+                customAvatarUrl,
                 lastUpdated: firebase.firestore.FieldValue.serverTimestamp() 
             };
 
@@ -11610,6 +11619,12 @@ body.meeting-mode-active .btn-summary-confirm {
                 } else {
                     await db.collection("drivers").add(data);
                     console.log("New driver added successfully");
+                }
+                if (typeof window.syncPublicDriverProfile === 'function') {
+                    window.syncPublicDriverProfile(name, { customAvatarUrl }).catch(() => {});
+                }
+                if (linkedUid) {
+                    db.collection("users").doc(linkedUid).set({ customAvatarUrl }, { merge: true }).catch(() => {});
                 }
 
                 // Automatically request profile sync so the HTML page is created/updated
@@ -11663,6 +11678,8 @@ body.meeting-mode-active .btn-summary-confirm {
             document.getElementById('roster-slug').value = d.slug || '';
             document.getElementById('roster-active').checked = d.active !== false;
             document.getElementById('roster-allow-access').checked = !!d.allowAccess;
+            const avatarInput = document.getElementById('roster-custom-avatar');
+            if (avatarInput) avatarInput.value = d.customAvatarUrl || '';
             populateUserDropdown(d.linkedUid || (ALL_CLAIMS_MAP[d.name] ? ALL_CLAIMS_MAP[d.name].discordId : ''));
             document.getElementById('driver-form-title').textContent = "Edit Team Member";
             
@@ -12188,6 +12205,11 @@ body.meeting-mode-active .btn-summary-confirm {
                     <option value="">-- No User Linked (Auto-match by Driver Name) --</option>
                 </select>
                 <p style="font-size: 0.6rem; color: var(--text-muted); margin-top: 5px;">Select which registered Discord account belongs to this team member.</p>
+            </div>
+            <div>
+                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">CUSTOM PROFILE PICTURE URL (ADMIN OVERRIDE)</label>
+                <input type="url" id="roster-custom-avatar" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="Leave blank to use their Discord picture">
+                <p style="font-size: 0.6rem; color: var(--text-muted); margin-top: 5px;">Drivers automatically use their Discord avatar unless you set a custom image URL here.</p>
             </div>
             <div style="display: flex; align-items: center; gap: 10px; background: rgba(0, 255, 136, 0.06); border: 1px solid rgba(0, 255, 136, 0.25); padding: 0.85rem 1rem; border-radius: 8px;">
                 <input type="checkbox" id="roster-allow-access" style="width: 20px; height: 20px; accent-color: #00ff88; cursor: pointer;">

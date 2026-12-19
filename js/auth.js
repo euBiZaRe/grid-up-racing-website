@@ -354,13 +354,28 @@ async function enrichAuthData(user) {
                 }
             }
 
-            // Check Custom Avatar
+            // Check Custom Avatar (admin override) -> fallback to Discord photoURL
+            let userData = null;
             if (userDoc && userDoc.exists) {
-                const userData = userDoc.data();
+                userData = userDoc.data();
                 if (userData.customAvatarUrl) {
                     finalAvatar = userData.customAvatarUrl;
+                } else if (user.photoURL) {
+                    finalAvatar = user.photoURL;
                 } else if (userData.photoURL) {
                     finalAvatar = userData.photoURL;
+                }
+            }
+            // Keep Discord photoURL synced onto users/public_profiles/drivers (without touching customAvatarUrl)
+            if (user.photoURL && (!userData || userData.photoURL !== user.photoURL)) {
+                db.collection("users").doc(user.uid).set({ photoURL: user.photoURL }, { merge: true }).catch(() => {});
+                if (verifiedDriverName && typeof window.syncPublicDriverProfile === 'function') {
+                    window.syncPublicDriverProfile(verifiedDriverName, { photoURL: user.photoURL, verified: true });
+                }
+                if (verifiedDriverName) {
+                    db.collection("drivers").where("name", "==", verifiedDriverName).limit(1).get().then(snap => {
+                        if (!snap.empty) snap.docs[0].ref.set({ photoURL: user.photoURL }, { merge: true }).catch(() => {});
+                    }).catch(() => {});
                 }
             }
         } catch (e) {
@@ -1466,6 +1481,11 @@ async function syncPublicDriverProfile(driverName, profileData) {
         if (safeAv && safeAv.length <= 200000) payload.customAvatarUrl = safeAv;
         else if (!profileData.customAvatarUrl) payload.customAvatarUrl = '';
     }
+    if ('photoURL' in profileData && profileData.photoURL !== undefined) {
+        const safePhoto = sanitizeAvatarUrl(profileData.photoURL);
+        if (safePhoto && safePhoto.length <= 200000) payload.photoURL = safePhoto;
+        else if (!profileData.photoURL) payload.photoURL = '';
+    }
     if ('verified' in profileData && typeof profileData.verified === 'boolean') {
         payload.verified = profileData.verified;
     }
@@ -1491,8 +1511,9 @@ async function loadDriverCustomInfo(driverName) {
             if (badge) badge.style.display = 'flex';
         }
 
-        if (data.customAvatarUrl) {
-            const safeAvatar = sanitizeAvatarUrl(data.customAvatarUrl);
+        const rawAvatar = data.customAvatarUrl || data.photoURL || data.avatarUrl || data.discordAvatarUrl || '';
+        if (rawAvatar) {
+            const safeAvatar = sanitizeAvatarUrl(rawAvatar);
             if (safeAvatar) {
                 const avatarEl = document.getElementById("driver-avatar-container") || document.querySelector(".driver-avatar-container");
                 if (avatarEl) {
