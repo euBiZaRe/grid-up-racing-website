@@ -2411,6 +2411,7 @@ async function renderEventResults(eventId, targetElement) {
         existing.forEach(el => el.remove());
         
         let rowsHtml = '';
+        const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
         docs.forEach(d => {
             const rawDriversList = Array.isArray(d.drivers) ? d.drivers : (d.drivers ? String(d.drivers).split(',') : []);
             const drivers = rawDriversList
@@ -2424,15 +2425,19 @@ async function renderEventResults(eventId, targetElement) {
             rowsHtml += `
                 <tr>
                     <td>
-                        <div class="team-results-team-name">${(typeof escapeHtml==='function'?escapeHtml(d.teamName || 'GRiD UP'):(d.teamName || 'GRiD UP'))}</div>
-                        <div class="team-results-car-name">${(typeof escapeHtml==='function'?escapeHtml(d.car || ''):(d.car || ''))}</div>
-                        ${drivers ? `<div class="team-results-drivers">${drivers}</div>` : ''}
-                    </td>
-                    <td class="team-results-qualy">
-                        ${d.qualy || '-'}
+                        <div class="team-results-team-name">${esc(d.teamName || 'GRiD UP')}</div>
                     </td>
                     <td>
-                        <span class="team-results-finish ${finishClass}" style="${finishStyle}">${finishPos}</span>
+                        <div class="team-results-car-name">${esc(d.car || '—')}</div>
+                    </td>
+                    <td>
+                        <div class="team-results-drivers">${esc(drivers || '—')}</div>
+                    </td>
+                    <td class="team-results-qualy">
+                        ${esc(d.qualy || '-')}
+                    </td>
+                    <td>
+                        <span class="team-results-finish ${finishClass}" style="${finishStyle}">${esc(finishPos)}</span>
                     </td>
                 </tr>
             `;
@@ -2444,7 +2449,9 @@ async function renderEventResults(eventId, targetElement) {
                 <table class="team-results-table">
                     <thead>
                         <tr>
-                            <th>Team / Car</th>
+                            <th>Team</th>
+                            <th>Car</th>
+                            <th>Drivers</th>
                             <th>Qualy</th>
                             <th>Finish</th>
                         </tr>
@@ -2502,6 +2509,7 @@ async function openEventResultsModal(eventId, eventName = '') {
         }
 
         let rowsHtml = '';
+        const esc = typeof escapeHtml === 'function' ? escapeHtml : (v) => String(v ?? '');
         docs.forEach(d => {
             const rawDriversList = Array.isArray(d.drivers) ? d.drivers : (d.drivers ? String(d.drivers).split(',') : []);
             const drivers = rawDriversList
@@ -2513,16 +2521,20 @@ async function openEventResultsModal(eventId, eventName = '') {
             const finishClass = getFinishPositionClass(finishPos);
             rowsHtml += `
                 <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.06);">
-                    <td style="padding: 1.1rem 1rem; text-align: left;">
-                        <strong style="color: #ffffff; font-size: 0.95rem; letter-spacing: 0.5px;">${d.teamName || 'GRiD UP'}</strong><br>
-                        <span style="font-size: 0.8rem; color: #94a3b8; margin-top: 0.15rem; display: inline-block;">${d.car || ''}</span><br>
-                        ${drivers ? `<span style="font-size: 0.75rem; color: #64748b; margin-top: 0.15rem; display: inline-block;">${drivers}</span>` : ''}
+                    <td style="padding: 1rem; text-align: left;">
+                        <strong style="color: #ffffff; font-size: 0.95rem; letter-spacing: 0.3px;">${esc(d.teamName || 'GRiD UP')}</strong>
                     </td>
-                    <td style="padding: 1.1rem 1rem; text-align: left; font-family: var(--font-heading); color: #94a3b8; font-size: 0.9rem;">
-                        ${d.qualy || '-'}
+                    <td style="padding: 1rem; text-align: left;">
+                        <span style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--brand-accent, #38bdf8);">${esc(d.car || '—')}</span>
                     </td>
-                    <td style="padding: 1.1rem 1rem; text-align: right;">
-                        <strong class="${finishClass}" style="font-family: var(--font-heading); ${finishStyle} font-weight: 900; font-size: 1.25rem; letter-spacing: 0.5px;">${finishPos}</strong>
+                    <td style="padding: 1rem; text-align: left;">
+                        <span style="font-size: 0.85rem; color: #cbd5e1;">${esc(drivers || '—')}</span>
+                    </td>
+                    <td style="padding: 1rem; text-align: left; font-family: var(--font-mono); color: #94a3b8; font-size: 0.88rem;">
+                        ${esc(d.qualy || '-')}
+                    </td>
+                    <td style="padding: 1rem; text-align: right;">
+                        <strong class="${finishClass}" style="font-family: var(--font-heading); ${finishStyle} font-weight: 900; font-size: 1.25rem; letter-spacing: 0.5px;">${esc(finishPos)}</strong>
                     </td>
                 </tr>
             `;
@@ -2531,13 +2543,15 @@ async function openEventResultsModal(eventId, eventName = '') {
         content.innerHTML = `
             <div style="margin-bottom: 1.5rem; padding-right: 2rem;">
                 <h2 style="font-family: var(--font-heading); font-size: 1.35rem; font-weight: 900; letter-spacing: 2px; color: #ff334b; text-transform: uppercase; margin: 0;">TEAM RESULTS</h2>
-                ${eventName ? `<p style="font-size: 0.85rem; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.25rem;">${eventName}</p>` : ''}
+                ${eventName ? `<p style="font-size: 0.85rem; color: var(--primary); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.25rem;">${esc(eventName)}</p>` : ''}
             </div>
             <div class="results-table-container" style="overflow-x: auto;">
                 <table style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.12); text-align: left;">
-                            <th style="padding: 0.75rem 1rem; font-family: var(--font-heading); font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Team / Car</th>
+                            <th style="padding: 0.75rem 1rem; font-family: var(--font-heading); font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Team</th>
+                            <th style="padding: 0.75rem 1rem; font-family: var(--font-heading); font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Car</th>
+                            <th style="padding: 0.75rem 1rem; font-family: var(--font-heading); font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Drivers</th>
                             <th style="padding: 0.75rem 1rem; font-family: var(--font-heading); font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Qualy</th>
                             <th style="padding: 0.75rem 1rem; font-family: var(--font-heading); font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; text-align: right;">Finish</th>
                         </tr>
