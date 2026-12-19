@@ -980,7 +980,6 @@
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.5"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
                             My Race Trophies &amp; Event Finishes
                         </h2>
-                        <span style="font-size: 0.72rem; color: var(--text-muted);">Click any poster to expand in HD</span>
                     </div>
                     <div id="trophy-gallery" class="featured-podiums-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;">
                         <p style="text-align: center; color: var(--text-muted); grid-column: 1/-1; padding: 2rem 0;">Loading your achievements...</p>
@@ -2280,6 +2279,37 @@
                     return 'spa';
                 }
 
+                function resolveProfileEventUrl(eventId = '', eventName = '') {
+                    const pastStatic = new Set(['iracing-roar', 'daytona-24', 'daytona-500', 'bathurst-12', 'sebring-12hr']);
+                    const eventStatic = new Set([
+                        '992-endurance-cup', 'bathurst-1000', 'brickyard-400', 'britcar-24hr',
+                        'chili-bowl', 'crandon-championship', 'ff1600-festival', 'firecracker-400',
+                        'homestead-championship', 'imsa-classic-500', 'indy-500', 'indy-8h',
+                        'knoxville-nationals', 'nurburgring-24h', 'petit-le-mans', 'portimao-1000',
+                        'production-car-challenge', 'road-america-6h', 'scca-runoffs',
+                        'sfl-mountain-showdown', 'southern-500', 'spa-24hr', 'suzuka-1000km',
+                        'thruxton-4h', 'watkins-glen-6h', 'winter-derby', 'world-600'
+                    ]);
+                    const rawId = String(eventId || '').trim();
+                    const baseId = rawId.toLowerCase().replace(/-202\d$/, '');
+                    if (pastStatic.has(baseId)) return `events/past/${baseId}.html`;
+                    if (eventStatic.has(baseId)) return `events/${baseId}.html`;
+                    const hay = `${rawId} ${eventName}`.toLowerCase();
+                    for (const slug of pastStatic) {
+                        if (hay.includes(slug)) return `events/past/${slug}.html`;
+                    }
+                    for (const slug of eventStatic) {
+                        if (hay.includes(slug)) return `events/${slug}.html`;
+                    }
+                    if (hay.includes('watkins') || hay.includes('glen')) return 'events/watkins-glen-6h.html';
+                    if (hay.includes('992')) return 'events/992-endurance-cup.html';
+                    if (hay.includes('britcar')) return 'events/britcar-24hr.html';
+                    if (hay.includes('petit')) return 'events/petit-le-mans.html';
+                    if (hay.includes('road america')) return 'events/road-america-6h.html';
+                    if (rawId) return `events/details.html?id=${encodeURIComponent(rawId)}`;
+                    return 'events.html';
+                }
+
                 matchedTrophies.forEach((d) => {
                     const driverListHtml = (d.drivers || []).map(name => {
                         const nStr = String(name || '').trim();
@@ -2304,11 +2334,12 @@
                         svgPath: 'M 15 35 Q 12 18 30 16 L 75 16 Q 92 18 90 35 Q 88 50 72 48 L 52 44 L 32 48 Q 15 50 15 35 Z'
                     };
 
+                    const eventUrl = resolveProfileEventUrl(d.eventId, d.eventName);
                     const card = document.createElement('article');
                     card.className = `featured-card ${posClass}`;
                     card.style.cursor = 'pointer';
-                    card.title = 'Click to view & download race poster';
-                    card.onclick = () => openCardModal(d);
+                    card.title = 'View official event details';
+                    card.onclick = () => { window.location.href = eventUrl; };
 
                     card.innerHTML = `
                         <div class="featured-stage">
@@ -2339,7 +2370,7 @@
                             </div>
                             <div class="featured-card-footer">
                                 <span>${esc(trackObj.name || d.trackName || '')}${trackObj.length ? ` &middot; ${esc(trackObj.length)}` : ''}</span>
-                                <span style="color: var(--brand-accent);">View Poster &rarr;</span>
+                                <a href="${esc(eventUrl)}" style="color: var(--brand-accent); text-decoration: none;" onclick="event.stopPropagation()">View Event &rarr;</a>
                             </div>
                         </div>
                     `;
