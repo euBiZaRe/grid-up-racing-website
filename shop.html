@@ -28,11 +28,11 @@
     <meta charset="UTF-8">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Team Store | GRiD UP Sim Racing</title>
-    <meta name="description" content="Official GRiD UP Sim Racing merchandise store — team jerseys, hoodies, headwear, and pitwear.">
+    <title>Official Merchandise | GRiD UP Sim Racing</title>
+    <meta name="description" content="Official GRiD UP Sim Racing merchandise store — team apparel and accessories fulfilled through Printify.">
     <meta name="keywords" content="GRiD UP shop, grid up merch, grid up sim racing merchandise, sim racing gear">
-    <meta property="og:title" content="GRiD UP Sim Racing | Team Store">
-    <meta property="og:description" content="Official GRiD UP Sim Racing merchandise store — team apparel and accessories.">
+    <meta property="og:title" content="GRiD UP Sim Racing | Official Merchandise">
+    <meta property="og:description" content="Represent GRiD UP on and off the track. Official teamwear fulfilled securely by Printify.">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://gridup.online/shop.html">
     <meta property="og:image" content="https://gridup.online/assets/hero-sunset-gt3.jpg">
@@ -46,44 +46,277 @@
     <link rel="icon" type="image/png" href="assets/G_2.png">
 
     <style>
-        .store-banner {
+        .shop-hero {
+            position: relative;
             background-color: var(--surface-base);
-            border: 1px solid var(--border-subtle);
-            border-top: 3px solid var(--brand-primary);
-            border-radius: var(--radius-md);
-            padding: var(--space-8);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: calc(var(--space-12) + 2.5rem) 0 var(--space-12);
+            overflow: hidden;
+        }
+        .shop-hero-grid {
             display: grid;
-            grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.7fr);
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
             gap: var(--space-8);
             align-items: center;
         }
-        .store-crest-panel {
+        .shop-hero-title {
+            font-size: clamp(2.1rem, 4.5vw, 3.35rem);
+            line-height: 1.02;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            margin: var(--space-3) 0 var(--space-4);
+            color: var(--ink-primary);
+        }
+        .shop-hero-copy {
+            color: var(--ink-secondary);
+            font-size: 1rem;
+            line-height: 1.65;
+            max-width: 54ch;
+            margin-bottom: var(--space-6);
+        }
+        .shop-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-3);
+            align-items: center;
+        }
+        .shop-hero-media {
+            position: relative;
+            border: 1px solid var(--border-default);
+            border-top: 3px solid var(--brand-primary);
+            border-radius: var(--radius-md);
+            overflow: hidden;
             background-color: var(--surface-canvas);
-            border: 1px solid var(--border-subtle);
+            aspect-ratio: 16 / 10;
+        }
+        .shop-hero-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .shop-hero-badge {
+            position: absolute;
+            left: var(--space-4);
+            bottom: var(--space-4);
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+            padding: 0.4rem 0.75rem;
+            background-color: rgba(9, 10, 15, 0.88);
+            border: 1px solid var(--border-default);
             border-radius: var(--radius-sm);
-            padding: var(--space-8);
+            font-size: 0.75rem;
+            color: var(--ink-primary);
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .shop-section {
+            padding: var(--space-10) 0;
+        }
+        .shop-section-head {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: var(--space-4);
+            margin-bottom: var(--space-6);
+            padding-bottom: var(--space-4);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .shop-section-title {
+            font-size: clamp(1.5rem, 2.8vw, 2.1rem);
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+            margin-top: var(--space-1);
+        }
+
+        .shop-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            align-items: center;
+        }
+        .shop-filter-btn {
+            min-height: 2.35rem;
+            padding: 0.45rem 0.95rem;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-default);
+            background-color: var(--surface-base);
+            color: var(--ink-secondary);
+            font-family: var(--font-heading, 'Barlow Condensed', sans-serif);
+            font-size: 0.88rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+        }
+        .shop-filter-btn:hover {
+            border-color: var(--brand-primary);
+            color: var(--ink-primary);
+        }
+        .shop-filter-btn:focus-visible {
+            outline: 2px solid var(--brand-accent);
+            outline-offset: 2px;
+        }
+        .shop-filter-btn[aria-pressed="true"] {
+            background-color: var(--brand-primary);
+            border-color: var(--brand-primary);
+            color: #FFFFFF;
+        }
+
+        .shop-product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 380px));
+            gap: var(--space-6);
+        }
+        .shop-product-card {
             display: flex;
             flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            gap: var(--space-4);
-        }
-        .store-highlights {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: var(--space-5);
-            margin-top: var(--space-6);
-        }
-        .store-highlight-card {
             background-color: var(--surface-base);
             border: 1px solid var(--border-subtle);
             border-radius: var(--radius-md);
-            padding: var(--space-5);
+            overflow: hidden;
+            transition: border-color 0.18s ease, transform 0.18s ease;
         }
-        @media (max-width: 860px) {
-            .store-banner,
-            .store-highlights { grid-template-columns: 1fr; }
+        .shop-product-card:hover {
+            border-color: var(--brand-border);
+            transform: translateY(-2px);
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .shop-product-card,
+            .shop-filter-btn {
+                transition: none;
+            }
+            .shop-product-card:hover {
+                transform: none;
+            }
+        }
+        .shop-product-media {
+            display: block;
+            aspect-ratio: 1 / 1;
+            background-color: var(--surface-elevated);
+            border-bottom: 1px solid var(--border-subtle);
+            overflow: hidden;
+        }
+        .shop-product-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+        .shop-product-body {
+            padding: var(--space-5);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+            flex: 1;
+        }
+        .shop-product-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: var(--space-2);
+        }
+        .shop-product-category {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--brand-accent);
+        }
+        .shop-product-price {
+            font-size: 0.98rem;
+            font-weight: 700;
+            color: var(--ink-primary);
+        }
+        .shop-product-title {
+            font-size: 1.25rem;
+            line-height: 1.25;
+            color: var(--ink-primary);
+        }
+        .shop-product-desc {
+            font-size: 0.88rem;
+            color: var(--ink-secondary);
+            line-height: 1.55;
+            flex: 1;
+        }
+        .shop-product-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: var(--space-3);
+            padding-top: var(--space-3);
+            border-top: 1px solid var(--border-subtle);
+            flex-wrap: wrap;
+        }
+        .shop-product-btn {
+            font-size: 0.82rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+        .shop-product-external {
+            font-size: 0.75rem;
+            color: var(--ink-muted);
+        }
+
+        .shop-promo-band {
+            background-color: var(--surface-base);
+            border: 1px solid var(--border-subtle);
+            border-left: 3px solid var(--brand-primary);
+            border-radius: var(--radius-md);
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+            overflow: hidden;
+        }
+        .shop-promo-copy {
+            padding: var(--space-8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: var(--space-4);
+        }
+        .shop-promo-media {
+            min-height: 240px;
+            background-color: var(--surface-canvas);
+        }
+        .shop-promo-media img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        .shop-final-cta {
+            background-color: var(--surface-base);
+            border: 1px solid var(--border-default);
+            border-top: 3px solid var(--brand-primary);
+            border-radius: var(--radius-md);
+            padding: var(--space-8);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: var(--space-6);
+        }
+
+        @media (max-width: 900px) {
+            .shop-hero-grid,
+            .shop-promo-band {
+                grid-template-columns: 1fr;
+            }
+            .shop-hero {
+                padding: calc(var(--space-8) + 3.5rem) 0 var(--space-8);
+            }
+            .shop-promo-copy,
+            .shop-final-cta {
+                padding: var(--space-6);
+            }
+            .shop-product-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
     <link rel="stylesheet" href="css/winter-effects.css?v=20261217v5">
@@ -128,54 +361,97 @@
         </div>
     </nav>
 
-    <header class="page-header">
-        <div class="container page-header-inner">
-            <div class="page-header-copy">
-                <span class="eyebrow">Official Teamwear</span>
-                <h1 class="page-header-title">GRiD UP Store</h1>
-                <p class="page-header-desc">Official GRiD UP Sim Racing jerseys, hoodies, caps, and desk accessories — fulfilled directly through our dedicated storefront.</p>
+    <!-- A. Shop Hero Section -->
+    <header class="shop-hero" aria-labelledby="shop-hero-heading">
+        <div class="container shop-hero-grid">
+            <div>
+                <span class="eyebrow">GRiD UP Sim Racing • Teamwear</span>
+                <h1 id="shop-hero-heading" class="shop-hero-title">OFFICIAL GRiD UP MERCHANDISE</h1>
+                <p class="shop-hero-copy">
+                    Represent GRiD UP Sim Racing on and off the track. Browse official team apparel fulfilled directly through our dedicated Printify storefront.
+                </p>
+                <div class="shop-hero-actions">
+                    <a href="#catalogue" id="explore-collection-btn" class="btn btn-primary">EXPLORE COLLECTION</a>
+                    <a href="https://grid-up.printify.me/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+                        Visit Printify Store &rarr;
+                    </a>
+                </div>
             </div>
-            <a href="https://gridup.shop/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Enter the Shop &rarr;</a>
+
+            <div class="shop-hero-media">
+                <img src="assets/hero-sunset-gt3.jpg" alt="GRiD UP Sim Racing GT3 endurance car at sunset" width="1280" height="800" decoding="async">
+                <div class="shop-hero-badge">
+                    <img src="assets/G_2.png" alt="" width="18" height="18" style="height: 18px; width: 18px;">
+                    <span>Fulfilled by Printify</span>
+                </div>
+            </div>
         </div>
     </header>
 
-    <main class="container page-main">
-        <section class="store-banner">
-            <div>
-                <span class="eyebrow">gridup.shop</span>
-                <h2 style="font-size: clamp(1.8rem, 3.2vw, 2.5rem); margin-bottom: var(--space-3);">Official GRiD UP Apparel &amp; Pitwear</h2>
-                <p style="color: var(--ink-secondary); font-size: 0.96rem; line-height: 1.68; margin-bottom: var(--space-6); max-width: 560px;">
-                    Every purchase directly supports team server hosting, broadcast graphics, and endurance event operations across our iRacing squads. Browse the full range of custom-branded jerseys, team hoodies, and accessories on our external storefront.
-                </p>
-                <div style="display: flex; gap: var(--space-3); flex-wrap: wrap;">
-                    <a href="https://gridup.shop/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Visit gridup.shop &rarr;</a>
-                    <a href="index.html" class="btn btn-secondary">Back to Home</a>
+    <main class="container">
+        <!-- B. Featured Merchandise -->
+        <section class="shop-section" aria-labelledby="featured-merch-heading">
+            <div class="shop-section-head">
+                <div>
+                    <span class="eyebrow">Featured Release</span>
+                    <h2 id="featured-merch-heading" class="shop-section-title">Featured Merchandise</h2>
+                </div>
+                <span class="mono" style="font-size: 0.78rem; color: var(--ink-muted);">Direct Printify Product Links</span>
+            </div>
+            <div id="featured-merch-grid" class="shop-product-grid"></div>
+        </section>
+
+        <!-- C. Product Catalogue -->
+        <section id="catalogue" class="shop-section" aria-labelledby="catalogue-heading">
+            <div class="shop-section-head">
+                <div>
+                    <span class="eyebrow">Catalogue</span>
+                    <h2 id="catalogue-heading" class="shop-section-title">Team Apparel Collection</h2>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4);">
+                    <div id="shop-category-filters" class="shop-filter-bar" role="group" aria-label="Filter merchandise by category"></div>
+                    <span id="catalogue-count" class="mono" style="font-size: 0.78rem; color: var(--ink-muted);"></span>
                 </div>
             </div>
-            <div class="store-crest-panel">
-                <img src="assets/G_2.png" alt="GRiD UP Crest" width="84" height="84" style="height: 84px; width: auto;">
-                <div class="brand-title" style="font-size: 1.6rem;"><span class="brand-white">GRiD</span> <span class="brand-purple">UP</span></div>
-                <span class="mono" style="font-size: 0.72rem; color: var(--ink-muted); letter-spacing: 0.1em;">OFFICIAL MERCHANDISE</span>
+            <div id="catalogue-grid" class="shop-product-grid"></div>
+        </section>
+
+        <!-- D. Branded Collection Section -->
+        <section class="shop-section" aria-labelledby="collection-story-heading">
+            <div class="shop-promo-band">
+                <div class="shop-promo-copy">
+                    <span class="eyebrow">Team Identity</span>
+                    <h2 id="collection-story-heading" class="shop-section-title" style="margin-top: 0;">Built for Race Days &amp; Sim Rigs</h2>
+                    <p style="color: var(--ink-secondary); font-size: 0.94rem; line-height: 1.65;">
+                        Designed around GRiD UP's matte carbon and purple motorsport identity for endurance drivers, engineers, and community supporters.
+                    </p>
+                    <div>
+                        <a href="https://grid-up.printify.me/" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">
+                            Open GRiD UP on Printify &rarr;
+                        </a>
+                    </div>
+                </div>
+                <div class="shop-promo-media">
+                    <img src="assets/Endurance Team.jpg" alt="GRiD UP endurance racing lineup" width="1200" height="750" loading="lazy" decoding="async">
+                </div>
             </div>
         </section>
 
-        <div class="store-highlights">
-            <div class="store-highlight-card">
-                <span class="eyebrow">Apparel</span>
-                <h3 style="font-size: 1.25rem; margin-bottom: 0.45rem;">Team Jerseys &amp; Hoodies</h3>
-                <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">Signature GRiD UP purple and carbon teamwear designed for race days and endurance broadcasts.</p>
+        <!-- E. Final Shopping Call to Action -->
+        <section class="shop-section" aria-labelledby="final-shop-cta-heading">
+            <div class="shop-final-cta">
+                <div>
+                    <span class="eyebrow">Secure Checkout &amp; Fulfilment</span>
+                    <h2 id="final-shop-cta-heading" class="shop-section-title" style="margin-top: var(--space-1);">EXPLORE THE FULL COLLECTION</h2>
+                    <p style="color: var(--ink-secondary); font-size: 0.92rem; line-height: 1.6; max-width: 58ch; margin-top: var(--space-2);">
+                        All purchases, payment processing, production, and worldwide shipping are handled securely through the official GRiD UP Printify Pop-Up Store.
+                    </p>
+                </div>
+                <a href="https://grid-up.printify.me/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+                    EXPLORE THE FULL COLLECTION &rarr;
+                </a>
             </div>
-            <div class="store-highlight-card">
-                <span class="eyebrow">Accessories</span>
-                <h3 style="font-size: 1.25rem; margin-bottom: 0.45rem;">Headwear &amp; Sim Rig Gear</h3>
-                <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">Caps, desk mats, drinkware, and subtle crest accessories built for everyday use.</p>
-            </div>
-            <div class="store-highlight-card">
-                <span class="eyebrow">Direct Support</span>
-                <h3 style="font-size: 1.25rem; margin-bottom: 0.45rem;">Community Funded</h3>
-                <p style="font-size: 0.88rem; color: var(--ink-secondary); line-height: 1.55;">Proceeds go straight back into hosted endurance practice servers, liveries, and team events.</p>
-            </div>
-        </div>
+        </section>
     </main>
 
     <footer class="gu-footer">
@@ -232,6 +508,8 @@
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="js/supabase-compat.js?v=20261217"></script>
     <script defer src="js/auth.js?v=20261217v3"></script>
+    <script defer src="js/shop-products.js?v=20261219v1"></script>
+    <script defer src="js/shop.js?v=20261219v1"></script>
     <script defer src="script.js?v=20261121v3"></script>
     <script defer src="js/winter-effects.js?v=20261217v5"></script>
 </body>
