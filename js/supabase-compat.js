@@ -799,7 +799,7 @@
                     if (res.error) throw res.error;
                     var out = {};
                     (res.data || []).forEach(function (r) {
-                        var d = r.payload || {};
+                        var d = r.data || r.payload || {};
                         out[r.stream_key] = d;
                     });
                     return out;
@@ -807,7 +807,7 @@
             } else {
                 return sb.from('live_streams').select('*').eq('team_id', teamId).eq('stream_key', parts[3]).maybeSingle().then(function (res) {
                     if (res.error) throw res.error;
-                    return res.data ? res.data.payload : null;
+                    return res.data ? (res.data.data || res.data.payload) : null;
                 });
             }
         }
@@ -832,7 +832,6 @@
                 id: parts[1],
                 data: val,
                 owner_uid: val.ownerUid || (currentUserObj ? currentUserObj.uid : null),
-                team_id: val.teamId || null,
                 updated_at: new Date().toISOString()
             }, { onConflict: 'id' });
         }
@@ -849,17 +848,18 @@
         if (parts[0] === 'teams' && parts[2] === 'streams' && parts[3]) {
             var teamId = parts[1];
             var streamKey = parts[3];
+            var streamPath = 'teams/' + teamId + '/streams/' + streamKey;
             if (val === null) {
-                return sb.from('live_streams').delete().eq('team_id', teamId).eq('stream_key', streamKey);
+                return sb.from('live_streams').delete().eq('path', streamPath);
             }
             return sb.from('live_streams').upsert({
+                path: streamPath,
                 team_id: teamId,
                 stream_key: streamKey,
                 owner_uid: val.ownerUid || (currentUserObj ? currentUserObj.uid : null),
-                driver_name: val.driverName || null,
-                payload: val,
+                data: val,
                 updated_at: new Date().toISOString()
-            }, { onConflict: 'team_id,stream_key' });
+            }, { onConflict: 'path' });
         }
         var parentPath = 'rtdb/' + (parts.length > 1 ? parts.slice(0, -1).join('/') : '');
         var docId = parts[parts.length - 1] || 'root';
@@ -934,7 +934,7 @@
                         delete streamCache[ev.old.stream_key];
                         emitCache();
                     } else if (ev.new && ev.new.stream_key) {
-                        streamCache[ev.new.stream_key] = ev.new.payload || {};
+                        streamCache[ev.new.stream_key] = ev.new.data || ev.new.payload || {};
                         emitCache();
                     }
                 })
