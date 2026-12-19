@@ -3823,7 +3823,8 @@ body.meeting-mode-active .btn-summary-confirm {
                 <div id="results-subsect-manual">
                     <div class="admin-split-2col">
                         <div class="glass" style="padding: 2.5rem;">
-                            <h3 style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">ADD RACE RESULT</h3>
+                            <h3 id="result-form-heading" style="color: var(--primary); margin-bottom: 2rem; font-size: 0.9rem; letter-spacing: 2px;">ADD RACE RESULT</h3>
+                            <input type="hidden" id="edit-result-id" value="">
                             <div style="display: grid; gap: 1.5rem;">
                                 <div>
                                     <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">EVENT</label>
@@ -3879,7 +3880,10 @@ body.meeting-mode-active .btn-summary-confirm {
                                     <input type="checkbox" id="result-fewest-incidents" style="display: none;">
                                 </div>
                             </div>
-                            <button onclick="saveRaceResult()" class="btn btn-primary" style="margin-top: 1.5rem; width: 100%;">SAVE TEAM RESULT</button>
+                            <div style="display: flex; gap: 0.75rem; margin-top: 1.5rem;">
+                                <button id="save-result-btn" onclick="saveRaceResult()" class="btn btn-primary" style="flex: 2;">SAVE TEAM RESULT</button>
+                                <button id="cancel-edit-result-btn" type="button" onclick="cancelEditRaceResult()" class="btn btn-outline" style="flex: 1; display: none;">Cancel</button>
+                            </div>
                         </div>
 
                         <!-- Results List for selected event -->
@@ -10334,6 +10338,7 @@ body.meeting-mode-active .btn-summary-confirm {
         // ==========================================
         
         let CURRENT_EVENT_RESULTS_LINEUPS = [];
+        let ADMIN_RESULTS_CACHE = {};
 
         async function loadEventResults() {
             if (typeof ensureEventsLoaded === 'function') {
@@ -10385,8 +10390,23 @@ body.meeting-mode-active .btn-summary-confirm {
             list.innerHTML = '<p style="text-align: center; color: var(--text-muted);">Loading results...</p>';
 
             try {
-                const snapshot = await db.collection("event_results").where("eventId", "==", eventId).get();
-                if (snapshot.empty) {
+                const selectedOptText = selector && selector.selectedIndex >= 0 ? selector.options[selector.selectedIndex].text : '';
+                const cleanEventName = selectedOptText.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase();
+                const baseEventId = String(eventId || '').toLowerCase().replace(/-202\d$/, '');
+
+                const allSnap = await db.collection("event_results").get();
+                const matchedDocs = [];
+                allSnap.forEach(doc => {
+                    const d = doc.data() || {};
+                    const docEid = String(d.eventId || '').toLowerCase();
+                    const docName = String(d.eventName || '').trim().toLowerCase();
+                    if (docEid === eventId.toLowerCase() || (baseEventId && docEid === baseEventId) || (cleanEventName && docName === cleanEventName)) {
+                        matchedDocs.push(doc);
+                    }
+                });
+
+                ADMIN_RESULTS_CACHE = {};
+                if (matchedDocs.length === 0) {
                     list.innerHTML = '<p style="text-align: center; color: var(--text-muted);">No results recorded for this event yet.</p>';
                     return;
                 }
@@ -10397,25 +10417,28 @@ body.meeting-mode-active .btn-summary-confirm {
                             <tr>
                                 <th>Team</th>
                                 <th>Car</th>
-                                <th>Qualy / Finish</th>
+                                <th>Qualy / Finish (Class)</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
                 `;
 
-                snapshot.forEach(doc => {
+                matchedDocs.forEach(doc => {
                     const d = doc.data();
+                    ADMIN_RESULTS_CACHE[doc.id] = d;
+                    const esc = typeof escapeHtml === 'function' ? escapeHtml : (v => String(v ?? ''));
                     html += `
                         <tr>
                             <td>
-                                <strong>${d.teamName}</strong><br>
-                                <span style="font-size: 0.7rem; color: var(--text-muted);">${Array.isArray(d.drivers) ? d.drivers.join(', ') : d.drivers}</span>
+                                <strong>${esc(d.teamName)}</strong><br>
+                                <span style="font-size: 0.7rem; color: var(--text-muted);">${esc(Array.isArray(d.drivers) ? d.drivers.join(', ') : d.drivers)}</span>
                             </td>
-                            <td>${d.car}</td>
-                            <td>${d.qualy} / <strong style="color: var(--primary);">${d.finish}</strong></td>
-                            <td>
-                                <button onclick="deleteRaceResult('${doc.id}')" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.6rem; color: #ff4444; border-color: rgba(255,0,0,0.3);">DEL</button>
+                            <td>${esc(d.car)}</td>
+                            <td>${esc(d.qualy || '-')} / <strong style="color: var(--primary);">${esc(d.finish || '-')}</strong></td>
+                            <td style="white-space: nowrap;">
+                                <button onclick="editRaceResult('${esc(doc.id)}')" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.6rem; margin-right: 4px;">EDIT</button>
+                                <button onclick="deleteRaceResult('${esc(doc.id)}')" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.6rem; color: #ff4444; border-color: rgba(255,0,0,0.3);">DEL</button>
                             </td>
                         </tr>
                     `;
@@ -10458,7 +10481,57 @@ body.meeting-mode-active .btn-summary-confirm {
             }
         }
 
+        function editRaceResult(id) {
+            const d = ADMIN_RESULTS_CACHE[id];
+            if (!d) return;
+            const editEl = document.getElementById('edit-result-id');
+            if (editEl) editEl.value = id;
+            document.getElementById('result-team-name').value = d.teamName || '';
+            document.getElementById('result-car').value = d.car || '';
+            document.getElementById('result-drivers').value = Array.isArray(d.drivers) ? d.drivers.join(', ') : (d.drivers || '');
+            document.getElementById('result-split').value = d.split || '';
+            document.getElementById('result-sof').value = d.sof || '';
+            document.getElementById('result-qualy').value = d.qualy || '';
+            document.getElementById('result-finish').value = d.finish || '';
+            document.getElementById('result-incidents').value = d.incidents || 0;
+            document.getElementById('result-pole').checked = !!d.polePosition;
+            document.getElementById('result-fastest-lap').checked = !!d.fastestLap;
+            document.getElementById('result-fewest-incidents').checked = !!d.fewestIncidents;
+            const heading = document.getElementById('result-form-heading');
+            if (heading) heading.textContent = 'EDIT RACE RESULT';
+            const btn = document.getElementById('save-result-btn');
+            if (btn) btn.textContent = 'UPDATE TEAM RESULT';
+            const cancelBtn = document.getElementById('cancel-edit-result-btn');
+            if (cancelBtn) cancelBtn.style.display = 'inline-block';
+            document.getElementById('result-team-name').focus();
+        }
+
+        function cancelEditRaceResult() {
+            const editEl = document.getElementById('edit-result-id');
+            if (editEl) editEl.value = '';
+            const lineupPickerEl = document.getElementById('result-lineup-picker');
+            if (lineupPickerEl) lineupPickerEl.value = '';
+            document.getElementById('result-team-name').value = '';
+            document.getElementById('result-car').value = '';
+            document.getElementById('result-drivers').value = '';
+            document.getElementById('result-split').value = '';
+            document.getElementById('result-sof').value = '';
+            document.getElementById('result-qualy').value = '';
+            document.getElementById('result-finish').value = '';
+            document.getElementById('result-incidents').value = '0';
+            document.getElementById('result-pole').checked = false;
+            document.getElementById('result-fastest-lap').checked = false;
+            document.getElementById('result-fewest-incidents').checked = false;
+            const heading = document.getElementById('result-form-heading');
+            if (heading) heading.textContent = 'ADD RACE RESULT';
+            const btn = document.getElementById('save-result-btn');
+            if (btn) btn.textContent = 'SAVE TEAM RESULT';
+            const cancelBtn = document.getElementById('cancel-edit-result-btn');
+            if (cancelBtn) cancelBtn.style.display = 'none';
+        }
+
         async function saveRaceResult() {
+            const editId = document.getElementById('edit-result-id') ? document.getElementById('edit-result-id').value.trim() : '';
             const eventId = document.getElementById('result-event-selector').value;
             const teamName = document.getElementById('result-team-name').value.trim();
             const car = document.getElementById('result-car').value.trim();
@@ -10477,8 +10550,9 @@ body.meeting-mode-active .btn-summary-confirm {
                 return;
             }
 
+            const existingDoc = editId ? (ADMIN_RESULTS_CACHE[editId] || {}) : {};
             const data = {
-                eventId,
+                eventId: existingDoc.eventId || eventId,
                 teamName,
                 car,
                 drivers: driversStr.split(',').map(s => s.trim()).filter(s => s),
@@ -10490,29 +10564,19 @@ body.meeting-mode-active .btn-summary-confirm {
                 polePosition,
                 fastestLap,
                 fewestIncidents,
-                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                timestamp: existingDoc.timestamp || firebase.firestore.FieldValue.serverTimestamp()
             };
 
             try {
-                await db.collection("event_results").add(data);
+                if (editId) {
+                    await db.collection("event_results").doc(editId).set(data, { merge: true });
+                } else {
+                    await db.collection("event_results").add(data);
+                }
                 
-                // Clear form
-                const lineupPickerEl = document.getElementById('result-lineup-picker');
-                if (lineupPickerEl) lineupPickerEl.value = '';
-                document.getElementById('result-team-name').value = '';
-                document.getElementById('result-car').value = '';
-                document.getElementById('result-drivers').value = '';
-                document.getElementById('result-split').value = '';
-                document.getElementById('result-sof').value = '';
-                document.getElementById('result-qualy').value = '';
-                document.getElementById('result-finish').value = '';
-                document.getElementById('result-incidents').value = '0';
-                document.getElementById('result-pole').checked = false;
-                document.getElementById('result-fastest-lap').checked = false;
-                document.getElementById('result-fewest-incidents').checked = false;
-                
+                cancelEditRaceResult();
                 loadEventResults();
-                alert("Result saved!");
+                alert(editId ? "Result updated!" : "Result saved!");
             } catch (e) {
                 console.error("Error saving result:", e);
                 alert("Failed to save: " + e.message);
@@ -11118,6 +11182,7 @@ body.meeting-mode-active .btn-summary-confirm {
                         finishPositionOverall: entry.finishPositionOverall || null,
                         finishPositionInClass: entry.finishPositionInClass || null,
                         startingPosition: entry.startingPosition || null,
+                        startingPositionInClass: entry.startingPositionInClass || null,
                         lapsCompleted: entry.lapsCompleted || 0,
                         lapsLead: entry.lapsLead || 0,
                         incidents: parseInt(entry.incidents, 10) || 0,
@@ -11177,6 +11242,7 @@ body.meeting-mode-active .btn-summary-confirm {
                             finishPositionOverall: entry.finishPositionOverall || null,
                             finishPositionInClass: entry.finishPositionInClass || null,
                             startingPosition: entry.startingPosition || null,
+                        startingPositionInClass: entry.startingPositionInClass || null,
                             driverPerformances: Array.isArray(entry.driverPerformances) ? entry.driverPerformances : [],
                             scoringVersion: 'dpr-v1.0',
                             importedAt: nowTimestamp,
