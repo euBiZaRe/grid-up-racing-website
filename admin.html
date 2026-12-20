@@ -10411,6 +10411,18 @@ body.meeting-mode-active .btn-summary-confirm {
                     return;
                 }
 
+                const parseAdminRank = (val) => {
+                    const s = String(val || '').trim().toUpperCase();
+                    const m = s.match(/^P?(\d+)(?:ST|ND|RD|TH)?$/);
+                    if (m) return parseInt(m[1], 10);
+                    return 9999;
+                };
+                matchedDocs.sort((a, b) => {
+                    const da = a.data() || {};
+                    const dbData = b.data() || {};
+                    return parseAdminRank(da.finish) - parseAdminRank(dbData.finish);
+                });
+
                 let html = `
                     <table class="claims-table" style="font-size: 0.8rem;">
                         <thead>

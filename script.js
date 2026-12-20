@@ -2372,14 +2372,24 @@ async function fetchEventResults(eventId, eventName = '', dateCtx = null) {
         }
     }
 
-    // Sort by priority team order
-    const teamOrder = ["GRiD UP Sim Racing", "GRiD UP White", "GRiD UP Black", "GRiD UP Blue", "GRiD UP Red", "GRiD UP Purple"];
+    // Sort from best finish result to worst finish result (P1 -> P2 -> ... -> DNF/-)
+    const parseFinishRank = (val) => {
+        const s = String(val || '').trim().toUpperCase();
+        const m = s.match(/^P?(\d+)(?:ST|ND|RD|TH)?$/);
+        if (m) return parseInt(m[1], 10);
+        const num = parseInt(s.replace(/[^0-9]/g, ''), 10);
+        if (!Number.isNaN(num) && num > 0 && !s.includes('$')) return num;
+        if (s.includes('DNF') || s.includes('DQ') || s.includes('DSQ')) return 9998;
+        return 9999;
+    };
     docs.sort((a, b) => {
-        const orderA = teamOrder.indexOf(a.teamName);
-        const orderB = teamOrder.indexOf(b.teamName);
-        const valA = orderA === -1 ? 99 : orderA;
-        const valB = orderB === -1 ? 99 : orderB;
-        return valA - valB;
+        const rankA = parseFinishRank(a.finish || a.classFinish);
+        const rankB = parseFinishRank(b.finish || b.classFinish);
+        if (rankA !== rankB) return rankA - rankB;
+        const qualyA = parseFinishRank(a.qualy);
+        const qualyB = parseFinishRank(b.qualy);
+        if (qualyA !== qualyB) return qualyA - qualyB;
+        return String(a.teamName || '').localeCompare(String(b.teamName || ''));
     });
 
     return docs;
