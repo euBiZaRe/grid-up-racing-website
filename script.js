@@ -728,19 +728,7 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
         return trackName;
     }
 
-    // Catalog lookup if available
-    if (window.GLOBAL_TRACK_CATALOG && Array.isArray(window.GLOBAL_TRACK_CATALOG)) {
-        const catMatch = window.GLOBAL_TRACK_CATALOG.find(entry => 
-            entry.displayName.toLowerCase() === t ||
-            entry.id.toLowerCase() === t ||
-            (entry.track.toLowerCase() === t) ||
-            (t.includes(entry.track.toLowerCase()) && t.includes(entry.layout.toLowerCase()))
-        );
-        if (catMatch) {
-            return catMatch.subfolderPath;
-        }
-    }
-
+    // Explicit multi-layout circuit rules (must run before generic GLOBAL_TRACK_CATALOG track-name match)
     // Spa-Francorchamps & 992 Endurance Cup
     if (t.includes('spa') || t.includes('francorchamps') || id.includes('spa') || id.includes('992-endurance')) {
         return 'assets/tracks/spa.png';
@@ -756,7 +744,7 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
     if (t.includes('oulton') || id.includes('oulton')) {
         return 'assets/tracks/oulton-park.png';
     }
-    // Daytona Layouts
+    // Daytona Layouts (Road Course for ROAR / Daytona 24, Oval for Daytona 500 / Firecracker 400)
     if (t.includes('daytona') || id.includes('daytona') || id.includes('firecracker') || id.includes('roar')) {
         if ((t.includes('oval') && !t.includes('road')) || id.includes('daytona-500') || id.includes('firecracker')) return 'assets/tracks/daytona-oval.png';
         return 'assets/tracks/daytona.png';
@@ -766,6 +754,19 @@ function resolveTrackImage(trackName, eventId, explicitTrackImg) {
         if (id.includes('indy-8') || id.includes('indy-6') || t.includes('road')) return 'assets/tracks/indy-road-course.png';
         if (t.includes('oval') || id.includes('indy-500') || id.includes('brickyard')) return 'assets/tracks/indy-oval.png';
         return 'assets/tracks/indy-road-course.png';
+    }
+
+    // Catalog lookup if available (exact layout/displayName match)
+    if (window.GLOBAL_TRACK_CATALOG && Array.isArray(window.GLOBAL_TRACK_CATALOG)) {
+        const catMatch = window.GLOBAL_TRACK_CATALOG.find(entry => 
+            entry.displayName.toLowerCase() === t ||
+            entry.id.toLowerCase() === t ||
+            (entry.track.toLowerCase() === t) ||
+            (t.includes(entry.track.toLowerCase()) && t.includes(entry.layout.toLowerCase()))
+        );
+        if (catMatch) {
+            return catMatch.subfolderPath;
+        }
     }
     // Watkins Glen Layouts
     if (t.includes('watkins') || id.includes('watkins')) {
