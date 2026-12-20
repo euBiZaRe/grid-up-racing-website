@@ -363,8 +363,19 @@
         try {
             db.collection('reports').orderBy('date', 'desc').limit(3).get().then(snap => {
                 if (!snap || snap.empty) return;
-                const items = [];
+                const items = [`
+                    <a href="season-review-2026.html" class="report-article">
+                        <div class="report-meta">
+                            <span class="report-category">Season Review</span>
+                            <span>Dec 2026</span>
+                        </div>
+                        <h3 class="report-title">GRiD UP: A Season to Remember &mdash; Our End-of-Season Review</h3>
+                        <p class="report-excerpt">Recapping THE Production Car Challenge at VIR, 12 Special Event podiums, and our $1,345 Drive for Wishes fundraiser.</p>
+                        <span class="report-read-link">Read Feature &rarr;</span>
+                    </a>
+                `];
                 snap.forEach(doc => {
+                    if (items.length >= 3) return;
                     const d = doc.data();
                     const slug = d.slug || doc.id;
                     const dateStr = formatShortDate(d.date);

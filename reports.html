@@ -210,6 +210,39 @@
                 let count = 0;
                 feed.innerHTML = '';
 
+                if (typeFilter === 'all' || typeFilter === 'news') {
+                    count++;
+                    const eoyCard = document.createElement('article');
+                    eoyCard.className = 'editorial-card';
+                    eoyCard.tabIndex = 0;
+                    eoyCard.setAttribute('role', 'link');
+                    eoyCard.onclick = () => window.location.href = 'season-review-2026.html';
+                    eoyCard.onkeydown = (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            window.location.href = 'season-review-2026.html';
+                        }
+                    };
+                    eoyCard.innerHTML = `
+                        <div class="editorial-card-media">
+                            <img src="assets/eoy-2026/Alex_Cortez_Jacob_Reid_P3.png" alt="GRiD UP: A Season to Remember — Our End-of-Season Review" loading="eager">
+                        </div>
+                        <div class="editorial-card-body">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.65rem;">
+                                <span style="font-family:var(--font-mono); font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--brand-accent);">News &middot; Season Review</span>
+                                <span style="font-family:var(--font-mono); font-size:0.7rem; color:var(--ink-muted);">20 Dec 2026</span>
+                            </div>
+                            <h3 style="font-family:var(--font-display); font-size:1.38rem; font-weight:700; color:var(--ink-primary); line-height:1.15; margin-bottom:0.6rem;">GRiD UP: A Season to Remember &mdash; Our End-of-Season Review</h3>
+                            <p style="font-size:0.88rem; color:var(--ink-secondary); line-height:1.58; flex:1;">Recapping THE Production Car Challenge at VIR, 12 official Special Event podiums, and our $1,345 Drive for Wishes Make-A-Wish fundraiser.</p>
+                            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:1.25rem; padding-top:0.85rem; border-top:1px solid var(--border-subtle);">
+                                <span style="font-size:0.78rem; color:var(--ink-muted);">By GRiD UP Editorial</span>
+                                <span style="font-family:var(--font-mono); font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--brand-accent);">Read &rarr;</span>
+                            </div>
+                        </div>
+                    `;
+                    feed.appendChild(eoyCard);
+                }
+
                 snap.forEach(doc => {
                     const data = doc.data();
                     const docType = data.type || 'report';
