@@ -1428,16 +1428,35 @@ function renderHeroTimeslots(slots, eventContext) {
         badgeEl.title = `Times converted to your local time (${tzShort})`;
     }
 
-    const defaultSlots = [
-        { slot: 1, utc: '2026-11-07T07:00:00Z', duration: '4 hr' },
-        { slot: 2, utc: '2026-11-07T17:00:00Z', duration: '4 hr' },
-        { slot: 3, utc: '2026-11-08T00:00:00Z', duration: '4 hr' },
-        { slot: 4, utc: '2026-11-08T13:00:00Z', duration: '4 hr' }
-    ];
-
     let rawSlots = slots;
     if (!Array.isArray(rawSlots) || rawSlots.length === 0) {
-        rawSlots = defaultSlots;
+        let baseStart = null;
+        if (eventContext && eventContext.startDate) {
+            const parsed = typeof eventContext.startDate.toDate === 'function'
+                ? eventContext.startDate.toDate()
+                : (eventContext.startDate.seconds ? new Date(eventContext.startDate.seconds * 1000) : new Date(eventContext.startDate));
+            if (parsed instanceof Date && !isNaN(parsed.getTime())) {
+                baseStart = parsed;
+            }
+        }
+        if (baseStart) {
+            const d0 = new Date(Date.UTC(baseStart.getUTCFullYear(), baseStart.getUTCMonth(), baseStart.getUTCDate()));
+            const d1 = new Date(d0.getTime() + 86400000);
+            const fmtUtc = (dt, hh) => `${dt.toISOString().slice(0, 10)}T${String(hh).padStart(2, '0')}:00:00Z`;
+            rawSlots = [
+                { slot: 1, utc: fmtUtc(d0, 7), duration: '4 hr' },
+                { slot: 2, utc: fmtUtc(d0, 17), duration: '4 hr' },
+                { slot: 3, utc: fmtUtc(d1, 0), duration: '4 hr' },
+                { slot: 4, utc: fmtUtc(d1, 13), duration: '4 hr' }
+            ];
+        } else {
+            rawSlots = [
+                { slot: 1, utc: '2027-01-15T07:00:00Z', duration: '4 hr' },
+                { slot: 2, utc: '2027-01-15T17:00:00Z', duration: '4 hr' },
+                { slot: 3, utc: '2027-01-16T00:00:00Z', duration: '4 hr' },
+                { slot: 4, utc: '2027-01-16T13:00:00Z', duration: '4 hr' }
+            ];
+        }
     }
 
     const now = Date.now();
