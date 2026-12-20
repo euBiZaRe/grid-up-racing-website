@@ -168,7 +168,7 @@ function inferTrackKey(eventId = '', eventName = '', trackHint = '') {
     if (s.includes('road-atlanta') || s.includes('road atlanta') || s.includes('petit')) return 'road-atlanta';
     if (s.includes('suzuka')) return 'suzuka';
     if (s.includes('le-mans') || s.includes('lemans') || s.includes('le mans') || s.includes('sarthe')) return 'lemans';
-    if (s.includes('indy-8') || s.includes('indy-6') || s.includes('indy-road') || s.includes('8 hours of indianapolis') || s.includes('indianapolis road')) return 'indy-road';
+    if (s.includes('indy-8') || s.includes('indy 8') || s.includes('indy-6') || s.includes('indy 6') || s.includes('indy-road') || s.includes('8 hours of indianapolis') || s.includes('indianapolis 6') || s.includes('indianapolis road') || (s.includes('indianapolis') && s.includes('roval'))) return 'indy-road';
     if (s.includes('indy-oval') || s.includes('indy 500') || s.includes('indy-500') || s.includes('brickyard') || s.includes('indy')) return 'indy';
     if (s.includes('vir') || s.includes('virginia') || s.includes('production-car-challenge') || s.includes('production car challenge')) return 'vir';
     if (s.includes('bathurst') || s.includes('panorama') || s.includes('sfl-mountain') || s.includes('mountain showdown')) return 'bathurst';
