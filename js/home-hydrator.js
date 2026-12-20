@@ -94,11 +94,26 @@
         return null;
     }
 
+    function resolveTimestampMs(raw) {
+        if (!raw) return 0;
+        if (typeof raw === 'number' && !isNaN(raw)) return raw;
+        if (typeof raw.toMillis === 'function') return raw.toMillis();
+        if (typeof raw.toDate === 'function') return raw.toDate().getTime();
+        if (typeof raw.seconds === 'number') return raw.seconds * 1000;
+        if (raw.__type === 'timestamp' && raw.iso) {
+            const ms = Date.parse(raw.iso);
+            return isNaN(ms) ? 0 : ms;
+        }
+        const ms = Date.parse(String(raw));
+        return isNaN(ms) ? 0 : ms;
+    }
+
     function formatShortDate(raw) {
         if (!raw) return '';
         let d = null;
         if (typeof raw.toDate === 'function') d = raw.toDate();
-        else if (raw.seconds) d = new Date(raw.seconds * 1000);
+        else if (typeof raw.seconds === 'number') d = new Date(raw.seconds * 1000);
+        else if (raw.__type === 'timestamp' && raw.iso) d = new Date(raw.iso);
         else d = new Date(raw);
         if (!d || isNaN(d.getTime())) return String(raw);
         return d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
@@ -191,8 +206,22 @@
     function syncLiveResultsFromFirestore(db) {
         if (!db || typeof db.collection !== 'function') return;
         try {
-            db.collection('event_results').get().then(snap => {
+            Promise.all([
+                db.collection('events').get().catch(() => null),
+                db.collection('event_results').get()
+            ]).then(([evSnap, snap]) => {
                 if (!snap || snap.empty) return;
+                const evMeta = {};
+                if (evSnap) {
+                    evSnap.forEach(doc => {
+                        const ed = doc.data();
+                        evMeta[doc.id.toLowerCase()] = {
+                            title: ed.title || ed.name || '',
+                            date: ed.date || '',
+                            startDate: ed.startDate || ''
+                        };
+                    });
+                }
                 const parsed = [];
                 snap.forEach(doc => {
                     const d = doc.data();
@@ -201,21 +230,29 @@
                     if (!team.includes('gridup') || evId.startsWith('gtc-')) return;
                     const pos = parsePos(d.finishPosition || d.position || d.finish);
                     if (!pos) return;
-                    const ts = d.eventDate && d.eventDate.seconds ? d.eventDate.seconds * 1000
-                        : (d.createdAt && d.createdAt.seconds ? d.createdAt.seconds * 1000
-                        : (Date.parse(d.date || d.eventDate || '') || 0));
+                    const baseEid = evId.replace(/-26$|-25$/, '');
+                    const meta = evMeta[evId] || evMeta[baseEid] || evMeta[baseEid + 'r'] || evMeta[baseEid.replace(/h$/, '')] || {};
+                    const ts = resolveTimestampMs(meta.startDate)
+                        || resolveTimestampMs(d.eventDate)
+                        || resolveTimestampMs(d.date)
+                        || resolveTimestampMs(meta.date)
+                        || resolveTimestampMs(d.timestamp)
+                        || resolveTimestampMs(d.createdAt)
+                        || 0;
                     const driversList = Array.isArray(d.drivers)
                         ? d.drivers.map(x => (typeof x === 'string' ? x : (x.name || ''))).filter(Boolean).join(', ')
                         : (d.drivers || d.driverName || 'GRiD UP Squad');
                     const qualy = d.qualifyingPosition || d.startPosition || d.qualy;
                     const note = qualy ? `Qualy P${String(qualy).replace(/^P/i, '')}` : (d.sof ? `${Number(d.sof).toLocaleString()} SOF` : 'Official');
+                    let carName = (d.carName || d.carModel || d.car || 'Competition Entry').trim();
+                    if (carName.toLowerCase() === 'ferarri 296 gt3') carName = 'Ferrari 296 GT3';
                     parsed.push({
                         pos,
                         ts,
-                        event: formatEventTitle(d.eventName || d.event, evId),
-                        date: formatShortDate(d.eventDate || d.date || d.createdAt),
+                        event: formatEventTitle(meta.title || d.eventName || d.event, evId),
+                        date: formatShortDate(meta.startDate || d.eventDate || d.date || meta.date || d.timestamp || d.createdAt),
                         carClass: d.carClass || d.car_class || d.series || 'Endurance',
-                        car: d.carName || d.carModel || d.car || 'Competition Entry',
+                        car: carName,
                         drivers: driversList,
                         note,
                         href: 'results.html'
