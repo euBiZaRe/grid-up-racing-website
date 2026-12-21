@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.4.2"
+BRIDGE_VERSION = "2.4.3"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
@@ -483,6 +483,12 @@ class TelemetryBridge:
         self.accum_throttle = []
         self.accum_brake = []
         self.accum_lock = threading.Lock()
+        self._stream_queue_lock = threading.Lock()
+        self._pending_stream_payload = None
+        self._stream_event = threading.Event()
+        self._stream_worker_started = False
+        self._broadcast_conn = None
+        self._broadcast_conn_host = None
         
         # High detail lap analysis variables
         self.current_lap_points = []
@@ -1027,11 +1033,17 @@ class TelemetryBridge:
             return False, 0, None
 
     def _supabase_broadcast_stream(self, team_id, stream_key, payload):
-        url = f"{self._supabase_url()}/realtime/v1/api/broadcast"
+        import http.client
         tok = self.ensure_id_token()
+        s_url = self._supabase_url()
+        parsed = urllib.parse.urlparse(s_url)
+        host = parsed.hostname or ""
+        if not host:
+            return False
         headers = {
             "apikey": self._supabase_key(),
             "Content-Type": "application/json",
+            "Connection": "keep-alive",
         }
         if tok:
             headers["Authorization"] = f"Bearer {tok}"
@@ -1042,12 +1054,51 @@ class TelemetryBridge:
                 "payload": {"streamKey": stream_key, "data": payload}
             }]
         }).encode("utf-8")
-        try:
-            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=1.5) as res:
+        for attempt in range(2):
+            try:
+                if self._broadcast_conn is None or self._broadcast_conn_host != host:
+                    self._broadcast_conn = http.client.HTTPSConnection(host, timeout=1.5)
+                    self._broadcast_conn_host = host
+                self._broadcast_conn.request("POST", "/realtime/v1/api/broadcast", body=body, headers=headers)
+                res = self._broadcast_conn.getresponse()
+                res.read()
                 return 200 <= res.status < 300
-        except Exception:
-            return False
+            except Exception:
+                try:
+                    if self._broadcast_conn is not None:
+                        self._broadcast_conn.close()
+                except Exception:
+                    pass
+                self._broadcast_conn = None
+                if attempt == 1:
+                    return False
+        return False
+
+    def _enqueue_stream_payload(self, stream_path, payload):
+        with self._stream_queue_lock:
+            self._pending_stream_payload = (stream_path, payload)
+            if not self._stream_worker_started:
+                self._stream_worker_started = True
+                t = threading.Thread(target=self._stream_sender_worker, daemon=True)
+                t.start()
+        self._stream_event.set()
+
+    def _stream_sender_worker(self):
+        while self.running:
+            self._stream_event.wait(timeout=1.0)
+            self._stream_event.clear()
+            while self.running:
+                with self._stream_queue_lock:
+                    item = self._pending_stream_payload
+                    self._pending_stream_payload = None
+                if not item:
+                    break
+                stream_path, payload = item
+                try:
+                    ok_stream = self.send_rtdb_payload(stream_path, payload)
+                    self._last_stream_write_status = getattr(self, '_last_rtdb_put_status', str(ok_stream))
+                except Exception:
+                    pass
 
     def ensure_id_token(self, force_refresh=False):
         """Returns a valid Firebase ID token using cached token or refreshToken exchange."""
@@ -3278,7 +3329,7 @@ class TelemetryBridge:
             try:
                 if 'BrakeABSactive' in self.ir.var_headers_names:
                     is_abs = bool(self.ir['BrakeABSactive'])
-                else:
+                if not is_abs:
                     brake_raw = self.ir['BrakeRaw']
                     brake_actual = self.ir['Brake']
                     if brake_raw is not None and brake_actual is not None:
@@ -3766,8 +3817,7 @@ class TelemetryBridge:
                         }
                         stream_path = f"teams/{team_target}/streams/{stream_identifier}"
                         self._last_stream_write_path = stream_path
-                        ok_stream = self.send_rtdb_payload(stream_path, heartbeat)
-                        self._last_stream_write_status = getattr(self, '_last_rtdb_put_status', str(ok_stream))
+                        self._enqueue_stream_payload(stream_path, heartbeat)
                         last_fb_update = loop_start
 
             except Exception as loop_err:
