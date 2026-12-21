@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.4.4"
+BRIDGE_VERSION = "2.4.5"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
@@ -2411,21 +2411,28 @@ class TelemetryBridge:
                             "echo [%date% %time%] ERROR: Failed to overwrite target exe, launching downloaded update directly >> \"%LOG%\"\r\n"
                             "set \"_MEIPASS2=\"\r\n"
                             "set \"_PYI_APPLICATION_HOME_DIR=\"\r\n"
+                            "set \"_PYI_PARENT_PROCESS_LEVEL=\"\r\n"
+                            "set \"_PYI_ARCHIVE_FILE=\"\r\n"
+                            "set \"_PYI_SPLASH_IPC=\"\r\n"
                             f"powershell -NoProfile -WindowStyle Hidden -Command \"Start-Process -FilePath '{new_exe_path}'\" >> \"%LOG%\" 2>&1 || start \"\" \"{new_exe_path}\"\r\n"
                             "goto cleanup\r\n"
                             ":launch_exe\r\n"
                             f"echo [%date% %time%] Copy succeeded, launching v{remote_ver} >> \"%LOG%\"\r\n"
                             "set \"_MEIPASS2=\"\r\n"
                             "set \"_PYI_APPLICATION_HOME_DIR=\"\r\n"
+                            "set \"_PYI_PARENT_PROCESS_LEVEL=\"\r\n"
+                            "set \"_PYI_ARCHIVE_FILE=\"\r\n"
+                            "set \"_PYI_SPLASH_IPC=\"\r\n"
                             f"powershell -NoProfile -WindowStyle Hidden -Command \"Start-Process -FilePath '{target_exe}'\" >> \"%LOG%\" 2>&1 || start \"\" \"{target_exe}\"\r\n"
                             ":cleanup\r\n"
                             "del \"%~f0\" >NUL 2>&1\r\n"
                         )
                         with open(bat_path, 'w', encoding='utf-8') as f:
                             f.write(bat_content)
-                        clean_env = os.environ.copy()
-                        for pyi_var in ("_MEIPASS2", "_PYI_APPLICATION_HOME_DIR", "TCL_LIBRARY", "TK_LIBRARY"):
-                            clean_env.pop(pyi_var, None)
+                        clean_env = {
+                            k: v for k, v in os.environ.items()
+                            if not k.startswith("_PYI_") and not k.startswith("_MEIPASS") and k not in ("TCL_LIBRARY", "TK_LIBRARY")
+                        }
                         creation_flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000)
                         subprocess.Popen(['cmd.exe', '/c', bat_path], env=clean_env, creationflags=creation_flags, close_fds=True)
                         self.log(f"[OTA] Installing v{remote_ver} and restarting...")
