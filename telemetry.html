@@ -2028,8 +2028,24 @@
             ctx.lineTo(getX(lastPt), getSteerY(lastPt));
             ctx.stroke();
 
-            // Draw Throttle line (green) — smoothed via quadratic curves
+            // Draw Throttle line (green) + soft area fill — smooth progression
             const getThrY = (pt) => h - (pt.throttle / 100 * (h - 6)) - 3;
+            ctx.beginPath();
+            ctx.moveTo(getX(history[0]), h - 3);
+            ctx.lineTo(getX(history[0]), getThrY(history[0]));
+            for (let i = 0; i < history.length - 1; i++) {
+                const x1 = getX(history[i]);
+                const y1 = getThrY(history[i]);
+                const x2 = getX(history[i + 1]);
+                const y2 = getThrY(history[i + 1]);
+                ctx.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2);
+            }
+            ctx.lineTo(getX(lastPt), getThrY(lastPt));
+            ctx.lineTo(getX(lastPt), h - 3);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.10)';
+            ctx.fill();
+
             ctx.strokeStyle = '#34d399';
             ctx.lineWidth = 2;
             ctx.beginPath();
@@ -2044,9 +2060,8 @@
             ctx.lineTo(getX(lastPt), getThrY(lastPt));
             ctx.stroke();
             
-            // Draw Brake line (red/orange) — smooth curve segments, shifting color on ABS
+            // Draw Brake line (red, turning yellow #facc15 when ABS is active) — smooth progression
             const getBrkY = (pt) => h - (pt.brake / 100 * (h - 6)) - 3;
-            ctx.lineWidth = 2;
             for (let i = 0; i < history.length - 1; i++) {
                 const x1 = getX(history[i]);
                 const y1 = getBrkY(history[i]);
@@ -2056,8 +2071,24 @@
                 const my = (y1 + y2) / 2;
                 const prevMidX = i > 0 ? (getX(history[i - 1]) + x1) / 2 : x1;
                 const prevMidY = i > 0 ? (getBrkY(history[i - 1]) + y1) / 2 : y1;
-                
-                ctx.strokeStyle = (history[i].abs || history[i + 1].abs) ? '#f97316' : '#f87171';
+                const endX = i === history.length - 2 ? x2 : mx;
+                const endY = i === history.length - 2 ? y2 : my;
+                const isAbsSeg = Boolean(history[i].abs || history[i + 1].abs);
+
+                ctx.fillStyle = isAbsSeg ? 'rgba(250, 204, 21, 0.16)' : 'rgba(248, 113, 113, 0.08)';
+                ctx.beginPath();
+                ctx.moveTo(prevMidX, h - 3);
+                ctx.lineTo(prevMidX, prevMidY);
+                ctx.quadraticCurveTo(x1, y1, mx, my);
+                if (i === history.length - 2) {
+                    ctx.lineTo(x2, y2);
+                }
+                ctx.lineTo(endX, h - 3);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = isAbsSeg ? '#facc15' : '#f87171';
+                ctx.lineWidth = isAbsSeg ? 2.6 : 2;
                 ctx.beginPath();
                 ctx.moveTo(prevMidX, prevMidY);
                 ctx.quadraticCurveTo(x1, y1, mx, my);
@@ -2532,14 +2563,15 @@
                         traceHistory[mid] = [];
                     }
                     const history = traceHistory[mid];
-                    if (history.length === 0 || tel.timestamp !== history[history.length - 1].telTimestamp) {
+                    if (history.length === 0 || tel.timestamp !== history[history.length - 1].telTimestamp || tel.session_time !== history[history.length - 1].sessionTime) {
                         history.push({
                             throttle: throttleVal,
                             brake: brakeVal,
                             steering: steerAngleRaw,
                             abs: absActive,
                             timestamp: Date.now(),
-                            telTimestamp: tel.timestamp || 0
+                            telTimestamp: tel.timestamp || 0,
+                            sessionTime: tel.session_time || 0
                         });
                         
                         const cutoff = Date.now() - 10000; // Hold exactly 10 seconds of telemetry data
@@ -2645,12 +2677,12 @@
                                                 <div class="pedal-label" style="display: flex; justify-content: space-between; font-size: 0.7rem; margin-bottom: 3px;">
                                                     <span style="display:flex; align-items:center; gap:6px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
                                                         Brake
-                                                        ${absActive ? `<span style="font-size:0.55rem; font-weight:900; color:#fff; background:#dc2626; border-radius:3px; padding:1px 4px; letter-spacing:1px; animation:abs-flash 0.3s steps(1) infinite;">ABS</span>` : ''}
+                                                        ${absActive ? `<span style="font-size:0.55rem; font-weight:900; color:#09090b; background:#facc15; border-radius:3px; padding:1px 4px; letter-spacing:1px; animation:abs-flash 0.3s steps(1) infinite;">ABS</span>` : ''}
                                                     </span>
-                                                    <span style="color: #f87171; font-weight: 900; font-family: monospace;">${brakeDisplay}%</span>
+                                                    <span style="color: ${absActive ? '#facc15' : '#f87171'}; font-weight: 900; font-family: monospace;">${brakeDisplay}%</span>
                                                 </div>
                                                 <div class="pedal-bar-bg" style="height: 7px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden;">
-                                                    <div id="pedal-brk-fill-${escapeHtml(mid)}" class="pedal-bar-fill brake-fill" style="width: ${animBrk}%; height: 100%; background: linear-gradient(90deg, #b91c1c, #f87171); ${absActive ? 'animation:abs-bar-flash 0.3s steps(1) infinite;' : ''}"></div>
+                                                    <div id="pedal-brk-fill-${escapeHtml(mid)}" class="pedal-bar-fill brake-fill" style="width: ${animBrk}%; height: 100%; background: ${absActive ? 'linear-gradient(90deg, #eab308, #facc15)' : 'linear-gradient(90deg, #b91c1c, #f87171)'}; ${absActive ? 'animation:abs-bar-flash 0.3s steps(1) infinite;' : ''}"></div>
                                                 </div>
                                             </div>
                                             <div class="pedal-bar-wrapper">
@@ -2673,10 +2705,11 @@
                                                     <span style="display: flex; align-items: center; gap: 8px; font-size: 0.6rem; text-transform: none; font-weight: 500;">
                                                         <span style="color: #34d399;">● Thr</span>
                                                         <span style="color: #f87171;">● Brk</span>
+                                                        <span style="color: #facc15;">● ABS</span>
                                                         <span style="color: #38bdf8;">● Steer</span>
                                                     </span>
                                                 </div>
-                                                <span id="trace-abs-indicator-${mid}" style="color: #f97316; display: none; font-weight: 800; font-size: 0.65rem; animation: blink 1s infinite;">ABS ACTIVE</span>
+                                                <span id="trace-abs-indicator-${mid}" style="color: #facc15; display: none; font-weight: 800; font-size: 0.65rem; animation: blink 1s infinite;">ABS ACTIVE</span>
                                             </div>
                                             <canvas id="trace-canvas-${mid}" style="width: 100%; height: 78px; background: rgba(0,0,0,0.35); border-radius: 6px;"></canvas>
                                         </div>
