@@ -2563,21 +2563,41 @@
                         traceHistory[mid] = [];
                     }
                     const history = traceHistory[mid];
-                    if (history.length === 0 || tel.timestamp !== history[history.length - 1].telTimestamp || tel.session_time !== history[history.length - 1].sessionTime) {
+                    const lastPt = history[history.length - 1];
+                    const samples = Array.isArray(tel.trace_samples) && tel.trace_samples.length > 0 ? tel.trace_samples : null;
+                    const nowMs = Date.now();
+                    if (samples) {
+                        const lastSampleT = Number(samples[samples.length - 1].t || tel.timestamp || 0);
+                        samples.forEach(s => {
+                            const st = Number(s.t || 0);
+                            if (lastPt && st <= (lastPt.sampleT || 0)) return;
+                            const ageMs = Math.max(0, (lastSampleT - st) * 1000);
+                            history.push({
+                                throttle: Math.max(0, Math.min(100, Number(s.thr ?? 0))),
+                                brake: Math.max(0, Math.min(100, Number(s.brk ?? 0))),
+                                steering: typeof s.str === 'number' ? s.str : steerAngleRaw,
+                                abs: Boolean(s.abs),
+                                timestamp: nowMs - ageMs,
+                                sampleT: st,
+                                telTimestamp: tel.timestamp || 0,
+                                sessionTime: tel.session_time || 0
+                            });
+                        });
+                    } else if (!lastPt || tel.timestamp !== lastPt.telTimestamp || tel.session_time !== lastPt.sessionTime) {
                         history.push({
                             throttle: throttleVal,
                             brake: brakeVal,
                             steering: steerAngleRaw,
                             abs: absActive,
-                            timestamp: Date.now(),
+                            timestamp: nowMs,
+                            sampleT: tel.timestamp || 0,
                             telTimestamp: tel.timestamp || 0,
                             sessionTime: tel.session_time || 0
                         });
-                        
-                        const cutoff = Date.now() - 10000; // Hold exactly 10 seconds of telemetry data
-                        while (history.length > 0 && history[0].timestamp < cutoff) {
-                            history.shift();
-                        }
+                    }
+                    const cutoff = nowMs - 10000; // Hold exactly 10 seconds of telemetry data
+                    while (history.length > 0 && history[0].timestamp < cutoff) {
+                        history.shift();
                     }
 
                     driversHtml += `
