@@ -2892,9 +2892,34 @@
             const lastPt = traceHistory[traceHistory.length - 1];
             const telTs = tel.timestamp || 0;
             const sessTs = tel.session_time || 0;
-            if (!lastPt || telTs !== lastPt.telTimestamp || sessTs !== lastPt.sessionTime) {
+            const samples = Array.isArray(tel.trace_samples) && tel.trace_samples.length > 0 ? tel.trace_samples : null;
+
+            if (samples) {
+                const lastSampleT = Number(samples[samples.length - 1].t || telTs || 0);
+                samples.forEach(s => {
+                    const st = Number(s.t || 0);
+                    if (lastPt && st <= (lastPt.sampleT || 0)) return;
+                    const ageMs = Math.max(0, (lastSampleT - st) * 1000);
+                    const sThr = Math.min(Math.max(Number(s.thr ?? 0) / 100, 0), 1);
+                    const sBrk = Math.min(Math.max(Number(s.brk ?? 0) / 100, 0), 1);
+                    const sStr = typeof s.str === 'number' ? s.str : steer;
+                    const sAbs = Boolean(s.abs);
+                    traceHistory.push({
+                        timestamp: nowMs - ageMs,
+                        sampleT: st,
+                        telTimestamp: telTs,
+                        sessionTime: sessTs,
+                        thr: sThr,
+                        brk: sBrk,
+                        clt,
+                        steer: sStr,
+                        abs: sAbs
+                    });
+                });
+            } else if (!lastPt || telTs !== lastPt.telTimestamp || sessTs !== lastPt.sessionTime) {
                 traceHistory.push({
                     timestamp: nowMs,
+                    sampleT: telTs,
                     telTimestamp: telTs,
                     sessionTime: sessTs,
                     thr,
@@ -2966,47 +2991,33 @@
             ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
-            ctx.moveTo(getX(traceHistory[0]), getSteerY(traceHistory[0]));
-            for (let i = 0; i < traceHistory.length - 1; i++) {
-                const x1 = getX(traceHistory[i]);
-                const y1 = getSteerY(traceHistory[i]);
-                const x2 = getX(traceHistory[i + 1]);
-                const y2 = getSteerY(traceHistory[i + 1]);
-                ctx.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2);
-            }
-            const lastPt = traceHistory[traceHistory.length - 1];
-            ctx.lineTo(getX(lastPt), getSteerY(lastPt));
+            traceHistory.forEach((pt, i) => {
+                const x = getX(pt);
+                const y = getSteerY(pt);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
             ctx.stroke();
 
             // Draw Throttle (Green) + subtle fill
+            const lastPt = traceHistory[traceHistory.length - 1];
             ctx.beginPath();
             ctx.moveTo(getX(traceHistory[0]), h - 3);
-            ctx.lineTo(getX(traceHistory[0]), getThrY(traceHistory[0]));
-            for (let i = 0; i < traceHistory.length - 1; i++) {
-                const x1 = getX(traceHistory[i]);
-                const y1 = getThrY(traceHistory[i]);
-                const x2 = getX(traceHistory[i + 1]);
-                const y2 = getThrY(traceHistory[i + 1]);
-                ctx.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2);
-            }
-            ctx.lineTo(getX(lastPt), getThrY(lastPt));
+            traceHistory.forEach(pt => ctx.lineTo(getX(pt), getThrY(pt)));
             ctx.lineTo(getX(lastPt), h - 3);
             ctx.closePath();
-            ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
             ctx.fill();
 
             ctx.strokeStyle = '#10b981';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(getX(traceHistory[0]), getThrY(traceHistory[0]));
-            for (let i = 0; i < traceHistory.length - 1; i++) {
-                const x1 = getX(traceHistory[i]);
-                const y1 = getThrY(traceHistory[i]);
-                const x2 = getX(traceHistory[i + 1]);
-                const y2 = getThrY(traceHistory[i + 1]);
-                ctx.quadraticCurveTo(x1, y1, (x1 + x2) / 2, (y1 + y2) / 2);
-            }
-            ctx.lineTo(getX(lastPt), getThrY(lastPt));
+            traceHistory.forEach((pt, i) => {
+                const x = getX(pt);
+                const y = getThrY(pt);
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
             ctx.stroke();
 
             // Draw Brake (Red, turning Yellow #facc15 when ABS is active)
@@ -3015,30 +3026,22 @@
                 const y1 = getBrkY(traceHistory[i]);
                 const x2 = getX(traceHistory[i + 1]);
                 const y2 = getBrkY(traceHistory[i + 1]);
-                const mx = (x1 + x2) / 2;
-                const my = (y1 + y2) / 2;
-                const prevMidX = i > 0 ? (getX(traceHistory[i - 1]) + x1) / 2 : x1;
-                const prevMidY = i > 0 ? (getBrkY(traceHistory[i - 1]) + y1) / 2 : y1;
-                const endX = i === traceHistory.length - 2 ? x2 : mx;
-                const endY = i === traceHistory.length - 2 ? y2 : my;
                 const isAbsSeg = Boolean(traceHistory[i].abs || traceHistory[i + 1].abs);
 
                 ctx.fillStyle = isAbsSeg ? 'rgba(250, 204, 21, 0.16)' : 'rgba(239, 68, 68, 0.08)';
                 ctx.beginPath();
-                ctx.moveTo(prevMidX, h - 3);
-                ctx.lineTo(prevMidX, prevMidY);
-                ctx.quadraticCurveTo(x1, y1, mx, my);
-                if (i === traceHistory.length - 2) ctx.lineTo(x2, y2);
-                ctx.lineTo(endX, h - 3);
+                ctx.moveTo(x1, h - 3);
+                ctx.lineTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.lineTo(x2, h - 3);
                 ctx.closePath();
                 ctx.fill();
 
                 ctx.strokeStyle = isAbsSeg ? '#facc15' : '#ef4444';
                 ctx.lineWidth = isAbsSeg ? 2.6 : 2;
                 ctx.beginPath();
-                ctx.moveTo(prevMidX, prevMidY);
-                ctx.quadraticCurveTo(x1, y1, mx, my);
-                if (i === traceHistory.length - 2) ctx.lineTo(x2, y2);
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
                 ctx.stroke();
             }
         }

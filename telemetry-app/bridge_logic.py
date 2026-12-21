@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.4.5"
+BRIDGE_VERSION = "2.4.6"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
@@ -483,6 +483,8 @@ class TelemetryBridge:
         self.accum_throttle = []
         self.accum_brake = []
         self.accum_lock = threading.Lock()
+        self._trace_sample_buf = []
+        self._trace_sample_counter = 0
         self._stream_queue_lock = threading.Lock()
         self._pending_stream_payload = None
         self._stream_event = threading.Event()
@@ -3671,7 +3673,8 @@ class TelemetryBridge:
                         self.status_callback("connection", curr_conn)
                     last_conn_status = curr_conn
 
-                current_interval = 0.1 if (curr_conn and (self.is_on_track or getattr(self, 'is_spectating_active', False))) else 1.0
+                is_in_car_or_active = bool(self.is_on_track or self.get_safe('IsOnTrack', False) or getattr(self, 'is_spectating_active', False))
+                current_interval = 0.1 if (curr_conn and is_in_car_or_active) else 1.0
                 should_consume = (loop_start - last_fb_update) >= current_interval
             
                 self._loop_stage = "loop:get_telemetry"
@@ -3855,6 +3858,19 @@ class TelemetryBridge:
                 self._loop_stage = "loop:broadcast"
                 self.broadcast(packet)
 
+                if curr_conn and isinstance(telemetry, dict) and not telemetry.get('isSpectating', False):
+                    self._trace_sample_counter += 1
+                    if self._trace_sample_counter % 4 == 0:
+                        self._trace_sample_buf.append({
+                            't': round(time.time(), 3),
+                            'thr': telemetry.get('throttle', 0.0),
+                            'brk': telemetry.get('brake_applied', telemetry.get('brake', 0.0)),
+                            'str': telemetry.get('steering', 0.0),
+                            'abs': bool(telemetry.get('abs', False))
+                        })
+                        if len(self._trace_sample_buf) > 30:
+                            self._trace_sample_buf = self._trace_sample_buf[-30:]
+
                 # Cloud Realtime Telemetry & Presence Streaming
                 if curr_conn:
                     self._loop_stage = "loop:cloud_prep"
@@ -3883,8 +3899,18 @@ class TelemetryBridge:
                     if should_consume:
                         self._loop_stage = "loop:stream_put"
                         diag_msg = f"Streaming Spectating (#{spec_num} {spec_name})" if is_spec else 'Streaming Standalone'
+                        tel_cloud = dict(telemetry) if isinstance(telemetry, dict) else telemetry
+                        if isinstance(tel_cloud, dict):
+                            if self._trace_sample_buf:
+                                tel_cloud['trace_samples'] = list(self._trace_sample_buf)
+                                self._trace_sample_buf.clear()
+                            cs = tel_cloud.get('car_setup')
+                            if isinstance(cs, dict) and 'garageYaml' in cs:
+                                cs_lite = dict(cs)
+                                cs_lite.pop('garageYaml', None)
+                                tel_cloud['car_setup'] = cs_lite
                         heartbeat = {
-                            'telemetry': telemetry,
+                            'telemetry': tel_cloud,
                             'session': session,
                             'timestamp': loop_start,
                             'is_live': True,
