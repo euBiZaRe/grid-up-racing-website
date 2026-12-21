@@ -212,64 +212,72 @@
     }
 
     function buildIciclesSvg() {
-        // Organic curved crystalline icicles with frost rim, 3D ice-blue/white gradient, and specular highlights
-        // Deterministic layout across 1440px width: [centerX, halfWidth, length]
-        const specs = [
-            [22, 5.5, 14], [46, 4.0, 9], [84, 7.0, 22], [108, 4.2, 11], [142, 6.2, 17],
-            [186, 4.5, 10], [218, 7.5, 24], [244, 5.0, 13], [286, 4.0, 8], [322, 6.5, 19],
-            [364, 4.8, 12], [404, 7.8, 25], [430, 5.2, 14], [468, 4.0, 9], [506, 6.4, 18],
-            [548, 4.6, 11], [588, 7.4, 23], [614, 4.8, 12], [656, 4.2, 9], [696, 8.0, 26],
-            [724, 5.0, 13], [764, 4.4, 10], [802, 6.8, 20], [832, 4.6, 11], [872, 7.6, 24],
-            [900, 4.8, 12], [942, 4.0, 8], [980, 6.6, 19], [1012, 4.5, 11], [1052, 7.5, 25],
-            [1080, 5.2, 14], [1120, 4.2, 9], [1158, 6.5, 18], [1196, 4.6, 11], [1234, 7.6, 24],
-            [1262, 5.0, 13], [1302, 4.2, 9], [1340, 6.8, 21], [1372, 4.6, 11], [1412, 6.2, 17]
+        // True 1:1 aspect-ratio repeating SVG pattern so icicles never stretch/squish into triangles.
+        // Each icicle has a melted frost root, subtle freeze-ring bulges, rounded droplet tip, and 3D specular highlight.
+        const tileSpecs = [
+            // [cx, topHalfW, length]
+            [18, 6.0, 20],
+            [44, 4.2, 12],
+            [74, 7.6, 29],
+            [102, 4.8, 15],
+            [132, 6.8, 23],
+            [162, 4.0, 11],
+            [192, 7.4, 27]
         ];
 
-        const iciclePaths = specs.map(([cx, hw, len]) => {
-            const topY = 2.4;
-            const lx = cx - hw;
-            const rx = cx + hw;
-            const tipY = topY + len;
-            // Subtle organic neck/ripple using cubic Beziers + rounded droplet tip
-            const midY1 = topY + len * 0.34;
-            const midY2 = topY + len * 0.72;
-            const w1 = hw * 0.58;
-            const w2 = hw * 0.24;
-            return `M${(lx - 2.2).toFixed(1)},0 L${(rx + 2.2).toFixed(1)},0 ` +
-                `Q${(rx + 0.5).toFixed(1)},${topY.toFixed(1)} ${rx.toFixed(1)},${(topY + 1.2).toFixed(1)} ` +
-                `C${(cx + w1 * 1.15).toFixed(1)},${midY1.toFixed(1)} ${(cx + w2 * 1.1).toFixed(1)},${midY2.toFixed(1)} ${(cx + 0.9).toFixed(1)},${(tipY - 1.4).toFixed(1)} ` +
-                `Q${cx.toFixed(1)},${(tipY + 0.8).toFixed(1)} ${(cx - 0.9).toFixed(1)},${(tipY - 1.4).toFixed(1)} ` +
-                `C${(cx - w2 * 1.1).toFixed(1)},${midY2.toFixed(1)} ${(cx - w1 * 1.15).toFixed(1)},${midY1.toFixed(1)} ${lx.toFixed(1)},${(topY + 1.2).toFixed(1)} ` +
-                `Q${(lx - 0.5).toFixed(1)},${topY.toFixed(1)} ${(lx - 2.2).toFixed(1)},0 Z`;
-        }).join(' ');
+        const iciclesMarkup = tileSpecs.map(([cx, hw, len]) => {
+            const y0 = 3.5;
+            const tipY = y0 + len;
+            // Ribbed / bulged organic profile (wider root -> slight pinch -> subtle ice bulge -> smooth taper -> rounded tip)
+            const y1 = y0 + len * 0.24;
+            const y2 = y0 + len * 0.52;
+            const y3 = y0 + len * 0.80;
+            const w1 = hw * 0.62;
+            const w2 = hw * 0.52; // subtle freeze-ring bulge
+            const w3 = hw * 0.26;
+            const d = [
+                `M${(cx - hw - 3.0).toFixed(1)},0`,
+                `L${(cx + hw + 3.0).toFixed(1)},0`,
+                `Q${(cx + hw + 0.6).toFixed(1)},${y0.toFixed(1)} ${(cx + hw * 0.88).toFixed(1)},${(y0 + 1.8).toFixed(1)}`,
+                `C${(cx + w1).toFixed(1)},${y1.toFixed(1)} ${(cx + w2 * 1.08).toFixed(1)},${y2.toFixed(1)} ${(cx + w3).toFixed(1)},${y3.toFixed(1)}`,
+                `Q${(cx + 1.6).toFixed(1)},${(tipY - 1.5).toFixed(1)} ${(cx + 1.3).toFixed(1)},${(tipY - 0.3).toFixed(1)}`,
+                `A1.3,1.4 0 0 1 ${(cx - 1.3).toFixed(1)},${(tipY - 0.3).toFixed(1)}`,
+                `Q${(cx - 1.6).toFixed(1)},${(tipY - 1.5).toFixed(1)} ${(cx - w3).toFixed(1)},${y3.toFixed(1)}`,
+                `C${(cx - w2 * 1.08).toFixed(1)},${y2.toFixed(1)} ${(cx - w1).toFixed(1)},${y1.toFixed(1)} ${(cx - hw * 0.88).toFixed(1)},${(y0 + 1.8).toFixed(1)}`,
+                `Q${(cx - hw - 0.6).toFixed(1)},${y0.toFixed(1)} ${(cx - hw - 3.0).toFixed(1)},0 Z`
+            ].join(' ');
 
-        const highlightPaths = specs
-            .filter(([, , len]) => len >= 14)
-            .map(([cx, hw, len]) => {
-                const hx = cx - hw * 0.28;
-                const y1 = 3.2;
-                const y2 = 2.4 + len * 0.76;
-                const dropR = len >= 22 ? `<circle cx="${cx.toFixed(1)}" cy="${(2.4 + len - 0.6).toFixed(1)}" r="1.05" fill="rgba(255,255,255,0.75)"/>` : '';
-                return `<path d="M${hx.toFixed(1)},${y1.toFixed(1)} Q${(hx + hw * 0.12).toFixed(1)},${((y1 + y2) / 2).toFixed(1)} ${(cx - 0.2).toFixed(1)},${y2.toFixed(1)}" stroke="rgba(255,255,255,0.68)" stroke-width="${(hw * 0.22).toFixed(2)}" stroke-linecap="round" fill="none"/>${dropR}`;
-            }).join('');
+            // Left-side 3D glass highlight + right-side subtle cool edge + tip droplet glint
+            const hxTop = cx - hw * 0.36;
+            const hxMid = cx - hw * 0.16;
+            const hyEnd = y0 + len * 0.78;
+            const hl = `<path d="M${hxTop.toFixed(1)},4.2 Q${hxMid.toFixed(1)},${((4.2 + hyEnd) / 2).toFixed(1)} ${(cx - 0.4).toFixed(1)},${hyEnd.toFixed(1)}" stroke="rgba(255,255,255,0.78)" stroke-width="${Math.max(1.0, hw * 0.22).toFixed(2)}" stroke-linecap="round" fill="none"/>`;
+            const glint = len >= 20
+                ? `<ellipse cx="${cx.toFixed(1)}" cy="${(tipY - 1.0).toFixed(1)}" rx="1.15" ry="1.35" fill="rgba(255,255,255,0.85)"/>`
+                : '';
+
+            return `<path fill="url(#gu-icicle-body)" stroke="rgba(186,230,253,0.45)" stroke-width="0.6" d="${d}"/>${hl}${glint}`;
+        }).join('');
 
         return `
-            <svg viewBox="0 0 1440 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <svg width="100%" height="100%" aria-hidden="true" focusable="false" style="display:block;">
                 <defs>
-                    <linearGradient id="gu-icicle-grad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.90"/>
-                        <stop offset="28%" stop-color="#e0f2fe" stop-opacity="0.72"/>
-                        <stop offset="68%" stop-color="#bae6fd" stop-opacity="0.46"/>
-                        <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.20"/>
+                    <linearGradient id="gu-icicle-body" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+                        <stop offset="35%" stop-color="#e0f2fe" stop-opacity="0.72"/>
+                        <stop offset="75%" stop-color="#7dd3fc" stop-opacity="0.46"/>
+                        <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.28"/>
                     </linearGradient>
-                    <linearGradient id="gu-icicle-rim" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
+                    <linearGradient id="gu-icicle-frost" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.92"/>
                         <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.25"/>
                     </linearGradient>
+                    <pattern id="gu-icicle-tile" width="220" height="36" patternUnits="userSpaceOnUse">
+                        <path fill="url(#gu-icicle-frost)" d="M0,0 L220,0 L220,3.8 C185,5.0 150,2.6 110,4.2 C70,5.4 35,2.8 0,4.0 Z"/>
+                        ${iciclesMarkup}
+                    </pattern>
                 </defs>
-                <path fill="url(#gu-icicle-rim)" d="M0,0 L1440,0 L1440,2.8 C1260,3.8 1080,1.9 900,3.1 C720,4.0 540,2.0 360,3.2 C180,4.1 80,2.2 0,3.0 Z"/>
-                <path fill="url(#gu-icicle-grad)" stroke="rgba(224,242,254,0.45)" stroke-width="0.45" d="${iciclePaths}"/>
-                ${highlightPaths}
+                <rect x="0" y="0" width="100%" height="36" fill="url(#gu-icicle-tile)"/>
             </svg>
         `;
     }

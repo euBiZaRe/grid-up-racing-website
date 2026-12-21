@@ -994,7 +994,7 @@
             max-width: 100%;
         }
     </style>
-    <link rel="stylesheet" href="css/winter-effects.css?v=20261221v6">
+    <link rel="stylesheet" href="css/winter-effects.css?v=20261221v7">
 </head>
 <body>
 
@@ -1701,14 +1701,23 @@
             streamsRef = database.ref(`teams/${activeTeamId}/streams`);
             driversRef = database.ref(`teams/${activeTeamId}/drivers`);
 
+            let dcRenderRaf = null;
+            function scheduleRenderAll() {
+                if (dcRenderRaf !== null) return;
+                dcRenderRaf = requestAnimationFrame(() => {
+                    dcRenderRaf = null;
+                    renderAll();
+                });
+            }
+
             streamsRef.on('value', snap => {
                 currentStreams = snap.val() || {};
-                renderAll();
+                scheduleRenderAll();
             });
 
             driversRef.on('value', snap => {
                 currentDrivers = snap.val() || {};
-                renderAll();
+                scheduleRenderAll();
             });
         }
 
@@ -2860,6 +2869,9 @@
             }
         }
 
+        const dcPedalTarget = { thr: 0, brk: 0, clt: 0, abs: false };
+        const dcPedalCurrent = { thr: 0, brk: 0, clt: 0 };
+
         // Oscilloscope History Buffer & 60fps Trace Render
         function recordTracePoint(tel) {
             const rawThr = Number(tel.throttle ?? 0);
@@ -2870,6 +2882,11 @@
             const clt = Math.min(Math.max((Number.isFinite(rawClt) ? rawClt : 0) / 100, 0), 1);
             const steer = typeof tel.steering === 'number' ? tel.steering : 0;
             const abs = Boolean(tel.abs === true || tel.absActive || tel.isAbsActive || (tel.health && tel.health.abs));
+
+            dcPedalTarget.thr = thr;
+            dcPedalTarget.brk = brk;
+            dcPedalTarget.clt = clt;
+            dcPedalTarget.abs = abs;
 
             const nowMs = Date.now();
             const lastPt = traceHistory[traceHistory.length - 1];
@@ -2896,17 +2913,6 @@
                 traceHistory.shift();
             }
 
-            // Live Vertical Bar Meters
-            const fillThr = document.getElementById('meter-fill-thr');
-            const fillBrk = document.getElementById('meter-fill-brk');
-            const fillClt = document.getElementById('meter-fill-clt');
-            if (fillThr) fillThr.style.height = `${(thr * 100).toFixed(1)}%`;
-            if (fillBrk) {
-                fillBrk.style.height = `${(brk * 100).toFixed(1)}%`;
-                fillBrk.style.background = abs ? 'linear-gradient(180deg, #facc15, #eab308)' : '';
-            }
-            if (fillClt) fillClt.style.height = `${(clt * 100).toFixed(1)}%`;
-
             const absBanner = document.getElementById('trace-abs-banner');
             if (absBanner) {
                 absBanner.style.display = abs ? 'inline-block' : 'none';
@@ -2918,9 +2924,13 @@
             const canvas = document.getElementById('trace-canvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            const w = canvas.width = canvas.offsetWidth;
-            const h = canvas.height = canvas.offsetHeight;
-            if (w <= 0 || h <= 0) return;
+            const targetW = canvas.offsetWidth;
+            const targetH = canvas.offsetHeight;
+            if (targetW <= 0 || targetH <= 0) return;
+            if (canvas.width !== targetW) canvas.width = targetW;
+            if (canvas.height !== targetH) canvas.height = targetH;
+            const w = canvas.width;
+            const h = canvas.height;
 
             ctx.clearRect(0, 0, w, h);
 
@@ -3099,6 +3109,21 @@
         // Radar 60fps Render Loop
         function radarAnimLoop() {
             requestAnimationFrame(radarAnimLoop);
+
+            // Smooth 60fps interpolation for vertical pedal bar meters
+            dcPedalCurrent.thr += (dcPedalTarget.thr - dcPedalCurrent.thr) * 0.28;
+            dcPedalCurrent.brk += (dcPedalTarget.brk - dcPedalCurrent.brk) * 0.28;
+            dcPedalCurrent.clt += (dcPedalTarget.clt - dcPedalCurrent.clt) * 0.28;
+            const fillThr = document.getElementById('meter-fill-thr');
+            const fillBrk = document.getElementById('meter-fill-brk');
+            const fillClt = document.getElementById('meter-fill-clt');
+            if (fillThr) fillThr.style.height = `${(dcPedalCurrent.thr * 100).toFixed(1)}%`;
+            if (fillBrk) {
+                fillBrk.style.height = `${(dcPedalCurrent.brk * 100).toFixed(1)}%`;
+                fillBrk.style.background = dcPedalTarget.abs ? 'linear-gradient(180deg, #facc15, #eab308)' : '';
+            }
+            if (fillClt) fillClt.style.height = `${(dcPedalCurrent.clt * 100).toFixed(1)}%`;
+
             drawTraceGraph();
 
             const canvas = document.getElementById('radar-canvas');
@@ -3207,6 +3232,6 @@
             if (window.lucide) lucide.createIcons();
         });
     </script>
-    <script defer src="js/winter-effects.js?v=20261221v6"></script>
+    <script defer src="js/winter-effects.js?v=20261221v7"></script>
 </body>
 </html>
