@@ -212,45 +212,64 @@
     }
 
     function buildIciclesSvg() {
-        // Irregular translucent crystalline icicles with subtle cool highlights
+        // Organic curved crystalline icicles with frost rim, 3D ice-blue/white gradient, and specular highlights
+        // Deterministic layout across 1440px width: [centerX, halfWidth, length]
+        const specs = [
+            [22, 5.5, 14], [46, 4.0, 9], [84, 7.0, 22], [108, 4.2, 11], [142, 6.2, 17],
+            [186, 4.5, 10], [218, 7.5, 24], [244, 5.0, 13], [286, 4.0, 8], [322, 6.5, 19],
+            [364, 4.8, 12], [404, 7.8, 25], [430, 5.2, 14], [468, 4.0, 9], [506, 6.4, 18],
+            [548, 4.6, 11], [588, 7.4, 23], [614, 4.8, 12], [656, 4.2, 9], [696, 8.0, 26],
+            [724, 5.0, 13], [764, 4.4, 10], [802, 6.8, 20], [832, 4.6, 11], [872, 7.6, 24],
+            [900, 4.8, 12], [942, 4.0, 8], [980, 6.6, 19], [1012, 4.5, 11], [1052, 7.5, 25],
+            [1080, 5.2, 14], [1120, 4.2, 9], [1158, 6.5, 18], [1196, 4.6, 11], [1234, 7.6, 24],
+            [1262, 5.0, 13], [1302, 4.2, 9], [1340, 6.8, 21], [1372, 4.6, 11], [1412, 6.2, 17]
+        ];
+
+        const iciclePaths = specs.map(([cx, hw, len]) => {
+            const topY = 2.4;
+            const lx = cx - hw;
+            const rx = cx + hw;
+            const tipY = topY + len;
+            // Subtle organic neck/ripple using cubic Beziers + rounded droplet tip
+            const midY1 = topY + len * 0.34;
+            const midY2 = topY + len * 0.72;
+            const w1 = hw * 0.58;
+            const w2 = hw * 0.24;
+            return `M${(lx - 2.2).toFixed(1)},0 L${(rx + 2.2).toFixed(1)},0 ` +
+                `Q${(rx + 0.5).toFixed(1)},${topY.toFixed(1)} ${rx.toFixed(1)},${(topY + 1.2).toFixed(1)} ` +
+                `C${(cx + w1 * 1.15).toFixed(1)},${midY1.toFixed(1)} ${(cx + w2 * 1.1).toFixed(1)},${midY2.toFixed(1)} ${(cx + 0.9).toFixed(1)},${(tipY - 1.4).toFixed(1)} ` +
+                `Q${cx.toFixed(1)},${(tipY + 0.8).toFixed(1)} ${(cx - 0.9).toFixed(1)},${(tipY - 1.4).toFixed(1)} ` +
+                `C${(cx - w2 * 1.1).toFixed(1)},${midY2.toFixed(1)} ${(cx - w1 * 1.15).toFixed(1)},${midY1.toFixed(1)} ${lx.toFixed(1)},${(topY + 1.2).toFixed(1)} ` +
+                `Q${(lx - 0.5).toFixed(1)},${topY.toFixed(1)} ${(lx - 2.2).toFixed(1)},0 Z`;
+        }).join(' ');
+
+        const highlightPaths = specs
+            .filter(([, , len]) => len >= 14)
+            .map(([cx, hw, len]) => {
+                const hx = cx - hw * 0.28;
+                const y1 = 3.2;
+                const y2 = 2.4 + len * 0.76;
+                const dropR = len >= 22 ? `<circle cx="${cx.toFixed(1)}" cy="${(2.4 + len - 0.6).toFixed(1)}" r="1.05" fill="rgba(255,255,255,0.75)"/>` : '';
+                return `<path d="M${hx.toFixed(1)},${y1.toFixed(1)} Q${(hx + hw * 0.12).toFixed(1)},${((y1 + y2) / 2).toFixed(1)} ${(cx - 0.2).toFixed(1)},${y2.toFixed(1)}" stroke="rgba(255,255,255,0.68)" stroke-width="${(hw * 0.22).toFixed(2)}" stroke-linecap="round" fill="none"/>${dropR}`;
+            }).join('');
+
         return `
-            <svg viewBox="0 0 1440 18" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <svg viewBox="0 0 1440 30" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                 <defs>
                     <linearGradient id="gu-icicle-grad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.78"/>
-                        <stop offset="45%" stop-color="#e2e8f0" stop-opacity="0.52"/>
-                        <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.14"/>
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.90"/>
+                        <stop offset="28%" stop-color="#e0f2fe" stop-opacity="0.72"/>
+                        <stop offset="68%" stop-color="#bae6fd" stop-opacity="0.46"/>
+                        <stop offset="100%" stop-color="#e2e8f0" stop-opacity="0.20"/>
+                    </linearGradient>
+                    <linearGradient id="gu-icicle-rim" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.88"/>
+                        <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0.25"/>
                     </linearGradient>
                 </defs>
-                <path fill="url(#gu-icicle-grad)" d="
-                    M0,0 L1440,0 L1440,2
-                    L1424,2 L1419,11 L1414,2
-                    L1388,2 L1384,7 L1380,2
-                    L1336,2 L1331,15 L1325,2
-                    L1288,2 L1284,8 L1280,2
-                    L1232,2 L1228,12 L1224,2
-                    L1175,2 L1171,6 L1167,2
-                    L1118,2 L1113,16 L1107,2
-                    L1064,2 L1060,9 L1056,2
-                    L1002,2 L998,13 L993,2
-                    L946,2 L942,6 L938,2
-                    L884,2 L879,15 L873,2
-                    L824,2 L820,8 L816,2
-                    L762,2 L758,12 L753,2
-                    L702,2 L698,7 L694,2
-                    L638,2 L633,17 L627,2
-                    L578,2 L574,9 L570,2
-                    L512,2 L508,13 L503,2
-                    L448,2 L444,6 L440,2
-                    L386,2 L381,15 L375,2
-                    L328,2 L324,8 L320,2
-                    L264,2 L260,12 L255,2
-                    L198,2 L194,7 L190,2
-                    L136,2 L131,14 L126,2
-                    L74,2 L70,8 L66,2
-                    L24,2 L20,10 L16,2
-                    L0,2 Z
-                "/>
+                <path fill="url(#gu-icicle-rim)" d="M0,0 L1440,0 L1440,2.8 C1260,3.8 1080,1.9 900,3.1 C720,4.0 540,2.0 360,3.2 C180,4.1 80,2.2 0,3.0 Z"/>
+                <path fill="url(#gu-icicle-grad)" stroke="rgba(224,242,254,0.45)" stroke-width="0.45" d="${iciclePaths}"/>
+                ${highlightPaths}
             </svg>
         `;
     }
