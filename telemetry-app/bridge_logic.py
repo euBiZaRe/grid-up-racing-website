@@ -101,7 +101,7 @@ def dpapi_decrypt(stored_value):
         return ctypes.string_at(out_blob.pbData, out_blob.cbData).decode("utf-8")
     finally:
         kernel32.LocalFree(out_blob.pbData)
-BRIDGE_VERSION = "2.4.3"
+BRIDGE_VERSION = "2.4.4"
 PROD_PROJECT_ID = "grid-up"
 PROD_RTDB_URL = "https://grid-up-racedash-default-rtdb.europe-west1.firebasedatabase.app"
 SUPABASE_URL = "https://mwkpstkxljrezoyqqyjs.supabase.co"
@@ -2515,6 +2515,83 @@ class TelemetryBridge:
         }
 
     # --- Telemetry Processing & Sync ---
+    @staticmethod
+    def _parse_numeric_setting(val):
+        if val is None or isinstance(val, bool):
+            return None
+        if isinstance(val, (int, float)):
+            return float(val) if math.isfinite(float(val)) else None
+        s = str(val).strip()
+        if not s:
+            return None
+        m = re.search(r'-?\d+(?:\.\d+)?', s)
+        if not m:
+            return None
+        try:
+            num = float(m.group(0))
+            return num if math.isfinite(num) else None
+        except Exception:
+            return None
+
+    @classmethod
+    def _find_yaml_value(cls, obj, candidate_keys):
+        if not isinstance(obj, dict):
+            return None
+        lower_map = {str(k).lower(): v for k, v in obj.items()}
+        for ck in candidate_keys:
+            if ck.lower() in lower_map:
+                parsed = cls._parse_numeric_setting(lower_map[ck.lower()])
+                if parsed is not None:
+                    return parsed
+        for v in obj.values():
+            if isinstance(v, dict):
+                found = cls._find_yaml_value(v, candidate_keys)
+                if found is not None:
+                    return found
+        return None
+
+    def _build_live_in_car_electronics(self, raw_car_setup=None):
+        bb = self._parse_numeric_setting(self.get_safe('dcBrakeBias', None))
+        if bb is None and isinstance(raw_car_setup, dict):
+            bb = self._find_yaml_value(raw_car_setup, ('BrakePressureBias', 'BrakeBias', 'FrontBrakeBias'))
+        if bb is not None and 0.0 < bb <= 1.0:
+            bb = round(bb * 100.0, 2)
+
+        abs_val = self._parse_numeric_setting(self.get_safe('dcABS', None))
+        if abs_val is None and self.get_safe('dcABSToggle', None) is not None:
+            abs_val = 1.0 if bool(self.get_safe('dcABSToggle', False)) else 0.0
+        if abs_val is None and isinstance(raw_car_setup, dict):
+            abs_val = self._find_yaml_value(raw_car_setup, ('AbsSetting', 'ABS', 'Abs', 'AntiLockBrakes'))
+
+        tc1 = self._parse_numeric_setting(self.get_safe('dcTractionControl', None))
+        if tc1 is None and self.get_safe('dcTractionControlToggle', None) is not None:
+            tc1 = 1.0 if bool(self.get_safe('dcTractionControlToggle', False)) else 0.0
+        if tc1 is None and isinstance(raw_car_setup, dict):
+            tc1 = self._find_yaml_value(raw_car_setup, ('TractionControl', 'TractionControlGain', 'TcLevel', 'TC'))
+
+        tc2 = self._parse_numeric_setting(self.get_safe('dcTractionControl2', None))
+        if tc2 is None and isinstance(raw_car_setup, dict):
+            tc2 = self._find_yaml_value(raw_car_setup, ('TractionControlSlip', 'TractionControl2', 'TC2'))
+
+        return {
+            'dcBrakeBias': round(bb, 1) if bb is not None else None,
+            'dcAntiRollFront': self._parse_numeric_setting(self.get_safe('dcAntiRollFront', None)),
+            'dcAntiRollRear': self._parse_numeric_setting(self.get_safe('dcAntiRollRear', None)),
+            'dcABS': int(round(abs_val)) if abs_val is not None else None,
+            'dcTractionControl': int(round(tc1)) if tc1 is not None else None,
+            'dcTractionControl2': int(round(tc2)) if tc2 is not None else None,
+            'dcWingSetting': self._parse_numeric_setting(self.get_safe('dcWingSetting', None)),
+            'LFcoldPressure': round(self.get_safe('LFcoldPressure', 0), 1),
+            'RFcoldPressure': round(self.get_safe('RFcoldPressure', 0), 1),
+            'LRcoldPressure': round(self.get_safe('LRcoldPressure', 0), 1),
+            'RRcoldPressure': round(self.get_safe('RRcoldPressure', 0), 1),
+            'LFrideHeight': round(self.get_safe('LFrideHeight', 0) * 1000, 1) if self.get_safe('LFrideHeight', 0) < 1.0 else round(self.get_safe('LFrideHeight', 0), 1),
+            'RFrideHeight': round(self.get_safe('RFrideHeight', 0) * 1000, 1) if self.get_safe('RFrideHeight', 0) < 1.0 else round(self.get_safe('RFrideHeight', 0), 1),
+            'LRrideHeight': round(self.get_safe('LRrideHeight', 0) * 1000, 1) if self.get_safe('LRrideHeight', 0) < 1.0 else round(self.get_safe('LRrideHeight', 0), 1),
+            'RRrideHeight': round(self.get_safe('RRrideHeight', 0) * 1000, 1) if self.get_safe('RRrideHeight', 0) < 1.0 else round(self.get_safe('RRrideHeight', 0), 1),
+            'FuelLevel': round(self.get_safe('FuelLevel', 0), 2),
+        }
+
     def get_car_setup_snapshot(self, force_refresh=False):
         now = time.time()
         if (
@@ -2524,24 +2601,7 @@ class TelemetryBridge:
             and (now - getattr(self, "_cached_car_setup_ts", 0)) < 2.0
         ):
             cached = dict(self._cached_car_setup)
-            cached['liveInCar'] = {
-                'dcBrakeBias': self.get_safe('dcBrakeBias', None),
-                'dcAntiRollFront': self.get_safe('dcAntiRollFront', None),
-                'dcAntiRollRear': self.get_safe('dcAntiRollRear', None),
-                'dcABS': self.get_safe('dcABS', None),
-                'dcTractionControl': self.get_safe('dcTractionControl', None),
-                'dcTractionControl2': self.get_safe('dcTractionControl2', None),
-                'dcWingSetting': self.get_safe('dcWingSetting', None),
-                'LFcoldPressure': round(self.get_safe('LFcoldPressure', 0), 1),
-                'RFcoldPressure': round(self.get_safe('RFcoldPressure', 0), 1),
-                'LRcoldPressure': round(self.get_safe('LRcoldPressure', 0), 1),
-                'RRcoldPressure': round(self.get_safe('RRcoldPressure', 0), 1),
-                'LFrideHeight': round(self.get_safe('LFrideHeight', 0) * 1000, 1) if self.get_safe('LFrideHeight', 0) < 1.0 else round(self.get_safe('LFrideHeight', 0), 1),
-                'RFrideHeight': round(self.get_safe('RFrideHeight', 0) * 1000, 1) if self.get_safe('RFrideHeight', 0) < 1.0 else round(self.get_safe('RFrideHeight', 0), 1),
-                'LRrideHeight': round(self.get_safe('LRrideHeight', 0) * 1000, 1) if self.get_safe('LRrideHeight', 0) < 1.0 else round(self.get_safe('LRrideHeight', 0), 1),
-                'RRrideHeight': round(self.get_safe('RRrideHeight', 0) * 1000, 1) if self.get_safe('RRrideHeight', 0) < 1.0 else round(self.get_safe('RRrideHeight', 0), 1),
-                'FuelLevel': round(self.get_safe('FuelLevel', 0), 2),
-            }
+            cached['liveInCar'] = self._build_live_in_car_electronics(cached.get('garageYaml'))
             return cached
 
         if not self.ir.is_connected:
@@ -2590,24 +2650,7 @@ class TelemetryBridge:
                         car_path = d.get('CarPath') or car_path
                         break
 
-            live_dc = {
-                'dcBrakeBias': self.get_safe('dcBrakeBias', None),
-                'dcAntiRollFront': self.get_safe('dcAntiRollFront', None),
-                'dcAntiRollRear': self.get_safe('dcAntiRollRear', None),
-                'dcABS': self.get_safe('dcABS', None),
-                'dcTractionControl': self.get_safe('dcTractionControl', None),
-                'dcTractionControl2': self.get_safe('dcTractionControl2', None),
-                'dcWingSetting': self.get_safe('dcWingSetting', None),
-                'LFcoldPressure': round(self.get_safe('LFcoldPressure', 0), 1),
-                'RFcoldPressure': round(self.get_safe('RFcoldPressure', 0), 1),
-                'LRcoldPressure': round(self.get_safe('LRcoldPressure', 0), 1),
-                'RRcoldPressure': round(self.get_safe('RRcoldPressure', 0), 1),
-                'LFrideHeight': round(self.get_safe('LFrideHeight', 0) * 1000, 1) if self.get_safe('LFrideHeight', 0) < 1.0 else round(self.get_safe('LFrideHeight', 0), 1),
-                'RFrideHeight': round(self.get_safe('RFrideHeight', 0) * 1000, 1) if self.get_safe('RFrideHeight', 0) < 1.0 else round(self.get_safe('RFrideHeight', 0), 1),
-                'LRrideHeight': round(self.get_safe('LRrideHeight', 0) * 1000, 1) if self.get_safe('LRrideHeight', 0) < 1.0 else round(self.get_safe('LRrideHeight', 0), 1),
-                'RRrideHeight': round(self.get_safe('RRrideHeight', 0) * 1000, 1) if self.get_safe('RRrideHeight', 0) < 1.0 else round(self.get_safe('RRrideHeight', 0), 1),
-                'FuelLevel': round(self.get_safe('FuelLevel', 0), 2),
-            }
+            live_dc = self._build_live_in_car_electronics(raw_car_setup)
 
             snapshot = {
                 'setupName': str(setup_name),
@@ -2917,15 +2960,38 @@ class TelemetryBridge:
 
                     driver_flags = decode_flags(car_flags)
 
-                    # Speed estimation
-                    car_speed = 0.0
-                    prev_p = self.car_prev_progress.get(idx, dist)
-                    if dist >= 0 and prev_p >= 0 and dt > 0.01:
-                        d_prog = dist - prev_p
-                        if d_prog < -0.5:
-                            d_prog += 1.0  # crossed finish line
-                        if 0.0 <= d_prog < 0.2:
-                            car_speed = round((d_prog * track_len) / dt, 1)
+                    # Speed estimation (use direct SDK Speed for player; smoothed progress delta for other cars)
+                    if not hasattr(self, 'car_prev_speed'):
+                        self.car_prev_speed = {}
+                    if not hasattr(self, 'car_prev_speed_ts'):
+                        self.car_prev_speed_ts = {}
+                    if not hasattr(self, 'car_prev_speed_prog'):
+                        self.car_prev_speed_prog = {}
+
+                    car_speed = self.car_prev_speed.get(idx, 0.0)
+                    if idx == my_idx and not is_spectating:
+                        sdk_spd = float(self.get_safe('Speed', 0.0) or 0.0)
+                        car_speed = round(max(0.0, sdk_spd), 2)
+                        self.car_prev_speed[idx] = car_speed
+                    else:
+                        prev_sp_p = self.car_prev_speed_prog.get(idx, dist)
+                        prev_sp_t = self.car_prev_speed_ts.get(idx, now_ts)
+                        sp_dt = now_ts - prev_sp_t
+                        if dist >= 0 and prev_sp_p >= 0 and sp_dt >= 0.05 and track_len > 0:
+                            d_prog = dist - prev_sp_p
+                            if d_prog < -0.5:
+                                d_prog += 1.0  # crossed finish line
+                            if 0.00001 < d_prog < 0.2:
+                                car_speed = round((d_prog * track_len) / sp_dt, 2)
+                                self.car_prev_speed[idx] = car_speed
+                            elif d_prog == 0.0 and sp_dt > 0.5:
+                                car_speed = 0.0
+                                self.car_prev_speed[idx] = 0.0
+                            self.car_prev_speed_prog[idx] = dist
+                            self.car_prev_speed_ts[idx] = now_ts
+                        elif idx not in self.car_prev_speed_ts and dist >= 0:
+                            self.car_prev_speed_prog[idx] = dist
+                            self.car_prev_speed_ts[idx] = now_ts
 
                     if dist >= 0:
                         self.car_prev_progress[idx] = dist
@@ -3160,8 +3226,8 @@ class TelemetryBridge:
             target_rpm = rpm_arr[target_car_idx] if (type(rpm_arr) in (list, tuple) and target_car_idx < len(rpm_arr)) else self.get_safe('RPM', 0)
 
             # Speed
-            if not is_spectating and is_player_on_track:
-                target_speed = self.get_safe('Speed', 0)
+            if not is_spectating:
+                target_speed = round(max(0.0, float(self.get_safe('Speed', 0.0) or 0.0)), 2)
             else:
                 target_speed = drivers.get(str(target_car_idx), {}).get('speed', 0.0)
 
@@ -3441,7 +3507,11 @@ class TelemetryBridge:
                 'carNum': target_car_num,
                 'bestLap': target_best_lap,
                 'lastLap': target_last_lap,
-                'car_setup': car_setup_snap
+                'car_setup': car_setup_snap,
+                'dcBrakeBias': car_setup_snap.get('liveInCar', {}).get('dcBrakeBias') if isinstance(car_setup_snap, dict) else None,
+                'dcABS': car_setup_snap.get('liveInCar', {}).get('dcABS') if isinstance(car_setup_snap, dict) else None,
+                'dcTractionControl': car_setup_snap.get('liveInCar', {}).get('dcTractionControl') if isinstance(car_setup_snap, dict) else None,
+                'dcTractionControl2': car_setup_snap.get('liveInCar', {}).get('dcTractionControl2') if isinstance(car_setup_snap, dict) else None
             }
 
             session = {
