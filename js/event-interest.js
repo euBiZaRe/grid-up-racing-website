@@ -2,12 +2,10 @@
     'use strict';
 
     const DEFAULT_APPROX_SLOTS = Object.freeze([
-        'Friday Daytime',
-        'Friday Evening',
-        'Saturday Daytime',
-        'Saturday Evening',
-        'Sunday Daytime',
-        'Sunday Evening',
+        'Friday 7:00 AM GMT',
+        'Friday 5:00 PM GMT',
+        'Saturday 12:00 AM GMT',
+        'Saturday 1:00 PM GMT',
         'Flexible / Any time'
     ]);
 

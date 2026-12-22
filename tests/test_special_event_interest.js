@@ -11,7 +11,10 @@ function runTests() {
     {
         const resDefault = api.resolveEventTimeSlots({ id: 'daytona-24-2027', name: 'Daytona 24' }, null);
         assert.strictEqual(resDefault.isApproximate, true);
-        assert(resDefault.slots.includes('Friday Evening'));
+        assert(resDefault.slots.includes('Friday 7:00 AM GMT'));
+        assert(resDefault.slots.includes('Friday 5:00 PM GMT'));
+        assert(resDefault.slots.includes('Saturday 12:00 AM GMT'));
+        assert(resDefault.slots.includes('Saturday 1:00 PM GMT'));
         assert(resDefault.slots.includes('Flexible / Any time'));
         assert.strictEqual(resDefault.timezone, 'GMT / UTC');
 
