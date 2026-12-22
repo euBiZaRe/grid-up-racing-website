@@ -1052,4 +1052,5 @@
     };
 
     global.firebase = firebaseCompat;
+    global.gridupSupabase = sb;
 })(typeof window !== 'undefined' ? window : globalThis);

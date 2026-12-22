@@ -329,8 +329,13 @@
 
         let user = null;
         try {
-            const { data } = await sb.auth.getUser();
-            user = data && data.user ? data.user : null;
+            const { data: sessData } = await sb.auth.getSession();
+            if (sessData && sessData.session && sessData.session.user) {
+                user = sessData.session.user;
+            } else {
+                const { data } = await sb.auth.getUser();
+                user = data && data.user ? data.user : null;
+            }
         } catch (_) {
             user = null;
         }
@@ -1102,11 +1107,28 @@
         }
     }
 
+    let _lastEventPageContext = null;
+    let _authListenerAttached = false;
+
     function initEventPageInterest(eventId, passedEventObj) {
         const resolvedId = eventId || detectStaticEventIdFromPath();
         if (!resolvedId) return;
+        _lastEventPageContext = { eventId: resolvedId, passedEventObj };
         renderEventPageInterestSection(resolvedId, passedEventObj);
         refreshDetailsSidebarStatus(resolvedId);
+
+        if (!_authListenerAttached) {
+            const sb = getSupabaseClient();
+            if (sb && sb.auth && typeof sb.auth.onAuthStateChange === 'function') {
+                _authListenerAttached = true;
+                sb.auth.onAuthStateChange(() => {
+                    if (_lastEventPageContext) {
+                        renderEventPageInterestSection(_lastEventPageContext.eventId, _lastEventPageContext.passedEventObj);
+                        refreshDetailsSidebarStatus(_lastEventPageContext.eventId);
+                    }
+                });
+            }
+        }
     }
 
     if (typeof document !== 'undefined') {
