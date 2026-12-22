@@ -733,15 +733,19 @@
 
             const selectedSlot = existingRow ? existingRow.preferred_time_slot : '';
             const selectedAltSlot = existingRow ? (existingRow.alternative_time_slot || '') : '';
+            const isCustomSlot = Boolean(selectedSlot && !slotInfo.slots.includes(selectedSlot));
+            const isCustomAltSlot = Boolean(selectedAltSlot && !slotInfo.slots.includes(selectedAltSlot));
             const selectedCar = existingRow ? existingRow.preferred_car : '';
             const existingNotes = existingRow ? (existingRow.additional_notes || '') : '';
 
             const slotOptsHtml = ['<option value="">Select preferred time slot...</option>']
                 .concat(slotInfo.slots.map(s => `<option value="${escHtml(s)}" ${selectedSlot === s ? 'selected' : ''}>${escHtml(s)}</option>`))
+                .concat([`<option value="__OTHER__" ${isCustomSlot ? 'selected' : ''}>Other (specify time slot)...</option>`])
                 .join('');
 
             const altSlotOptsHtml = ['<option value="">None / No alternative needed</option>']
                 .concat(slotInfo.slots.map(s => `<option value="${escHtml(s)}" ${selectedAltSlot === s ? 'selected' : ''}>${escHtml(s)}</option>`))
+                .concat([`<option value="__OTHER__" ${isCustomAltSlot ? 'selected' : ''}>Other (specify time slot)...</option>`])
                 .join('');
 
             const carOptsHtml = ['<option value="">Select preferred car / class...</option>']
@@ -759,12 +763,14 @@
                     <div class="gu-interest-field">
                         <label class="gu-interest-label" for="gu-int-slot">Preferred Time Slot (${escHtml(slotInfo.timezone)})</label>
                         <select id="gu-int-slot" class="gu-interest-select" required ${disabledAttr}>${slotOptsHtml}</select>
+                        <input type="text" id="gu-int-slot-other" class="gu-interest-input" maxlength="80" placeholder="Enter your preferred time slot (e.g. Sunday 9:00 AM GMT)" value="${escHtml(isCustomSlot ? selectedSlot : '')}" style="display: ${isCustomSlot ? 'block' : 'none'}; margin-top: 0.5rem;" ${disabledAttr}>
                         <div class="gu-interest-help">Approximate availability preference only — not a confirmed race start time. Event schedule timezone: <strong>${escHtml(slotInfo.timezone)}</strong>.</div>
                     </div>
                     ${slotInfo.allowAlternative ? `
                     <div class="gu-interest-field">
                         <label class="gu-interest-label" for="gu-int-alt-slot">Alternative Time Slot (Optional)</label>
                         <select id="gu-int-alt-slot" class="gu-interest-select" ${disabledAttr}>${altSlotOptsHtml}</select>
+                        <input type="text" id="gu-int-alt-slot-other" class="gu-interest-input" maxlength="80" placeholder="Enter alternative time slot..." value="${escHtml(isCustomAltSlot ? selectedAltSlot : '')}" style="display: ${isCustomAltSlot ? 'block' : 'none'}; margin-top: 0.5rem;" ${disabledAttr}>
                     </div>` : ''}
                     <div class="gu-interest-field">
                         <label class="gu-interest-label" for="gu-int-car">Preferred Car / Class</label>
@@ -790,17 +796,51 @@
             const confirmArea = document.getElementById('gu-interest-confirm-area');
 
             if (form && openCheck.open) {
+                const slotSelectEl = document.getElementById('gu-int-slot');
+                const slotOtherEl = document.getElementById('gu-int-slot-other');
+                if (slotSelectEl && slotOtherEl) {
+                    slotSelectEl.addEventListener('change', () => {
+                        const show = slotSelectEl.value === '__OTHER__';
+                        slotOtherEl.style.display = show ? 'block' : 'none';
+                        if (show) slotOtherEl.focus();
+                    });
+                }
+                const altSelectEl = document.getElementById('gu-int-alt-slot');
+                const altOtherEl = document.getElementById('gu-int-alt-slot-other');
+                if (altSelectEl && altOtherEl) {
+                    altSelectEl.addEventListener('change', () => {
+                        const show = altSelectEl.value === '__OTHER__';
+                        altOtherEl.style.display = show ? 'block' : 'none';
+                        if (show) altOtherEl.focus();
+                    });
+                }
+
                 form.addEventListener('submit', async (e) => {
                     e.preventDefault();
-                    const slotVal = document.getElementById('gu-int-slot').value.trim();
-                    const altEl = document.getElementById('gu-int-alt-slot');
-                    const altVal = altEl ? altEl.value.trim() : '';
+                    const rawSlotVal = slotSelectEl ? slotSelectEl.value.trim() : '';
+                    const slotVal = rawSlotVal === '__OTHER__'
+                        ? (slotOtherEl ? slotOtherEl.value.trim().slice(0, 80) : '')
+                        : rawSlotVal;
+                    const rawAltVal = altSelectEl ? altSelectEl.value.trim() : '';
+                    const altVal = rawAltVal === '__OTHER__'
+                        ? (altOtherEl ? altOtherEl.value.trim().slice(0, 80) : '')
+                        : rawAltVal;
                     const carSelect = document.getElementById('gu-int-car');
                     const carVal = carSelect.value.trim();
                     const optEl = carSelect.selectedOptions && carSelect.selectedOptions[0];
                     const carClassVal = (optEl && optEl.dataset && optEl.dataset.class) ? optEl.dataset.class : carVal;
                     const notesVal = document.getElementById('gu-int-notes').value.trim().slice(0, 600);
 
+                    if (rawSlotVal === '__OTHER__' && !slotVal) {
+                        feedbackEl.innerHTML = `<div class="gu-interest-banner gu-interest-banner--err">Please enter your custom preferred time slot.</div>`;
+                        if (slotOtherEl) slotOtherEl.focus();
+                        return;
+                    }
+                    if (rawAltVal === '__OTHER__' && !altVal) {
+                        feedbackEl.innerHTML = `<div class="gu-interest-banner gu-interest-banner--err">Please enter your custom alternative time slot, or select None.</div>`;
+                        if (altOtherEl) altOtherEl.focus();
+                        return;
+                    }
                     if (!slotVal || !carVal) {
                         feedbackEl.innerHTML = `<div class="gu-interest-banner gu-interest-banner--err">Please select both a preferred time slot and a preferred car/class.</div>`;
                         return;
