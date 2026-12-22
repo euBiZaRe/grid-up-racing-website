@@ -3796,7 +3796,7 @@ body.meeting-mode-active .btn-summary-confirm {
                     </div>
 
                     <!-- Event Registration Config -->
-                    <details class="glass" style="padding: 1.15rem 1.5rem; margin-bottom: 1.25rem;">
+                    <details open class="glass" style="padding: 1.15rem 1.5rem; margin-bottom: 1.25rem;">
                         <summary style="cursor: pointer; font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #c084fc;">Event Registration Configuration (Slots, Cars, Window &amp; Lock)</summary>
                         <form id="ei-config-form" onsubmit="saveEventInterestConfig(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; margin-top: 1rem;">
                             <div style="display: flex; flex-direction: column; gap: 0.5rem;">
@@ -3823,7 +3823,13 @@ body.meeting-mode-active .btn-summary-confirm {
                                 <input type="text" id="ei-cfg-tz" value="GMT / UTC" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.6rem; color: #fff; font-size: 0.8rem;">
                             </div>
                             <div style="grid-column: 1 / -1;">
-                                <label style="display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.35rem; font-weight: 700;">Custom Time Slots (Comma-separated; leave blank for event default)</label>
+                                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                                    <label style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700;">Time Slots (Comma-separated; leave blank for standard Race Sessions)</label>
+                                    <div style="display: flex; gap: 0.4rem;">
+                                        <button type="button" onclick="document.getElementById('ei-cfg-slots').value = (window.GridUpEventInterest && window.GridUpEventInterest.DEFAULT_APPROX_SLOTS) ? window.GridUpEventInterest.DEFAULT_APPROX_SLOTS.join(', ') : 'Friday 7:00 AM GMT, Friday 5:00 PM GMT, Saturday 12:00 AM GMT, Saturday 1:00 PM GMT, Flexible / Any time'" class="btn btn-outline" style="font-size: 0.68rem; padding: 0.2rem 0.55rem;">Load Standard Slots</button>
+                                        <button type="button" onclick="document.getElementById('ei-cfg-slots').value = ''" class="btn btn-outline" style="font-size: 0.68rem; padding: 0.2rem 0.55rem;">Reset to Default</button>
+                                    </div>
+                                </div>
                                 <input type="text" id="ei-cfg-slots" placeholder="e.g. Friday 7:00 AM GMT, Friday 5:00 PM GMT, Saturday 12:00 AM GMT, Saturday 1:00 PM GMT, Flexible / Any time" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
                             </div>
                             <div style="grid-column: 1 / -1;">
@@ -14382,7 +14388,7 @@ body.meeting-mode-active .btn-summary-confirm {
             </div>
         </div>
     </footer>
-    <script defer src="js/event-interest.js?v=20261222v4"></script>
+    <script defer src="js/event-interest.js?v=20261222v5"></script>
     <script defer src="js/winter-effects.js?v=20261221v7"></script>
 </body>
 </html>
