@@ -170,9 +170,10 @@
 
                 <div class="glass sidebar-card">
                     <h3>Driver Registration</h3>
-                    <p style="margin-bottom: 1.25rem;">Submit your availability and preferred chassis in the Driver Portal, or coordinate with captains on Discord.</p>
+                    <p style="margin-bottom: 1rem;">Register your interest, preferred time slot, and preferred car for this Special Event.</p>
+                    <div id="event-details-reg-status" style="display: none; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; border-radius: 8px; padding: 0.65rem 0.8rem; font-size: 0.82rem; margin-bottom: 0.9rem; line-height: 1.4;"></div>
                     <div style="display: flex; flex-direction: column; gap: 0.65rem;">
-                        <a href="../portal.html" class="gu-btn gu-btn--primary" style="width: 100%; justify-content: center;">Open Driver Portal &rarr;</a>
+                        <button type="button" id="event-details-register-btn" class="gu-btn gu-btn--primary" style="width: 100%; justify-content: center;">REGISTER INTEREST</button>
                         <a href="https://discord.gg/gridup" target="_blank" rel="noopener" class="gu-btn gu-btn--outline" style="width: 100%; justify-content: center;">Join Discord</a>
                     </div>
                 </div>
@@ -243,6 +244,7 @@
     <script defer src="../js/stint-planner.js?v=20261126v2"></script>
     <script defer src="../script.js?v=20261216v2"></script>
     <script defer src="../js/auth.js?v=20261217v3"></script>
+    <script defer src="../js/event-interest.js?v=20261222v2"></script>
     <script>
         // Ensure fresh content on back/forward cache navigation
         window.addEventListener('pageshow', (event) => {
@@ -340,6 +342,16 @@
 
                     // Show content
                     content.style.display = 'grid';
+
+                    const regBtn = document.getElementById('event-details-register-btn');
+                    if (regBtn) {
+                        regBtn.onclick = () => window.GridUpEventInterest && window.GridUpEventInterest.openModal(id, data);
+                    }
+                    if (window.GridUpEventInterest && typeof window.GridUpEventInterest.initEventPageInterest === 'function') {
+                        window.GridUpEventInterest.initEventPageInterest(id, data);
+                    } else if (window.GridUpEventInterest && typeof window.GridUpEventInterest.refreshDetailsSidebarStatus === 'function') {
+                        window.GridUpEventInterest.refreshDetailsSidebarStatus(id);
+                    }
                     
                     // Load Lineup & Results
                     if (typeof window.renderEventDetailsLineup === 'function') {
