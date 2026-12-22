@@ -638,7 +638,7 @@ function populateCarAndTrackDropdowns() {
     const carsSet = new Set([
         'Ferrari 296 GT3', 'Porsche 911 GT3 R (992)', 'McLaren 720S GT3 EVO', 'BMW M4 GT3 EVO',
         'Mercedes-AMG GT3 2020', 'Chevrolet Corvette Z06 GT3.R', 'Aston Martin Vantage GT3 EVO',
-        'Ford Mustang GT3', 'Lamborghini Huracán GT3 EVO', 'Mini Stock', 'Street Stock - Panther C1',
+        'Ford Mustang GT3', 'Lamborghini Temerario GT3', 'Mini Stock', 'Street Stock - Panther C1',
         'Dallara P217', 'Cadillac V-Series.R GTP', 'Porsche 963 GTP', 'BMW M Hybrid V8 (Evo)',
         'Acura ARX-06 GTP', 'Ferrari 499P', 'Supercars Chevrolet Camaro Gen 3', 'Supercars Ford Mustang Gen 3'
     ]);

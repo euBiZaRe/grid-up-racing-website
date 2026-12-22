@@ -78,7 +78,7 @@
             'Chevrolet Corvette Z06 GT3.R',
             'Ferrari 296 GT3',
             'Ford Mustang GT3',
-            'Lamborghini Huracán GT3 EVO',
+            'Lamborghini Temerario GT3',
             'McLaren 720S GT3 EVO',
             'Mercedes-AMG GT3 2020',
             'Porsche 911 GT3 R (992)'
@@ -90,7 +90,7 @@
             'Chevrolet Corvette Z06 GT3.R',
             'Ferrari 296 GT3',
             'Ford Mustang GT3',
-            'Lamborghini Huracán GT3 EVO',
+            'Lamborghini Temerario GT3',
             'McLaren 720S GT3 EVO',
             'Mercedes-AMG GT3 2020',
             'Porsche 911 GT3 R (992)'
