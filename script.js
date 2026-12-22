@@ -1921,6 +1921,7 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                                 <p class="event-desc">${esc(classesText)}</p>
                             </div>
                             <div class="event-action">
+                                <button type="button" onclick="window.GridUpEventInterest && window.GridUpEventInterest.openModal(decodeURIComponent('${safeIdEnc}'))" class="btn btn-primary" style="margin-right: 6px;">Register Interest</button>
                                 <a href="${esc(staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id))}" class="btn btn-outline">Details</a>
                                 <button onclick="window.adminDeleteEvent(decodeURIComponent('${safeIdEnc}'), decodeURIComponent('${safeNameEnc}'), event)" class="btn btn-outline admin-event-delete-btn" style="border-color: #ff0055; color: #ff0055; margin-left: 6px; display: none;" title="Delete this event (Admin)">
                                     <i class="fas fa-trash-alt"></i> Delete

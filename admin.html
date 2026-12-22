@@ -3019,6 +3019,10 @@ body.meeting-mode-active .btn-summary-confirm {
                             <i class="fas fa-calendar-check"></i>
                             <span>Availability</span>
                         </button>
+                        <button onclick="switchTab('event-interest')" class="admin-nav-btn" id="tab-event-interest">
+                            <i class="fas fa-clipboard-list"></i>
+                            <span>Special Event Interest</span>
+                        </button>
                         <button onclick="switchTab('telemetry-teams')" class="admin-nav-btn" id="tab-telemetry-teams">
                             <i class="fas fa-chart-line"></i>
                             <span>Telemetry Teams</span>
@@ -3700,6 +3704,196 @@ body.meeting-mode-active .btn-summary-confirm {
                 </div>
             </div>
             <div id="modal-backdrop" onclick="hideEventModal();" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 9999;"></div>
+
+            <!-- Special Event Interest Section -->
+            <div id="section-event-interest" class="tab-content" style="display: none;">
+                <!-- Overview Panel -->
+                <div id="ei-overview-panel" class="glass" style="padding: 1.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+                        <div>
+                            <h3 style="color: #c084fc; font-size: 1.15rem; margin: 0 0 0.25rem 0; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;">Special Event Interest Overview</h3>
+                            <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0;">Select an upcoming Special Event to review driver interest, configure registration windows, and copy formatted Discord summaries.</p>
+                        </div>
+                        <button type="button" onclick="loadEventInterestAdmin(true)" class="btn btn-outline" style="font-size: 0.78rem; padding: 0.45rem 0.9rem;">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table class="claims-table">
+                            <thead>
+                                <tr>
+                                    <th>Event</th>
+                                    <th>Circuit</th>
+                                    <th>Date</th>
+                                    <th>Interested</th>
+                                    <th>Reg. Status</th>
+                                    <th>Closes</th>
+                                    <th style="text-align: right;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ei-events-tbody">
+                                <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading Special Events...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Detail Panel (shown when an event is selected) -->
+                <div id="ei-detail-panel" style="display: none;">
+                    <div class="glass" style="padding: 1.5rem; margin-bottom: 1.25rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.15rem;">
+                            <div style="display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap;">
+                                <button type="button" onclick="closeEventInterestDetail()" class="btn btn-outline" style="font-size: 0.76rem; padding: 0.4rem 0.8rem;">&larr; All Events</button>
+                                <div>
+                                    <h3 id="ei-detail-title" style="margin: 0; color: #fff; font-size: 1.2rem; font-weight: 800; text-transform: uppercase;">Event Name</h3>
+                                    <div id="ei-detail-meta" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Circuit &bull; Date</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="refreshEventInterestDetail()" class="btn btn-outline" style="font-size: 0.76rem; padding: 0.4rem 0.85rem;">
+                                <i class="fas fa-sync-alt"></i> Refresh
+                            </button>
+                        </div>
+
+                        <!-- Summary Bar -->
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem;">
+                                <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">Total Interested</div>
+                                <div id="ei-summary-total" style="font-size: 1.45rem; font-weight: 800; color: #fff; margin-top: 2px;">0</div>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem;">
+                                <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">Awaiting Review</div>
+                                <div id="ei-summary-review" style="font-size: 1.45rem; font-weight: 800; color: #fbbf24; margin-top: 2px;">0</div>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem;">
+                                <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">By Time Slot</div>
+                                <div id="ei-summary-slots" style="font-size: 0.76rem; color: #cbd5e1; margin-top: 4px; line-height: 1.45;">—</div>
+                            </div>
+                            <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.75rem 0.9rem;">
+                                <div style="font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 700;">By Car / Class</div>
+                                <div id="ei-summary-cars" style="font-size: 0.76rem; color: #cbd5e1; margin-top: 4px; line-height: 1.45;">—</div>
+                            </div>
+                        </div>
+
+                        <!-- Discord Message Generator -->
+                        <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.3); border-radius: 10px; padding: 1rem 1.15rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                                <div>
+                                    <div style="font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #e9d5ff;">Discord Message Generator</div>
+                                    <div style="font-size: 0.76rem; color: #cbd5e1;">Active drivers only, grouped by time slot and car/class (private notes &amp; withdrawn entries excluded).</div>
+                                </div>
+                                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                    <button type="button" onclick="copyDiscordInterest('full')" class="btn btn-primary" style="font-size: 0.78rem; padding: 0.5rem 0.95rem; font-weight: 800;">
+                                        <i class="fab fa-discord"></i> COPY DISCORD MESSAGE
+                                    </button>
+                                    <button type="button" onclick="copyDiscordInterest('slot')" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.45rem 0.8rem;">Copy Selected Time Slot</button>
+                                    <button type="button" onclick="copyDiscordInterest('car')" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.45rem 0.8rem;">Copy Selected Car/Class</button>
+                                    <button type="button" onclick="toggleDiscordInterestPreview()" class="btn btn-outline" style="font-size: 0.75rem; padding: 0.45rem 0.8rem;">Preview</button>
+                                </div>
+                            </div>
+                            <div id="ei-copy-toast" style="display: none; margin-top: 0.65rem; font-size: 0.78rem; color: #6ee7b7; font-weight: 700;"></div>
+                            <pre id="ei-discord-preview" style="display: none; margin-top: 0.75rem; padding: 0.85rem; background: #090a0f; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #e2e8f0; font-size: 0.76rem; white-space: pre-wrap; max-height: 280px; overflow-y: auto;"></pre>
+                        </div>
+                    </div>
+
+                    <!-- Event Registration Config -->
+                    <details class="glass" style="padding: 1.15rem 1.5rem; margin-bottom: 1.25rem;">
+                        <summary style="cursor: pointer; font-size: 0.85rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #c084fc;">Event Registration Configuration (Slots, Cars, Window &amp; Lock)</summary>
+                        <form id="ei-config-form" onsubmit="saveEventInterestConfig(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; margin-top: 1rem;">
+                            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #fff; cursor: pointer;">
+                                    <input type="checkbox" id="ei-cfg-enabled" checked style="accent-color: var(--primary);"> Registration Enabled
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #fbbf24; cursor: pointer;">
+                                    <input type="checkbox" id="ei-cfg-locked" style="accent-color: #fbbf24;"> Lock Registrations
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: #cbd5e1; cursor: pointer;">
+                                    <input type="checkbox" id="ei-cfg-alt" checked style="accent-color: var(--primary);"> Allow Alternative Slot
+                                </label>
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.35rem; font-weight: 700;">Opens At (Optional)</label>
+                                <input type="datetime-local" id="ei-cfg-opens" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.6rem; color: #fff; font-size: 0.8rem;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.35rem; font-weight: 700;">Closes At (Optional)</label>
+                                <input type="datetime-local" id="ei-cfg-closes" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.6rem; color: #fff; font-size: 0.8rem;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.35rem; font-weight: 700;">Schedule Timezone</label>
+                                <input type="text" id="ei-cfg-tz" value="GMT / UTC" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.6rem; color: #fff; font-size: 0.8rem;">
+                            </div>
+                            <div style="grid-column: 1 / -1;">
+                                <label style="display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.35rem; font-weight: 700;">Custom Time Slots (Comma-separated; leave blank for event default)</label>
+                                <input type="text" id="ei-cfg-slots" placeholder="e.g. Friday Evening, Saturday Daytime, Saturday Evening, Flexible / Any time" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                            </div>
+                            <div style="grid-column: 1 / -1;">
+                                <label style="display: block; font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.35rem; font-weight: 700;">Custom Eligible Cars / Classes (Comma-separated; leave blank for event default)</label>
+                                <input type="text" id="ei-cfg-cars" placeholder="e.g. Porsche 963 GTP, Dallara P217 LMP2, Ferrari 296 GT3" style="width: 100%; background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                            </div>
+                            <div>
+                                <button type="submit" class="btn btn-primary" style="font-size: 0.78rem; padding: 0.5rem 1rem;">Save Event Config</button>
+                            </div>
+                        </form>
+                    </details>
+
+                    <!-- Filters & Registrations Table -->
+                    <div class="glass" style="padding: 1.5rem; margin-bottom: 1.25rem;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; margin-bottom: 1rem;">
+                            <select id="ei-filter-slot" onchange="renderEventInterestRegistrations()" style="background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                                <option value="">All Time Slots</option>
+                            </select>
+                            <select id="ei-filter-car" onchange="renderEventInterestRegistrations()" style="background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                                <option value="">All Cars / Classes</option>
+                            </select>
+                            <select id="ei-filter-status" onchange="renderEventInterestRegistrations()" style="background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                                <option value="ALL_ACTIVE">All Active (Excl. Withdrawn)</option>
+                                <option value="ALL">All Statuses</option>
+                                <option value="Interested">Interested</option>
+                                <option value="Under Review">Under Review</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Team Assigned">Team Assigned</option>
+                                <option value="Withdrawn">Withdrawn</option>
+                            </select>
+                            <input type="text" id="ei-filter-driver" oninput="renderEventInterestRegistrations()" placeholder="Search driver..." style="background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                            <select id="ei-sort-by" onchange="renderEventInterestRegistrations()" style="background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.45rem 0.65rem; color: #fff; font-size: 0.8rem;">
+                                <option value="date_desc">Sort: Newest First</option>
+                                <option value="date_asc">Sort: Oldest First</option>
+                                <option value="driver_asc">Sort: Driver A-Z</option>
+                                <option value="car_asc">Sort: Car / Class</option>
+                                <option value="slot_asc">Sort: Time Slot</option>
+                            </select>
+                        </div>
+                        <div style="overflow-x: auto;">
+                            <table class="claims-table">
+                                <thead>
+                                    <tr>
+                                        <th>Driver</th>
+                                        <th>Preferred Time Slot</th>
+                                        <th>Preferred Car / Class</th>
+                                        <th>Notes</th>
+                                        <th>Registered</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ei-regs-tbody">
+                                    <tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading registrations...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Team Formation Planning Groups -->
+                    <div class="glass" style="padding: 1.5rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+                            <div>
+                                <h4 style="margin: 0; color: #fff; font-size: 0.95rem; font-weight: 800; text-transform: uppercase;">Team Formation Planning Groups</h4>
+                                <p style="margin: 2px 0 0 0; font-size: 0.76rem; color: var(--text-muted);">Grouped by Time Slot &amp; Car/Class for planning only. Does not modify official Team Builder lineups or driver preferences.</p>
+                            </div>
+                        </div>
+                        <div id="ei-planning-groups" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.9rem;"></div>
+                    </div>
+                </div>
+            </div>
 
             <!-- Roster Management Section -->
             <div id="section-roster" class="tab-content" style="display: none;">
@@ -4980,7 +5174,7 @@ body.meeting-mode-active .btn-summary-confirm {
 
         function switchTab(tab, forceReload = false) {
             if (tab === 'leagues' || tab === 'reports') tab = 'applications';
-            const sections = ['applications', 'claims', 'races', 'admins', 'availability', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
+            const sections = ['applications', 'claims', 'races', 'admins', 'availability', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
             sections.forEach(s => {
                 const el = document.getElementById(`section-${s}`);
                 if (el) el.style.display = (tab === s) ? 'block' : 'none';
@@ -4992,6 +5186,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 'races': 'Team Builder Studio', 
                 'admins': 'Team Permissions',
                 'availability': 'Availability Matrix',
+                'event-interest': 'Special Event Interest',
                 'roster': 'Team Roster Management',
                 'events': 'Season Schedule',
                 'race-results': 'Race Results Portal',
@@ -5011,6 +5206,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 'races': 'Assemble event lineups, balance iRating squads, and manage Meeting Mode.',
                 'admins': 'Manage administrator privileges and emergency maintenance controls.',
                 'availability': 'Inspect driver availability across upcoming endurance events.',
+                'event-interest': 'Review Special Event interest registrations, manage windows, and copy Discord summaries.',
                 'roster': 'Manage driver profiles, categories, and member portal access.',
                 'events': 'Create, edit, and filter the official GRiD UP season calendar.',
                 'race-results': 'Record race results manually or import iRacing JSON/CSV outputs.',
@@ -5020,7 +5216,7 @@ body.meeting-mode-active .btn-summary-confirm {
             const descEl = document.getElementById('admin-section-desc');
             if (descEl) descEl.textContent = descMap[tab] || 'GRiD UP operations control module.';
             
-            const tabs = ['applications', 'claims', 'races', 'admins', 'availability', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
+            const tabs = ['applications', 'claims', 'races', 'admins', 'availability', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
             tabs.forEach(t => {
                 const btn = document.getElementById(`tab-${t}`);
                 if (btn) {
@@ -5050,6 +5246,7 @@ body.meeting-mode-active .btn-summary-confirm {
                     loadVerifiedDriversForAdmin();
                 }
                 if (tab === 'availability') loadAvailability();
+                if (tab === 'event-interest') loadEventInterestAdmin();
                 if (tab === 'events') loadEvents();
                 if (tab === 'race-results') loadEventResults();
                 if (tab === 'streams') loadStreams();
@@ -13722,6 +13919,414 @@ body.meeting-mode-active .btn-summary-confirm {
             }
         }
 
+        // ==========================================
+        // SPECIAL EVENT INTEREST MANAGEMENT (Supabase)
+        // ==========================================
+        window._eiAdminState = {
+            events: [],
+            configs: {},
+            driversById: {},
+            driversByName: {},
+            selectedEventId: null,
+            registrations: []
+        };
+
+        function toLocalDatetimeInputVal(isoStr) {
+            if (!isoStr) return '';
+            const d = new Date(isoStr);
+            if (Number.isNaN(d.getTime())) return '';
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        async function loadEventInterestAdmin() {
+            const tbody = document.getElementById('ei-events-tbody');
+            const overviewPanel = document.getElementById('ei-overview-panel');
+            const detailPanel = document.getElementById('ei-detail-panel');
+            if (!tbody) return;
+
+            if (overviewPanel) overviewPanel.style.display = 'block';
+            if (detailPanel) detailPanel.style.display = 'none';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading Special Events...</td></tr>';
+
+            try {
+                const sb = window.gridupSupabase;
+                if (!sb) throw new Error('Supabase client not initialized');
+
+                const [evRes, cfgRes, regRes, drvRes] = await Promise.all([
+                    sb.from('events').select('id, data'),
+                    sb.from('event_interest_configs').select('*'),
+                    sb.from('event_interest_registrations').select('event_id, status'),
+                    sb.from('drivers').select('id, data')
+                ]);
+
+                if (evRes.error) throw evRes.error;
+                if (regRes.error) throw regRes.error;
+
+                const configsMap = {};
+                (cfgRes.data || []).forEach(c => { configsMap[c.event_id] = c; });
+                window._eiAdminState.configs = configsMap;
+
+                const dById = {};
+                const dByName = {};
+                (drvRes.data || []).forEach(d => {
+                    if (!d || !d.data) return;
+                    dById[d.id] = d.data;
+                    if (d.data.name) dByName[String(d.data.name).trim().toLowerCase()] = d.data;
+                });
+                window._eiAdminState.driversById = dById;
+                window._eiAdminState.driversByName = dByName;
+
+                const counts = {};
+                (regRes.data || []).forEach(r => {
+                    if (r.status !== 'Withdrawn') {
+                        counts[r.event_id] = (counts[r.event_id] || 0) + 1;
+                    }
+                });
+
+                const events = (evRes.data || []).map(row => Object.assign({ id: row.id }, row.data || {}));
+                events.sort((a, b) => {
+                    const da = Date.parse(a.startDate || a.date || 0) || 0;
+                    const db = Date.parse(b.startDate || b.date || 0) || 0;
+                    return db - da;
+                });
+                window._eiAdminState.events = events;
+
+                if (events.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No events found.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = '';
+                events.forEach(ev => {
+                    const cfg = configsMap[ev.id] || null;
+                    const count = counts[ev.id] || 0;
+                    const openInfo = window.GridUpEventInterest ? window.GridUpEventInterest.isConfigOpen(cfg) : { open: true };
+                    let statusBadge = '<span class="status-badge" style="background: rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.35);">OPEN</span>';
+                    if (cfg && cfg.enabled === false) {
+                        statusBadge = '<span class="status-badge" style="background: rgba(148,163,184,0.15); color:#94a3b8; border:1px solid rgba(148,163,184,0.3);">DISABLED</span>';
+                    } else if (cfg && cfg.locked) {
+                        statusBadge = '<span class="status-badge" style="background: rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.35);">LOCKED</span>';
+                    } else if (!openInfo.open) {
+                        statusBadge = '<span class="status-badge" style="background: rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.35);">CLOSED</span>';
+                    }
+                    const closesStr = cfg && cfg.closes_at ? new Date(cfg.closes_at).toLocaleDateString() : '—';
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="font-weight: 700; color: #fff;">${escapeHtml(ev.name || ev.id)}</td>
+                        <td style="color: var(--text-muted);">${escapeHtml(ev.track || ev.circuit || 'TBA')}</td>
+                        <td style="color: #cbd5e1;">${escapeHtml(ev.date || 'TBA')}</td>
+                        <td><strong style="color: #c084fc; font-family: monospace;">${count}</strong></td>
+                        <td>${statusBadge}</td>
+                        <td style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(closesStr)}</td>
+                        <td style="text-align: right;">
+                            <button type="button" class="btn btn-primary btn-ei-manage" style="font-size: 0.74rem; padding: 0.35rem 0.75rem;">Manage Interest</button>
+                        </td>
+                    `;
+                    tr.querySelector('.btn-ei-manage').addEventListener('click', () => openEventInterestDetail(ev.id));
+                    tbody.appendChild(tr);
+                });
+            } catch (err) {
+                console.error('loadEventInterestAdmin error:', err);
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: #f87171; padding: 2rem;">Error: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        function closeEventInterestDetail() {
+            document.getElementById('ei-overview-panel').style.display = 'block';
+            document.getElementById('ei-detail-panel').style.display = 'none';
+            window._eiAdminState.selectedEventId = null;
+            loadEventInterestAdmin();
+        }
+
+        async function openEventInterestDetail(eventId) {
+            window._eiAdminState.selectedEventId = eventId;
+            document.getElementById('ei-overview-panel').style.display = 'none';
+            document.getElementById('ei-detail-panel').style.display = 'block';
+            await refreshEventInterestDetail();
+        }
+
+        async function refreshEventInterestDetail() {
+            const eventId = window._eiAdminState.selectedEventId;
+            if (!eventId) return;
+
+            const ev = window._eiAdminState.events.find(e => e.id === eventId) || { id: eventId, name: eventId };
+            document.getElementById('ei-detail-title').textContent = ev.name || eventId;
+            document.getElementById('ei-detail-meta').textContent = `${ev.track || ev.circuit || 'TBA'} • ${ev.date || 'TBA'}${ev.distance ? ` • ${ev.distance}` : ''}`;
+
+            const tbody = document.getElementById('ei-regs-tbody');
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading registrations...</td></tr>';
+
+            try {
+                const sb = window.gridupSupabase;
+                const [cfgRes, regRes] = await Promise.all([
+                    sb.from('event_interest_configs').select('*').eq('event_id', eventId).maybeSingle(),
+                    sb.from('event_interest_registrations').select('*').eq('event_id', eventId)
+                ]);
+                if (regRes.error) throw regRes.error;
+
+                const cfg = cfgRes.data || null;
+                window._eiAdminState.configs[eventId] = cfg;
+                window._eiAdminState.registrations = regRes.data || [];
+
+                // Populate config form
+                document.getElementById('ei-cfg-enabled').checked = !cfg || cfg.enabled !== false;
+                document.getElementById('ei-cfg-locked').checked = Boolean(cfg && cfg.locked);
+                document.getElementById('ei-cfg-alt').checked = !cfg || cfg.allow_alternative_slot !== false;
+                document.getElementById('ei-cfg-opens').value = cfg ? toLocalDatetimeInputVal(cfg.opens_at) : '';
+                document.getElementById('ei-cfg-closes').value = cfg ? toLocalDatetimeInputVal(cfg.closes_at) : '';
+                document.getElementById('ei-cfg-tz').value = (cfg && cfg.timezone) ? cfg.timezone : 'GMT / UTC';
+                document.getElementById('ei-cfg-slots').value = (cfg && Array.isArray(cfg.time_slots)) ? cfg.time_slots.join(', ') : '';
+                document.getElementById('ei-cfg-cars').value = (cfg && Array.isArray(cfg.eligible_cars)) ? cfg.eligible_cars.map(c => typeof c === 'string' ? c : (c.label || c.className || '')).filter(Boolean).join(', ') : '';
+
+                // Populate filter dropdowns from actual registrations
+                const regs = window._eiAdminState.registrations;
+                const slotSet = [...new Set(regs.map(r => r.preferred_time_slot).filter(Boolean))].sort();
+                const carSet = [...new Set(regs.map(r => r.preferred_class || r.preferred_car).filter(Boolean))].sort();
+
+                const slotSelect = document.getElementById('ei-filter-slot');
+                const prevSlot = slotSelect.value;
+                slotSelect.innerHTML = '<option value="">All Time Slots</option>' + slotSet.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+                if (slotSet.includes(prevSlot)) slotSelect.value = prevSlot;
+
+                const carSelect = document.getElementById('ei-filter-car');
+                const prevCar = carSelect.value;
+                carSelect.innerHTML = '<option value="">All Cars / Classes</option>' + carSet.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+                if (carSet.includes(prevCar)) carSelect.value = prevCar;
+
+                renderEventInterestSummary();
+                renderEventInterestRegistrations();
+                renderEventInterestPlanningGroups();
+                const prevEl = document.getElementById('ei-discord-preview');
+                if (prevEl && prevEl.style.display !== 'none' && window.GridUpEventInterest) {
+                    prevEl.textContent = window.GridUpEventInterest.formatDiscordInterestMessage({ event: ev, registrations: regs });
+                }
+            } catch (err) {
+                console.error('refreshEventInterestDetail error:', err);
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: #f87171; padding: 2rem;">Error: ${escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        function renderEventInterestSummary() {
+            const regs = window._eiAdminState.registrations || [];
+            const active = regs.filter(r => r.status !== 'Withdrawn');
+            const awaiting = active.filter(r => r.status === 'Interested' || r.status === 'Under Review');
+
+            document.getElementById('ei-summary-total').textContent = String(active.length);
+            document.getElementById('ei-summary-review').textContent = String(awaiting.length);
+
+            const slotCounts = {};
+            const carCounts = {};
+            active.forEach(r => {
+                const s = r.preferred_time_slot || 'Unspecified';
+                const c = r.preferred_class || r.preferred_car || 'Unspecified';
+                slotCounts[s] = (slotCounts[s] || 0) + 1;
+                carCounts[c] = (carCounts[c] || 0) + 1;
+            });
+
+            document.getElementById('ei-summary-slots').innerHTML = Object.keys(slotCounts).length
+                ? Object.entries(slotCounts).map(([k, v]) => `<div>${escapeHtml(k)}: <strong>${v}</strong></div>`).join('')
+                : 'No active entries';
+            document.getElementById('ei-summary-cars').innerHTML = Object.keys(carCounts).length
+                ? Object.entries(carCounts).map(([k, v]) => `<div>${escapeHtml(k)}: <strong>${v}</strong></div>`).join('')
+                : 'No active entries';
+        }
+
+        function renderEventInterestRegistrations() {
+            const tbody = document.getElementById('ei-regs-tbody');
+            const regs = window._eiAdminState.registrations || [];
+            const helper = window.GridUpEventInterest;
+            const filtered = helper ? helper.filterAndSortRegistrations(regs, {
+                timeSlot: document.getElementById('ei-filter-slot').value,
+                carClass: document.getElementById('ei-filter-car').value,
+                status: document.getElementById('ei-filter-status').value,
+                driverQuery: document.getElementById('ei-filter-driver').value,
+                sortBy: document.getElementById('ei-sort-by').value
+            }) : regs;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">No matching registrations found.</td></tr>';
+                return;
+            }
+
+            const statuses = ['Interested', 'Under Review', 'Contacted', 'Team Assigned', 'Withdrawn'];
+            tbody.innerHTML = '';
+            filtered.forEach(reg => {
+                const drv = window._eiAdminState.driversById[reg.driver_id] || window._eiAdminState.driversByName[String(reg.driver_name || '').trim().toLowerCase()] || null;
+                const slug = drv && drv.slug ? `drivers/${encodeURIComponent(drv.slug)}.html` : 'drivers.html';
+                const division = drv ? (drv.category || drv.role || '') : '';
+                const dateStr = reg.created_at ? new Date(reg.created_at).toLocaleDateString() : '—';
+                const carDisplay = (reg.preferred_class && reg.preferred_class !== reg.preferred_car)
+                    ? `${reg.preferred_car} (${reg.preferred_class})`
+                    : reg.preferred_car;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>
+                        <a href="${slug}" target="_blank" rel="noopener" style="font-weight: 700; color: #fff; text-decoration: underline;">${escapeHtml(reg.driver_name)}</a>
+                        ${division ? `<div style="font-size: 0.72rem; color: var(--text-muted);">${escapeHtml(division)}</div>` : ''}
+                    </td>
+                    <td>
+                        <div style="color: #e2e8f0; font-weight: 600;">${escapeHtml(reg.preferred_time_slot)}</div>
+                        ${reg.alternative_time_slot ? `<div style="font-size: 0.72rem; color: var(--text-muted);">Alt: ${escapeHtml(reg.alternative_time_slot)}</div>` : ''}
+                    </td>
+                    <td><strong style="color: #c084fc;">${escapeHtml(carDisplay)}</strong></td>
+                    <td style="max-width: 240px; font-size: 0.78rem; color: #cbd5e1; white-space: normal;">${escapeHtml(reg.additional_notes || '—')}</td>
+                    <td style="font-size: 0.78rem; color: var(--text-muted);">${escapeHtml(dateStr)}</td>
+                    <td>
+                        <select class="ei-status-select" style="background: rgba(0,0,0,0.5); border: 1px solid var(--glass-border); border-radius: 6px; padding: 0.32rem 0.5rem; color: #fff; font-size: 0.76rem;">
+                            ${statuses.map(s => `<option value="${s}" ${reg.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                        </select>
+                    </td>
+                `;
+                tr.querySelector('.ei-status-select').addEventListener('change', (e) => updateInterestStatus(reg.id, e.target.value));
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderEventInterestPlanningGroups() {
+            const container = document.getElementById('ei-planning-groups');
+            if (!container) return;
+            const active = (window._eiAdminState.registrations || []).filter(r => r.status !== 'Withdrawn');
+            if (active.length === 0) {
+                container.innerHTML = '<div style="color: var(--text-muted); font-size: 0.82rem;">No active interested drivers to group yet.</div>';
+                return;
+            }
+            const groups = {};
+            active.forEach(r => {
+                const key = `${r.preferred_time_slot || 'Unspecified'} || ${r.preferred_class || r.preferred_car || 'Unspecified'}`;
+                if (!groups[key]) groups[key] = { slot: r.preferred_time_slot, car: r.preferred_class || r.preferred_car, items: [] };
+                groups[key].items.push(r);
+            });
+            container.innerHTML = '';
+            Object.values(groups).forEach(g => {
+                const card = document.createElement('div');
+                card.style.cssText = 'background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 0.9rem;';
+                card.innerHTML = `
+                    <div style="font-size: 0.72rem; text-transform: uppercase; color: #c084fc; font-weight: 800;">${escapeHtml(g.slot)}</div>
+                    <div style="font-size: 0.92rem; font-weight: 800; color: #fff; margin-bottom: 0.6rem;">${escapeHtml(g.car)} (${g.items.length})</div>
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                        ${g.items.map(r => `
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; padding: 0.35rem 0.5rem; background: rgba(0,0,0,0.3); border-radius: 6px;">
+                                <span style="color: #e2e8f0; font-weight: 600;">${escapeHtml(r.driver_name)}</span>
+                                ${r.status === 'Team Assigned'
+                                    ? '<span style="font-size: 0.68rem; color: #34d399; font-weight: 700;">ASSIGNED</span>'
+                                    : `<button type="button" class="btn btn-outline btn-ei-assign" data-reg-id="${escapeHtml(r.id)}" style="font-size: 0.66rem; padding: 0.2rem 0.5rem;">Mark Assigned</button>`}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                card.querySelectorAll('.btn-ei-assign').forEach(btn => {
+                    btn.addEventListener('click', () => updateInterestStatus(btn.dataset.regId, 'Team Assigned'));
+                });
+                container.appendChild(card);
+            });
+        }
+
+        async function updateInterestStatus(regId, newStatus) {
+            try {
+                const sb = window.gridupSupabase;
+                const { error } = await sb
+                    .from('event_interest_registrations')
+                    .update({ status: newStatus, updated_at: new Date().toISOString() })
+                    .eq('id', regId);
+                if (error) throw error;
+                await refreshEventInterestDetail();
+            } catch (err) {
+                alert('Failed to update status: ' + err.message);
+            }
+        }
+
+        async function saveEventInterestConfig(e) {
+            e.preventDefault();
+            const eventId = window._eiAdminState.selectedEventId;
+            if (!eventId) return;
+            try {
+                const sb = window.gridupSupabase;
+                const slotsRaw = document.getElementById('ei-cfg-slots').value.trim();
+                const carsRaw = document.getElementById('ei-cfg-cars').value.trim();
+                const opensVal = document.getElementById('ei-cfg-opens').value;
+                const closesVal = document.getElementById('ei-cfg-closes').value;
+
+                const payload = {
+                    event_id: eventId,
+                    enabled: document.getElementById('ei-cfg-enabled').checked,
+                    locked: document.getElementById('ei-cfg-locked').checked,
+                    allow_alternative_slot: document.getElementById('ei-cfg-alt').checked,
+                    opens_at: opensVal ? new Date(opensVal).toISOString() : null,
+                    closes_at: closesVal ? new Date(closesVal).toISOString() : null,
+                    timezone: document.getElementById('ei-cfg-tz').value.trim() || 'GMT / UTC',
+                    time_slots: slotsRaw ? slotsRaw.split(',').map(s => s.trim()).filter(Boolean) : null,
+                    eligible_cars: carsRaw ? carsRaw.split(',').map(s => s.trim()).filter(Boolean) : null,
+                    updated_by: (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : 'admin',
+                    updated_at: new Date().toISOString()
+                };
+                const { error } = await sb.from('event_interest_configs').upsert(payload, { onConflict: 'event_id' });
+                if (error) throw error;
+                alert('Event registration configuration saved!');
+                await refreshEventInterestDetail();
+            } catch (err) {
+                alert('Failed to save configuration: ' + err.message);
+            }
+        }
+
+        async function copyDiscordInterest(mode) {
+            const eventId = window._eiAdminState.selectedEventId;
+            const ev = window._eiAdminState.events.find(e => e.id === eventId) || { id: eventId, name: eventId };
+            const regs = window._eiAdminState.registrations || [];
+            const helper = window.GridUpEventInterest;
+            if (!helper) return;
+
+            const filterTimeSlot = mode === 'slot' ? document.getElementById('ei-filter-slot').value : '';
+            const filterCarClass = mode === 'car' ? document.getElementById('ei-filter-car').value : '';
+            if (mode === 'slot' && !filterTimeSlot) {
+                alert('Select a Time Slot in the filter dropdown first.');
+                return;
+            }
+            if (mode === 'car' && !filterCarClass) {
+                alert('Select a Car / Class in the filter dropdown first.');
+                return;
+            }
+
+            const text = helper.formatDiscordInterestMessage({
+                event: ev,
+                registrations: regs,
+                filterTimeSlot,
+                filterCarClass
+            });
+
+            const ok = await helper.copyTextWithFallback(text);
+            const toast = document.getElementById('ei-copy-toast');
+            if (toast) {
+                toast.style.display = 'block';
+                toast.style.color = ok ? '#6ee7b7' : '#fbbf24';
+                toast.textContent = ok
+                    ? 'Copied formatted Discord message to clipboard!'
+                    : 'Clipboard unavailable — opened message in Preview below for manual copy.';
+                setTimeout(() => { toast.style.display = 'none'; }, 4000);
+            }
+            if (!ok) {
+                const prevEl = document.getElementById('ei-discord-preview');
+                if (prevEl) { prevEl.style.display = 'block'; prevEl.textContent = text; }
+            }
+        }
+
+        function toggleDiscordInterestPreview() {
+            const prevEl = document.getElementById('ei-discord-preview');
+            if (!prevEl || !window.GridUpEventInterest) return;
+            if (prevEl.style.display === 'none') {
+                const eventId = window._eiAdminState.selectedEventId;
+                const ev = window._eiAdminState.events.find(e => e.id === eventId) || { id: eventId, name: eventId };
+                prevEl.textContent = window.GridUpEventInterest.formatDiscordInterestMessage({
+                    event: ev,
+                    registrations: window._eiAdminState.registrations || []
+                });
+                prevEl.style.display = 'block';
+            } else {
+                prevEl.style.display = 'none';
+            }
+        }
+
         function escapeHtml(str) {
             if (str === null || str === undefined) return '';
             return String(str)
@@ -13777,6 +14382,7 @@ body.meeting-mode-active .btn-summary-confirm {
             </div>
         </div>
     </footer>
+    <script defer src="js/event-interest.js?v=20261222v1"></script>
     <script defer src="js/winter-effects.js?v=20261221v7"></script>
 </body>
 </html>
