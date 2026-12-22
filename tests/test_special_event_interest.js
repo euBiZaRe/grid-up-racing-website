@@ -32,6 +32,12 @@ function runTests() {
         });
         assert.deepStrictEqual(resConfig.slots, ['Slot A 12:00 GMT', 'Slot B 18:00 GMT']);
         assert.strictEqual(resConfig.allowAlternative, false);
+
+        // Local time formatting
+        const formattedGmt = api.formatSlotWithLocalTime('Friday 7:00 AM GMT', { startDate: '2027-01-15T00:00:00Z' });
+        assert(formattedGmt.startsWith('Friday 7:00 AM GMT (Your time: '));
+        assert.strictEqual(api.formatSlotWithLocalTime('Flexible / Any time', {}), 'Flexible / Any time');
+        assert.strictEqual(api.formatSlotWithLocalTime('#1: Friday 22:00 GMT (6:00PM EDT)', {}), '#1: Friday 22:00 GMT (6:00PM EDT)');
         passed++;
     }
 

@@ -61,6 +61,80 @@
         return { slots, timezone, isApproximate, allowAlternative };
     }
 
+    function parseSlotUtcDate(slotStr, eventData) {
+        const s = String(slotStr ?? '').trim();
+        if (!s || /flexible|any time/i.test(s)) return null;
+
+        const timeMatch = s.match(/\b(\d{1,2}):(\d{2})\s*(AM|PM)?\s*(?:GMT|UTC)\b/i);
+        if (!timeMatch) return null;
+
+        let hours = parseInt(timeMatch[1], 10);
+        const mins = parseInt(timeMatch[2], 10);
+        const ampm = timeMatch[3] ? timeMatch[3].toUpperCase() : '';
+        if (Number.isNaN(hours) || Number.isNaN(mins) || mins < 0 || mins > 59) return null;
+        if (ampm) {
+            if (hours < 1 || hours > 12) return null;
+            if (ampm === 'AM' && hours === 12) hours = 0;
+            else if (ampm === 'PM' && hours < 12) hours += 12;
+        } else if (hours > 23) {
+            return null;
+        }
+
+        let refDate = null;
+        const ev = eventData && typeof eventData === 'object' ? eventData : {};
+        if (ev.startDate) {
+            const parsed = typeof ev.startDate.toDate === 'function'
+                ? ev.startDate.toDate()
+                : (ev.startDate.seconds ? new Date(ev.startDate.seconds * 1000) : new Date(ev.startDate));
+            if (parsed instanceof Date && !Number.isNaN(parsed.getTime())) refDate = parsed;
+        } else if (ev.date) {
+            const cleanDate = String(ev.date).replace(/[–—-]\s*\d{1,2}/g, '');
+            const parsed = new Date(cleanDate);
+            if (!Number.isNaN(parsed.getTime())) refDate = parsed;
+        }
+        if (!refDate) refDate = new Date();
+
+        const dayMatch = s.match(/\b(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)\b/i);
+        const derived = new Date(refDate.getTime());
+        if (dayMatch) {
+            const days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+            const targetIdx = days.indexOf(dayMatch[1].toLowerCase());
+            const refIdx = derived.getUTCDay();
+            let diff = targetIdx - refIdx;
+            if (ev.startDate || ev.date) {
+                if (diff < -3) diff += 7;
+                if (diff > 3) diff -= 7;
+            } else if (diff < 0) {
+                diff += 7;
+            }
+            derived.setUTCDate(derived.getUTCDate() + diff);
+        }
+        derived.setUTCHours(hours, mins, 0, 0);
+        return derived;
+    }
+
+    function formatSlotWithLocalTime(slotStr, eventData) {
+        const s = String(slotStr ?? '').trim();
+        if (!s || /flexible|any time/i.test(s)) return s;
+        // Skip if slot already includes a parenthetical local/alt time
+        if (/\([^)]*(?:AM|PM|:\d{2})[^)]*\)/i.test(s)) return s;
+
+        const utcDate = parseSlotUtcDate(s, eventData);
+        if (!utcDate) return s;
+
+        try {
+            const localStr = new Intl.DateTimeFormat([], {
+                weekday: 'short',
+                hour: 'numeric',
+                minute: '2-digit',
+                timeZoneName: 'short'
+            }).format(utcDate);
+            return `${s} (Your time: ${localStr})`;
+        } catch (_) {
+            return s;
+        }
+    }
+
     const CLASS_CAR_MODELS = Object.freeze({
         'GTP': [
             'Acura ARX-06 GTP',
@@ -904,12 +978,12 @@
             const existingNotes = existingRow ? (existingRow.additional_notes || '') : '';
 
             const slotOptsHtml = ['<option value="">Select preferred time slot...</option>']
-                .concat(slotInfo.slots.map(s => `<option value="${escHtml(s)}" ${selectedSlot === s ? 'selected' : ''}>${escHtml(s)}</option>`))
+                .concat(slotInfo.slots.map(s => `<option value="${escHtml(s)}" ${selectedSlot === s ? 'selected' : ''}>${escHtml(formatSlotWithLocalTime(s, ev))}</option>`))
                 .concat([`<option value="__OTHER__" ${isCustomSlot ? 'selected' : ''}>Other (specify time slot)...</option>`])
                 .join('');
 
             const altSlotOptsHtml = ['<option value="">None / No alternative needed</option>']
-                .concat(slotInfo.slots.map(s => `<option value="${escHtml(s)}" ${selectedAltSlot === s ? 'selected' : ''}>${escHtml(s)}</option>`))
+                .concat(slotInfo.slots.map(s => `<option value="${escHtml(s)}" ${selectedAltSlot === s ? 'selected' : ''}>${escHtml(formatSlotWithLocalTime(s, ev))}</option>`))
                 .concat([`<option value="__OTHER__" ${isCustomAltSlot ? 'selected' : ''}>Other (specify time slot)...</option>`])
                 .join('');
 
@@ -1057,8 +1131,8 @@
                             <div style="font-weight:700; color:#e9d5ff; margin-bottom:0.4rem;">Confirm Your Interest Registration</div>
                             <div style="color:#cbd5e1; line-height:1.5;">
                                 <strong>Event:</strong> ${escHtml(eventName)}<br>
-                                <strong>Time Slot:</strong> ${escHtml(slotVal)}${altVal ? ` (Alt: ${escHtml(altVal)})` : ''}<br>
-                                <strong>Car / Class:</strong> ${escHtml(carVal)}
+                                <strong>Time Slot:</strong> ${escHtml(formatSlotWithLocalTime(slotVal, ev))}${altVal ? ` (Alt: ${escHtml(formatSlotWithLocalTime(altVal, ev))})` : ''}<br>
+                                <strong>Car / Class:</strong> ${escHtml(carVal)} (${escHtml(carClassVal)})
                             </div>
                             <div class="gu-interest-actions" style="margin-top:0.75rem;">
                                 <button type="button" class="gu-interest-btn gu-interest-btn--outline" id="gu-int-cancel-confirm">Edit</button>
@@ -1285,7 +1359,7 @@
                             &#10003; Interest successfully registered &bull; Status: ${escHtml(existingRow.status)}
                         </div>
                         <div style="color: #e2e8f0; font-size: 0.84rem; line-height: 1.55;">
-                            <strong>Selected Time Slot:</strong> ${escHtml(existingRow.preferred_time_slot)}${existingRow.alternative_time_slot ? ` <span style="color:#94a3b8;">(Alt: ${escHtml(existingRow.alternative_time_slot)})</span>` : ''}<br>
+                            <strong>Selected Time Slot:</strong> ${escHtml(formatSlotWithLocalTime(existingRow.preferred_time_slot, ev))}${existingRow.alternative_time_slot ? ` <span style="color:#94a3b8;">(Alt: ${escHtml(formatSlotWithLocalTime(existingRow.alternative_time_slot, ev))})</span>` : ''}<br>
                             <strong>Preferred Car / Class:</strong> ${escHtml(carDisp)}
                         </div>
                     </div>
@@ -1388,6 +1462,7 @@
         CLASS_CAR_MODELS,
         REGISTRATION_STATUSES,
         resolveEventTimeSlots,
+        formatSlotWithLocalTime,
         resolveEventCars,
         resolveEventClassOptions,
         isConfigOpen,
