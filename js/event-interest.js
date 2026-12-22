@@ -61,6 +61,157 @@
         return { slots, timezone, isApproximate, allowAlternative };
     }
 
+    const CLASS_CAR_MODELS = Object.freeze({
+        'GTP': [
+            'Acura ARX-06 GTP',
+            'BMW M Hybrid V8',
+            'Cadillac V-Series.R GTP',
+            'Ferrari 499P',
+            'Porsche 963 GTP'
+        ],
+        'LMP2': ['Dallara P217'],
+        'LMP3': ['Ligier JS P320'],
+        'GT3': [
+            'Aston Martin Vantage GT3 EVO',
+            'Audi R8 LMS EVO II GT3',
+            'BMW M4 GT3 EVO',
+            'Chevrolet Corvette Z06 GT3.R',
+            'Ferrari 296 GT3',
+            'Ford Mustang GT3',
+            'Lamborghini Huracán GT3 EVO',
+            'McLaren 720S GT3 EVO',
+            'Mercedes-AMG GT3 2020',
+            'Porsche 911 GT3 R (992)'
+        ],
+        'GTD': [
+            'Aston Martin Vantage GT3 EVO',
+            'Audi R8 LMS EVO II GT3',
+            'BMW M4 GT3 EVO',
+            'Chevrolet Corvette Z06 GT3.R',
+            'Ferrari 296 GT3',
+            'Ford Mustang GT3',
+            'Lamborghini Huracán GT3 EVO',
+            'McLaren 720S GT3 EVO',
+            'Mercedes-AMG GT3 2020',
+            'Porsche 911 GT3 R (992)'
+        ],
+        'GT4': [
+            'Aston Martin Vantage GT4',
+            'BMW M4 G82 GT4',
+            'Ford Mustang GT4',
+            'McLaren 570S GT4',
+            'Mercedes-AMG GT4',
+            'Porsche 718 Cayman GT4 Clubsport MR'
+        ],
+        'GTE': [
+            'BMW M8 GTE',
+            'Chevrolet Corvette C8.R GTE',
+            'Ferrari 488 GTE',
+            'Porsche 911 RSR'
+        ],
+        'TCR': [
+            'Audi RS 3 LMS TCR',
+            'Honda Civic Type R TCR',
+            'Hyundai Elantra N TCR',
+            'Hyundai Veloster N TCR'
+        ],
+        'PORSCHE CUP': ['Porsche 911 GT3 Cup (992)'],
+        'BMW M2': ['BMW M2 CS Racing'],
+        'SUPERCARS': [
+            'Supercars Chevrolet Camaro Gen 3',
+            'Supercars Ford Mustang Gen 3'
+        ]
+    });
+
+    function normalizeClassKey(raw) {
+        const s = String(raw ?? '').trim();
+        if (!s) return '';
+        const up = s.toUpperCase().replace(/\s+CLASS$/i, '').trim();
+        if (up === 'SUPERCAR' || up === 'SUPERCARS') return 'SUPERCARS';
+        if (up === 'PCUP' || up === 'PORSCHE CUP') return 'PORSCHE CUP';
+        if (up === 'BMW M2' || up === 'M2') return 'BMW M2';
+        if (CLASS_CAR_MODELS[up]) return up;
+        return s;
+    }
+
+    function inferCarClassFromLabel(label) {
+        const s = String(label ?? '').trim();
+        if (!s) return '';
+        const up = s.toUpperCase();
+        for (const [cls, models] of Object.entries(CLASS_CAR_MODELS)) {
+            if (up === cls || up === `${cls} CLASS`) return cls;
+            if (models.some(m => m.toUpperCase() === up)) return cls;
+        }
+        if (/\bGTP\b|499P|963|V-SERIES|ARX-06|HYBRID V8/i.test(s)) return 'GTP';
+        if (/\bLMP2\b|P217/i.test(s)) return 'LMP2';
+        if (/\bLMP3\b|JS P320/i.test(s)) return 'LMP3';
+        if (/\bGT3\b/i.test(s)) return 'GT3';
+        if (/\bGT4\b/i.test(s)) return 'GT4';
+        if (/\bGTE\b|RSR|C8\.R|M8 GTE|488 GTE/i.test(s)) return 'GTE';
+        if (/\bTCR\b/i.test(s)) return 'TCR';
+        if (/PORSCHE.*CUP|992.*CUP/i.test(s)) return 'PORSCHE CUP';
+        if (/M2 CS/i.test(s)) return 'BMW M2';
+        return s;
+    }
+
+    function resolveEventClassOptions(eventData, config) {
+        const rawCars = resolveEventCars(eventData, config);
+        const groups = new Map();
+
+        function ensureGroup(clsName) {
+            const key = normalizeClassKey(clsName);
+            if (!key) return null;
+            if (!groups.has(key)) groups.set(key, []);
+            return groups.get(key);
+        }
+
+        function addModel(clsName, modelLabel) {
+            const list = ensureGroup(clsName);
+            if (!list) return;
+            const clean = String(modelLabel ?? '').trim();
+            if (clean && !list.includes(clean)) list.push(clean);
+        }
+
+        rawCars.forEach(item => {
+            const label = String(item.label || '').trim();
+            if (!label || /^\d[\d\-+]*\s*DRIVERS?\b/i.test(label) || /^TEAM EVENT$/i.test(label)) return;
+
+            // Handle combined strings like "GTP + LMP2 + GT3"
+            if (/\s\+\s/.test(label)) {
+                label.split(/\s\+\s/).forEach(part => {
+                    const cls = normalizeClassKey(part);
+                    const models = CLASS_CAR_MODELS[cls];
+                    if (models && models.length) {
+                        models.forEach(m => addModel(cls, m));
+                    } else {
+                        ensureGroup(cls);
+                    }
+                });
+                return;
+            }
+
+            const rawCls = String(item.carClass || '').trim();
+            const inferredCls = inferCarClassFromLabel(label);
+            const cls = rawCls && rawCls.toLowerCase() !== label.toLowerCase()
+                ? normalizeClassKey(rawCls)
+                : normalizeClassKey(inferredCls);
+
+            const isGenericClassEntry = label.toUpperCase().replace(/\s+CLASS$/i, '').trim() === cls;
+            if (isGenericClassEntry && CLASS_CAR_MODELS[cls]) {
+                CLASS_CAR_MODELS[cls].forEach(m => addModel(cls, m));
+            } else if (!isGenericClassEntry) {
+                addModel(cls, label);
+            } else {
+                ensureGroup(cls);
+            }
+        });
+
+        return Array.from(groups.entries()).map(([carClass, cars]) => ({
+            carClass,
+            cars
+        }));
+    }
+
     function resolveEventCars(eventData, config) {
         const cfg = config && typeof config === 'object' ? config : null;
         const ev = eventData && typeof eventData === 'object' ? eventData : {};
@@ -716,7 +867,7 @@
                 .maybeSingle();
 
             const slotInfo = resolveEventTimeSlots(ev, configData);
-            const carOptions = resolveEventCars(ev, configData);
+            const classGroups = resolveEventClassOptions(ev, configData);
             const openCheck = isConfigOpen(configData);
 
             const statusLabel = existingRow ? existingRow.status : null;
@@ -735,7 +886,21 @@
             const selectedAltSlot = existingRow ? (existingRow.alternative_time_slot || '') : '';
             const isCustomSlot = Boolean(selectedSlot && !slotInfo.slots.includes(selectedSlot));
             const isCustomAltSlot = Boolean(selectedAltSlot && !slotInfo.slots.includes(selectedAltSlot));
-            const selectedCar = existingRow ? existingRow.preferred_car : '';
+            const selectedCar = existingRow ? (existingRow.preferred_car || '') : '';
+            let selectedClass = existingRow ? normalizeClassKey(existingRow.preferred_class || '') : '';
+            if (selectedClass && !classGroups.some(g => g.carClass === selectedClass)) {
+                selectedClass = '';
+            }
+            if (!selectedClass && selectedCar) {
+                const matchedGroup = classGroups.find(g =>
+                    g.carClass.toLowerCase() === selectedCar.toLowerCase() ||
+                    g.cars.some(c => c.toLowerCase() === selectedCar.toLowerCase())
+                );
+                if (matchedGroup) selectedClass = matchedGroup.carClass;
+            }
+            if (!selectedClass && classGroups.length === 1) {
+                selectedClass = classGroups[0].carClass;
+            }
             const existingNotes = existingRow ? (existingRow.additional_notes || '') : '';
 
             const slotOptsHtml = ['<option value="">Select preferred time slot...</option>']
@@ -748,8 +913,8 @@
                 .concat([`<option value="__OTHER__" ${isCustomAltSlot ? 'selected' : ''}>Other (specify time slot)...</option>`])
                 .join('');
 
-            const carOptsHtml = ['<option value="">Select preferred car / class...</option>']
-                .concat(carOptions.map(c => `<option value="${escHtml(c.label)}" data-class="${escHtml(c.carClass)}" ${selectedCar === c.label ? 'selected' : ''}>${escHtml(c.label)}${c.carClass && c.carClass !== c.label ? ` (${escHtml(c.carClass)})` : ''}</option>`))
+            const classOptsHtml = ['<option value="">Select preferred class...</option>']
+                .concat(classGroups.map(g => `<option value="${escHtml(g.carClass)}" ${selectedClass === g.carClass ? 'selected' : ''}>${escHtml(g.carClass)}${g.cars.length === 1 ? ` (${escHtml(g.cars[0])})` : ''}</option>`))
                 .join('');
 
             const disabledAttr = !openCheck.open ? 'disabled' : '';
@@ -773,9 +938,14 @@
                         <input type="text" id="gu-int-alt-slot-other" class="gu-interest-input" maxlength="80" placeholder="Enter alternative time slot..." value="${escHtml(isCustomAltSlot ? selectedAltSlot : '')}" style="display: ${isCustomAltSlot ? 'block' : 'none'}; margin-top: 0.5rem;" ${disabledAttr}>
                     </div>` : ''}
                     <div class="gu-interest-field">
-                        <label class="gu-interest-label" for="gu-int-car">Preferred Car / Class</label>
-                        <select id="gu-int-car" class="gu-interest-select" required ${disabledAttr}>${carOptsHtml}</select>
-                        <div class="gu-interest-help">Only cars/classes eligible for ${escHtml(eventName)} are listed.</div>
+                        <label class="gu-interest-label" for="gu-int-class">Preferred Class</label>
+                        <select id="gu-int-class" class="gu-interest-select" required ${disabledAttr}>${classOptsHtml}</select>
+                        <div class="gu-interest-help">Only classes eligible for ${escHtml(eventName)} are listed.</div>
+                    </div>
+                    <div class="gu-interest-field" id="gu-int-car-wrap" style="display: none;">
+                        <label class="gu-interest-label" for="gu-int-car">Preferred Car</label>
+                        <select id="gu-int-car" class="gu-interest-select" ${disabledAttr}></select>
+                        <div class="gu-interest-help">Select the specific car you would like to drive in this class.</div>
                     </div>
                     <div class="gu-interest-field">
                         <label class="gu-interest-label" for="gu-int-notes">Anything else we should know? (Optional)</label>
@@ -815,6 +985,35 @@
                     });
                 }
 
+                const classSelectEl = document.getElementById('gu-int-class');
+                const carWrapEl = document.getElementById('gu-int-car-wrap');
+                const carSelectEl = document.getElementById('gu-int-car');
+
+                function syncCarDropdown(clsVal, preselectCar) {
+                    if (!carWrapEl || !carSelectEl) return;
+                    const group = classGroups.find(g => g.carClass === clsVal);
+                    if (group && group.cars.length > 1) {
+                        const anyLabel = `Any ${group.carClass}`;
+                        const opts = ['<option value="">Select preferred car...</option>']
+                            .concat(group.cars.map(c => `<option value="${escHtml(c)}" ${preselectCar === c ? 'selected' : ''}>${escHtml(c)}</option>`))
+                            .concat([`<option value="${escHtml(anyLabel)}" ${preselectCar === anyLabel ? 'selected' : ''}>${escHtml(anyLabel)} (No Car Preference)</option>`]);
+                        carSelectEl.innerHTML = opts.join('');
+                        carSelectEl.required = true;
+                        carWrapEl.style.display = 'block';
+                    } else {
+                        carSelectEl.innerHTML = '';
+                        carSelectEl.required = false;
+                        carWrapEl.style.display = 'none';
+                    }
+                }
+
+                if (classSelectEl) {
+                    syncCarDropdown(classSelectEl.value, selectedCar);
+                    classSelectEl.addEventListener('change', () => {
+                        syncCarDropdown(classSelectEl.value, '');
+                    });
+                }
+
                 form.addEventListener('submit', async (e) => {
                     e.preventDefault();
                     const rawSlotVal = slotSelectEl ? slotSelectEl.value.trim() : '';
@@ -825,10 +1024,16 @@
                     const altVal = rawAltVal === '__OTHER__'
                         ? (altOtherEl ? altOtherEl.value.trim().slice(0, 80) : '')
                         : rawAltVal;
-                    const carSelect = document.getElementById('gu-int-car');
-                    const carVal = carSelect.value.trim();
-                    const optEl = carSelect.selectedOptions && carSelect.selectedOptions[0];
-                    const carClassVal = (optEl && optEl.dataset && optEl.dataset.class) ? optEl.dataset.class : carVal;
+                    const carClassVal = classSelectEl ? classSelectEl.value.trim() : '';
+                    const selectedGroup = classGroups.find(g => g.carClass === carClassVal);
+                    let carVal = '';
+                    if (selectedGroup && selectedGroup.cars.length > 1) {
+                        carVal = carSelectEl ? carSelectEl.value.trim() : '';
+                    } else if (selectedGroup && selectedGroup.cars.length === 1) {
+                        carVal = selectedGroup.cars[0];
+                    } else {
+                        carVal = carClassVal;
+                    }
                     const notesVal = document.getElementById('gu-int-notes').value.trim().slice(0, 600);
 
                     if (rawSlotVal === '__OTHER__' && !slotVal) {
@@ -841,8 +1046,8 @@
                         if (altOtherEl) altOtherEl.focus();
                         return;
                     }
-                    if (!slotVal || !carVal) {
-                        feedbackEl.innerHTML = `<div class="gu-interest-banner gu-interest-banner--err">Please select both a preferred time slot and a preferred car/class.</div>`;
+                    if (!slotVal || !carClassVal || !carVal) {
+                        feedbackEl.innerHTML = `<div class="gu-interest-banner gu-interest-banner--err">Please select a preferred time slot, class, and car.</div>`;
                         return;
                     }
 
@@ -1180,9 +1385,11 @@
 
     const api = {
         DEFAULT_APPROX_SLOTS,
+        CLASS_CAR_MODELS,
         REGISTRATION_STATUSES,
         resolveEventTimeSlots,
         resolveEventCars,
+        resolveEventClassOptions,
         isConfigOpen,
         isActiveRegistration,
         filterAndSortRegistrations,

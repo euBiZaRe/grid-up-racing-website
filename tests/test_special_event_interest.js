@@ -50,6 +50,21 @@ function runTests() {
         assert.strictEqual(carsFromConfig[0].label, 'Porsche 963 GTP');
         assert.strictEqual(carsFromConfig[0].carClass, 'GTP');
         assert(!carsFromConfig.some(c => c.carClass === 'LMP2'));
+
+        const grouped = api.resolveEventClassOptions({ classes: ['GTP', 'LMP2', 'GT3'] }, null);
+        assert.strictEqual(grouped.length, 3);
+        const gtpGroup = grouped.find(g => g.carClass === 'GTP');
+        const lmp2Group = grouped.find(g => g.carClass === 'LMP2');
+        const gt3Group = grouped.find(g => g.carClass === 'GT3');
+        assert(gtpGroup && gtpGroup.cars.length > 1);
+        assert(lmp2Group && lmp2Group.cars.length === 1 && lmp2Group.cars[0] === 'Dallara P217');
+        assert(gt3Group && gt3Group.cars.includes('Ferrari 296 GT3'));
+
+        const groupedConfig = api.resolveEventClassOptions({ classes: ['GTP', 'GT3'] }, {
+            eligible_cars: ['Porsche 963 GTP', 'BMW M Hybrid V8', 'Ferrari 296 GT3']
+        });
+        assert.deepStrictEqual(groupedConfig.find(g => g.carClass === 'GTP').cars, ['Porsche 963 GTP', 'BMW M Hybrid V8']);
+        assert.deepStrictEqual(groupedConfig.find(g => g.carClass === 'GT3').cars, ['Ferrari 296 GT3']);
         passed++;
     }
 
