@@ -376,6 +376,7 @@
         leagues: true,
         meta_teams: true,
         claims: true,
+        public_profiles: true,
         applications: true,
         suggestions: true,
         event_availability: true,
