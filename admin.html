@@ -5202,6 +5202,18 @@ body.meeting-mode-active .btn-summary-confirm {
                 return true;
             });
 
+            const nowCutoff = now.getTime() - 86400000;
+            filtered.sort((a, b) => {
+                const ta = Date.parse(a.startDate || a.date || 0) || 0;
+                const tb = Date.parse(b.startDate || b.date || 0) || 0;
+                const aUp = ta >= nowCutoff;
+                const bUp = tb >= nowCutoff;
+                if (aUp && !bUp) return -1;
+                if (!aUp && bUp) return 1;
+                if (aUp && bUp) return ta - tb; // Nearest to furthest away
+                return tb - ta; // Past events: most recent first
+            });
+
             if (filtered.length === 0) {
                 list.innerHTML = `<p style="text-align: center; color: var(--text-muted); grid-column: 1/-1; padding: 2rem;">No ${adminEventFilter === 'all' ? '' : adminEventFilter} events found.</p>`;
                 return;
@@ -12871,10 +12883,24 @@ body.meeting-mode-active .btn-summary-confirm {
                 });
 
                 const events = (evRes.data || []).map(row => Object.assign({ id: row.id }, row.data || {}));
+                const seenIds = new Set(events.map(e => e.id));
+                Object.keys(counts).forEach(evId => {
+                    if (!seenIds.has(evId)) {
+                        events.push({ id: evId, name: evId, track: 'TBA', date: 'TBA' });
+                        seenIds.add(evId);
+                    }
+                });
+
+                const nowCutoff = Date.now() - 86400000;
                 events.sort((a, b) => {
                     const da = Date.parse(a.startDate || a.date || 0) || 0;
                     const db = Date.parse(b.startDate || b.date || 0) || 0;
-                    return db - da;
+                    const aUp = da >= nowCutoff;
+                    const bUp = db >= nowCutoff;
+                    if (aUp && !bUp) return -1;
+                    if (!aUp && bUp) return 1;
+                    if (aUp && bUp) return da - db; // Nearest to furthest away
+                    return db - da; // Past events: most recent first
                 });
                 window._eiAdminState.events = events;
 
@@ -12887,6 +12913,8 @@ body.meeting-mode-active .btn-summary-confirm {
                 events.forEach(ev => {
                     const cfg = configsMap[ev.id] || null;
                     const count = counts[ev.id] || 0;
+                    const evTs = Date.parse(ev.startDate || ev.date || 0) || 0;
+                    const isPast = evTs > 0 && evTs < nowCutoff;
                     const openInfo = window.GridUpEventInterest ? window.GridUpEventInterest.isConfigOpen(cfg) : { open: true };
                     let statusBadge = '<span class="status-badge" style="background: rgba(16,185,129,0.15); color:#34d399; border:1px solid rgba(16,185,129,0.35);">OPEN</span>';
                     if (cfg && cfg.enabled === false) {
@@ -12897,12 +12925,16 @@ body.meeting-mode-active .btn-summary-confirm {
                         statusBadge = '<span class="status-badge" style="background: rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.35);">CLOSED</span>';
                     }
                     const closesStr = cfg && cfg.closes_at ? new Date(cfg.closes_at).toLocaleDateString() : '—';
+                    const countBadge = count > 0
+                        ? `<span style="display:inline-flex; align-items:center; gap:0.35rem; padding:0.2rem 0.6rem; border-radius:999px; background:rgba(168,85,247,0.2); border:1px solid rgba(168,85,247,0.45); color:#e9d5ff; font-family:monospace; font-weight:800; font-size:0.8rem;">${count}</span>`
+                        : `<span style="color: var(--text-muted); font-family: monospace;">0</span>`;
                     const tr = document.createElement('tr');
+                    if (isPast && count === 0) tr.style.opacity = '0.55';
                     tr.innerHTML = `
-                        <td style="font-weight: 700; color: #fff;">${escapeHtml(ev.name || ev.id)}</td>
+                        <td style="font-weight: 700; color: #fff;">${escapeHtml(ev.name || ev.id)}${isPast ? ' <span style="font-size:0.65rem; color:#94a3b8; font-weight:600; margin-left:0.35rem;">(PAST)</span>' : ''}</td>
                         <td style="color: var(--text-muted);">${escapeHtml(ev.track || ev.circuit || 'TBA')}</td>
                         <td style="color: #cbd5e1;">${escapeHtml(ev.date || 'TBA')}</td>
-                        <td><strong style="color: #c084fc; font-family: monospace;">${count}</strong></td>
+                        <td>${countBadge}</td>
                         <td>${statusBadge}</td>
                         <td style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(closesStr)}</td>
                         <td style="text-align: right;">
