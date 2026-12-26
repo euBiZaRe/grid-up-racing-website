@@ -575,8 +575,11 @@
             <div class="profile-header-strip">
                 <div class="avatar-wrap">
                     <img id="user-avatar" src="" class="user-avatar-compact" alt="Driver Avatar">
-                    <button type="button" id="avatar-upload-btn" onclick="document.getElementById('avatar-upload').click()" class="avatar-edit-btn" title="Upload Custom Photo (Admin)" style="display: none;">
+                    <button type="button" id="avatar-upload-btn" onclick="document.getElementById('avatar-upload').click()" class="avatar-edit-btn" title="Upload Custom Avatar">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    </button>
+                    <button type="button" id="avatar-reset-btn" onclick="resetToDiscordAvatar()" class="avatar-edit-btn" title="Reset to Discord Avatar" style="display: none; right: auto; left: -4px; background: #1e293b; border-color: rgba(255,255,255,0.25);">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
                     </button>
                     <input type="file" id="avatar-upload" style="display: none;" accept="image/*" onchange="uploadAvatar(this)">
                 </div>
@@ -1273,6 +1276,8 @@
                     }
                     if (data.customAvatarUrl) {
                         avatar.src = data.customAvatarUrl;
+                        const resetBtn = document.getElementById('avatar-reset-btn');
+                        if (resetBtn) resetBtn.style.display = 'flex';
                     } else if (user.photoURL || data.photoURL) {
                         avatar.src = user.photoURL || data.photoURL;
                     }
@@ -1801,6 +1806,7 @@
                         favCar: document.getElementById('input-fav-car').value,
                         favTrack: document.getElementById('input-fav-track').value,
                         advice: document.getElementById('input-advice').value,
+                        photoURL: user.photoURL || undefined,
                         verified: true
                     });
                 }
@@ -1892,6 +1898,9 @@
 
                         const avatar = document.getElementById('user-avatar');
                         if (avatar) avatar.src = dataUrl;
+                        document.querySelectorAll('.nav-auth-avatar, .nav-avatar').forEach(img => { img.src = dataUrl; });
+                        const resetBtn = document.getElementById('avatar-reset-btn');
+                        if (resetBtn) resetBtn.style.display = 'flex';
                         if (progress) {
                             progress.textContent = "Photo updated!";
                             setTimeout(() => { progress.textContent = ""; }, 3000);
@@ -1904,6 +1913,53 @@
                 console.error("Avatar save failed:", error);
                 if (progress) {
                     progress.textContent = "Save failed: " + error.message;
+                    progress.style.color = "#ef4444";
+                }
+            }
+        }
+
+        async function resetToDiscordAvatar() {
+            const user = firebase.auth().currentUser;
+            if (!user) return;
+            if (!confirm("Reset your avatar back to your Discord profile picture?")) return;
+
+            const progress = document.getElementById('upload-progress');
+            if (progress) {
+                progress.textContent = "Resetting...";
+                progress.style.color = "var(--primary)";
+            }
+
+            try {
+                const discordUrl = user.photoURL || "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y";
+                await db.collection("users").doc(user.uid).set({
+                    customAvatarUrl: '',
+                    photoURL: user.photoURL || '',
+                    lastUpdated: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
+                const publicAvatarTarget = (window.VERIFIED_DRIVER_NAME || document.getElementById('input-name')?.value || '').trim();
+                if (publicAvatarTarget && typeof window.syncPublicDriverProfile === 'function') {
+                    await window.syncPublicDriverProfile(publicAvatarTarget, {
+                        customAvatarUrl: '',
+                        photoURL: user.photoURL || '',
+                        verified: true
+                    });
+                }
+
+                const avatar = document.getElementById('user-avatar');
+                if (avatar) avatar.src = discordUrl;
+                document.querySelectorAll('.nav-auth-avatar, .nav-avatar').forEach(img => { img.src = discordUrl; });
+                const resetBtn = document.getElementById('avatar-reset-btn');
+                if (resetBtn) resetBtn.style.display = 'none';
+
+                if (progress) {
+                    progress.textContent = "Reverted to Discord avatar!";
+                    setTimeout(() => { progress.textContent = ""; }, 3000);
+                }
+            } catch (error) {
+                console.error("Reset avatar failed:", error);
+                if (progress) {
+                    progress.textContent = "Reset failed: " + error.message;
                     progress.style.color = "#ef4444";
                 }
             }
