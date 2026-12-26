@@ -411,13 +411,12 @@ async function enrichAuthData(user) {
 
 function handleLogOutRedirect() {
     const protectedPages = ['admin.html', 'portal.html', 'profile.html'];
-    const extraProtectedPages = ['m2rc-admin.html'];
     const pathParts = window.location.pathname.split('/');
     const currentPage = pathParts[pathParts.length - 1];
     const cleanCurrentPage = currentPage.toLowerCase().replace(/\.html$/, '');
-    const cleanProtectedPages = ['admin', 'portal', 'profile', 'm2rc-admin'];
+    const cleanProtectedPages = ['admin', 'portal', 'profile'];
     
-    if (protectedPages.includes(currentPage) || extraProtectedPages.includes(currentPage) || cleanProtectedPages.includes(cleanCurrentPage)) {
+    if (protectedPages.includes(currentPage) || cleanProtectedPages.includes(cleanCurrentPage)) {
         // Handle subdirectory relative path
         const path = window.location.pathname;
         let basePath = '';
@@ -586,7 +585,7 @@ async function updateAuthUI(user, isTentative = false) {
                 container.className = "navbar-user-ui";
             }
 
-            const adminUrl = path.includes('m2rc') ? `${basePath}m2rc-admin.html` : `${basePath}admin.html`;
+            const adminUrl = `${basePath}admin.html`;
             const adminLink = IS_ADMIN ? `<a href="${adminUrl}" id="navbar-admin-btn" class="nav-auth-btn nav-auth-btn--admin">Admin</a>` : '';
             const portalLink = `<a href="${basePath}portal.html" id="navbar-portal-btn" class="nav-auth-btn nav-auth-btn--portal">Portal<span id="portal-badge" class="nav-portal-badge" style="display: ${PORTAL_HAS_UNREAD ? 'block' : 'none'};"></span></a>`;
             const profileLink = `<a href="${basePath}profile.html" class="nav-auth-btn nav-auth-btn--desktop">Profile</a>`;

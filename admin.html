@@ -3015,10 +3015,6 @@ body.meeting-mode-active .btn-summary-confirm {
                             <span>Team Builder</span>
                             <span class="admin-nav-badge">LIVE</span>
                         </button>
-                        <button onclick="switchTab('availability')" class="admin-nav-btn" id="tab-availability">
-                            <i class="fas fa-calendar-check"></i>
-                            <span>Availability</span>
-                        </button>
                         <button onclick="switchTab('event-interest')" class="admin-nav-btn" id="tab-event-interest">
                             <i class="fas fa-clipboard-list"></i>
                             <span>Special Event Interest</span>
@@ -3040,11 +3036,6 @@ body.meeting-mode-active .btn-summary-confirm {
                             <i class="fas fa-trophy"></i>
                             <span>Race Results</span>
                         </button>
-                        <a href="m2rc-admin.html" class="admin-nav-btn admin-nav-btn--external">
-                            <i class="fas fa-flag-checkered"></i>
-                            <span>M2RC League</span>
-                            <span class="ext-tag">↗</span>
-                        </a>
                     </div>
 
                     <div class="admin-rail-group">
@@ -3947,30 +3938,6 @@ body.meeting-mode-active .btn-summary-confirm {
                 </div>
             </div>
 
-            <div id="section-availability" class="tab-content" style="display: none;">
-                <div class="glass admin-avail-toolbar" style="padding: 1.5rem; margin-bottom: 1.5rem;">
-                    <div style="flex: 1;">
-                        <h3 style="margin-bottom: 1.5rem; color: var(--primary);">View Mode</h3>
-                        <select id="availability-event-selector" class="btn btn-outline" style="width: 100%; text-align: left; padding: 1rem;" onchange="loadAvailability()">
-                            <option value="matrix">-- Full Matrix View --</option>
-                        </select>
-                    </div>
-                    <div style="flex: 1; display: flex; align-items: center; gap: 10px; margin-bottom: 1rem;">
-                        <input type="checkbox" id="filter-available-only" onchange="loadAvailability()" style="width: 20px; height: 20px; cursor: pointer;">
-                        <label for="filter-available-only" style="font-size: 0.8rem; color: var(--text-muted); cursor: pointer; user-select: none;">Show Only Available Drivers</label>
-                    </div>
-                </div>
-
-                <div class="glass" style="padding: 2rem; margin-bottom: 2rem; overflow-x: auto;">
-                    <h3 id="availability-subtitle" style="margin-bottom: 1.5rem; color: var(--primary);">Driver Availability Matrix</h3>
-                    <div id="availability-matrix-container">
-                        <p style="text-align: center; color: var(--text-muted);">Loading visibility data...</p>
-                    </div>
-                </div>
-            </div>
-
-
-
             <!-- Live Streams Management Section -->
             <div id="section-streams" class="tab-content" style="display: none;">
                 <div class="admin-split-2col">
@@ -4560,162 +4527,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 </div>
             </div>
 
-            <!-- BMW M2 Racing Cup Schedule Tab -->
-            <div id="section-m2rc-schedule" class="tab-content" style="display: none;">
-                <div class="glass" style="padding: 2.5rem; margin-bottom: 2rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
-                        <div>
-                            <h3 style="color: var(--primary); font-size: 1.2rem; margin-bottom: 0.5rem;">BMW M2 Racing Cup Schedule</h3>
-                            <p style="color: var(--text-muted); font-size: 0.8rem;">Manage rounds, track configs, and completed winners.</p>
-                        </div>
-                        <div style="display: flex; gap: 0.5rem;">
-                            <button onclick="seedM2RCDemoData()" class="btn btn-outline" style="border-color: var(--accent-gold); color: var(--accent-gold);">Seed Demo Data</button>
-                            <button onclick="showM2RCRoundModal()" class="btn btn-primary">+ Create Round</button>
-                        </div>
-                    </div>
-                    
-                    <div class="glass" style="padding: 0; background: none; overflow-x: auto;">
-                        <table class="claims-table">
-                            <thead>
-                                <tr>
-                                    <th>Round</th>
-                                    <th>Track & Config</th>
-                                    <th>Date</th>
-                                    <th>Laps</th>
-                                    <th>Status</th>
-                                    <th>Winner</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="m2rc-schedule-list">
-                                <tr>
-                                    <td colspan="7" style="text-align: center; color: var(--text-muted);">Loading M2RC schedule...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- BMW M2 Racing Cup Results Tab -->
-            <div id="section-m2rc-results" class="tab-content" style="display: none;">
-                <div class="grid" style="grid-template-columns: 1fr 2.5fr; gap: 2rem; align-items: start;">
-                    <div class="glass" style="padding: 2rem;">
-                        <h3 style="color: var(--primary); margin-bottom: 1.5rem;">Select Round</h3>
-                        <div class="bug-form-group">
-                            <label>Target Round</label>
-                            <select id="m2rc-result-round-selector" class="btn btn-outline" style="width: 100%; text-align: left; padding: 0.75rem;" onchange="loadM2RCRoundResults(this.value)">
-                                <option value="">-- Select Round --</option>
-                            </select>
-                        </div>
-                        <div style="margin-top: 2rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 1.5rem;">
-                            <h4 style="color: var(--primary); margin-bottom: 1rem; font-size: 0.9rem;">Batch Import (JSON Array)</h4>
-                            <p style="font-size: 0.7rem; color: var(--text-muted); margin-bottom: 1rem;">Paste JSON results array to overwrite quickly.</p>
-                            <textarea id="m2rc-results-json-import" class="btn btn-outline" style="width: 100%; height: 180px; font-family: monospace; font-size: 0.75rem; text-align: left; padding: 0.5rem;" placeholder='[{"pos":1,"driverName":"John Doe","teamName":"Red Bull","startPos":3,"gap":"Leader","incidents":2,"points":25,"isRookie":false,"isFastestLap":true}]'></textarea>
-                            <button onclick="importM2RCResultsJSON()" class="btn btn-outline" style="width: 100%; margin-top: 0.5rem; font-size: 0.8rem; border-color: var(--primary); color: var(--primary);">Apply JSON Import</button>
-                        </div>
-                    </div>
-
-                    <div class="glass" style="padding: 2rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
-                            <h3 style="color: var(--primary);">Results Table & Editor</h3>
-                            <button onclick="addM2RCDriverResultRow()" class="btn btn-outline" style="padding: 0.5rem 1rem; font-size: 0.75rem;">+ Add Driver Row</button>
-                        </div>
-
-                        <form id="m2rc-results-editor-form">
-                            <div style="overflow-x: auto;">
-                                <table class="claims-table" style="font-size: 0.85rem; width: 100%; min-width: 800px;">
-                                    <thead>
-                                        <tr>
-                                            <th style="width: 50px;">Pos</th>
-                                            <th style="width: 180px;">Driver Name</th>
-                                            <th style="width: 150px;">Team Name</th>
-                                            <th style="width: 60px;">Start</th>
-                                            <th style="width: 100px;">Gap</th>
-                                            <th style="width: 60px;">Inc (x)</th>
-                                            <th style="width: 60px;">Pts</th>
-                                            <th style="width: 60px;">Rookie</th>
-                                            <th style="width: 60px;">FL</th>
-                                            <th style="width: 50px;">Del</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="m2rc-results-rows-container">
-                                        <tr>
-                                            <td colspan="10" style="text-align: center; color: var(--text-muted);">Please select a round first.</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <div style="margin-top: 1.5rem; text-align: right;">
-                                <button type="button" onclick="saveM2RCResults()" class="btn btn-primary" style="padding: 0.8rem 2rem;">Save All Results</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
-            <!-- BMW M2 Racing Cup Stewarding Tab -->
-            <div id="section-m2rc-stewarding" class="tab-content" style="display: none;">
-                <div class="glass" style="padding: 2.5rem; margin-bottom: 2rem;">
-                    <h3 style="color: var(--primary); margin-bottom: 1.5rem;">Public Stewarding Decisions & Protests</h3>
-                    
-                    <div style="overflow-x: auto;">
-                        <table class="claims-table">
-                            <thead>
-                                <tr>
-                                    <th>Timestamp</th>
-                                    <th>Round</th>
-                                    <th>Protester</th>
-                                    <th>Accused</th>
-                                    <th>Details</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="m2rc-stewards-list">
-                                <tr>
-                                    <td colspan="7" style="text-align: center; color: var(--text-muted);">Loading protests...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- BMW M2 Racing Cup Driver Registrations Tab -->
-            <div id="section-m2rc-drivers" class="tab-content" style="display: none;">
-                <div class="glass" style="padding: 2.5rem; margin-bottom: 2rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
-                        <div>
-                            <h3 style="color: var(--primary); font-size: 1.2rem; margin-bottom: 0.5rem;">BMW M2 CS Cup Driver Registrations</h3>
-                            <p style="color: var(--text-muted); font-size: 0.8rem;">Review number choices and approve entries.</p>
-                        </div>
-                        <span id="m2rc-reg-count" style="font-size: 0.8rem; color: var(--text-muted); font-weight: 700;">0 Entries</span>
-                    </div>
-
-                    <div style="overflow-x: auto;">
-                        <table class="claims-table">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Driver Name</th>
-                                    <th>iRacing ID</th>
-                                    <th>Car Number</th>
-                                    <th>Team Name</th>
-                                    <th>Type</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="m2rc-registrations-list">
-                                <tr>
-                                    <td colspan="8" style="text-align: center; color: var(--text-muted);">Loading registrations...</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+            
 
             <!-- Telemetry Teams Management Tab -->
             <div id="section-telemetry-teams" class="tab-content" style="display: none;">
@@ -5179,8 +4991,8 @@ body.meeting-mode-active .btn-summary-confirm {
         };
 
         function switchTab(tab, forceReload = false) {
-            if (tab === 'leagues' || tab === 'reports') tab = 'applications';
-            const sections = ['applications', 'claims', 'races', 'admins', 'availability', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
+            if (tab === 'leagues' || tab === 'reports' || tab === 'availability' || tab.startsWith('m2rc-')) tab = 'applications';
+            const sections = ['applications', 'claims', 'races', 'admins', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'telemetry-teams'];
             sections.forEach(s => {
                 const el = document.getElementById(`section-${s}`);
                 if (el) el.style.display = (tab === s) ? 'block' : 'none';
@@ -5191,16 +5003,11 @@ body.meeting-mode-active .btn-summary-confirm {
                 'claims': 'Driver Claims', 
                 'races': 'Team Builder Studio', 
                 'admins': 'Team Permissions',
-                'availability': 'Availability Matrix',
                 'event-interest': 'Special Event Interest',
                 'roster': 'Team Roster Management',
                 'events': 'Season Schedule',
                 'race-results': 'Race Results Portal',
                 'streams': 'Live Streams',
-                'm2rc-schedule': 'M2RC Schedule & Rounds',
-                'm2rc-results': 'M2RC Results Uploader',
-                'm2rc-stewarding': 'M2RC Stewarding Decider',
-                'm2rc-drivers': 'M2RC Driver Registrations',
                 'telemetry-teams': 'Telemetry Teams Manager'
             };
             const titleEl = document.getElementById('admin-title');
@@ -5211,7 +5018,6 @@ body.meeting-mode-active .btn-summary-confirm {
                 'claims': 'Verify Discord-to-iRacing profile ownership and member claims.',
                 'races': 'Assemble event lineups, balance iRating squads, and manage Meeting Mode.',
                 'admins': 'Manage administrator privileges and emergency maintenance controls.',
-                'availability': 'Inspect driver availability across upcoming endurance events.',
                 'event-interest': 'Review Special Event interest registrations, manage windows, and copy Discord summaries.',
                 'roster': 'Manage driver profiles, categories, and member portal access.',
                 'events': 'Create, edit, and filter the official GRiD UP season calendar.',
@@ -5222,7 +5028,7 @@ body.meeting-mode-active .btn-summary-confirm {
             const descEl = document.getElementById('admin-section-desc');
             if (descEl) descEl.textContent = descMap[tab] || 'GRiD UP operations control module.';
             
-            const tabs = ['applications', 'claims', 'races', 'admins', 'availability', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
+            const tabs = ['applications', 'claims', 'races', 'admins', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'telemetry-teams'];
             tabs.forEach(t => {
                 const btn = document.getElementById(`tab-${t}`);
                 if (btn) {
@@ -5251,15 +5057,10 @@ body.meeting-mode-active .btn-summary-confirm {
                     loadAdmins();
                     loadVerifiedDriversForAdmin();
                 }
-                if (tab === 'availability') loadAvailability();
                 if (tab === 'event-interest') loadEventInterestAdmin();
                 if (tab === 'events') loadEvents();
                 if (tab === 'race-results') loadEventResults();
                 if (tab === 'streams') loadStreams();
-                if (tab === 'm2rc-schedule') loadM2RCSchedule();
-                if (tab === 'm2rc-results') loadM2RCResultsAdmin();
-                if (tab === 'm2rc-stewarding') loadM2RCStewardingAdmin();
-                if (tab === 'm2rc-drivers') loadM2RCDriversAdmin();
                 if (tab === 'telemetry-teams') loadTelemetryTeamsAdmin();
             }
         }
@@ -5477,17 +5278,15 @@ body.meeting-mode-active .btn-summary-confirm {
         }
 
         function updateSelectors() {
-            const selectors = ['lineup-event-selector', 'availability-event-selector', 'result-event-selector', 'card-event', 'report-event-selector'];
+            const selectors = ['lineup-event-selector', 'result-event-selector', 'card-event', 'report-event-selector'];
             selectors.forEach(id => {
                 const sel = document.getElementById(id);
                 if (!sel) return;
                 
                 const currentVal = sel.value;
-                const baseOption = id === 'availability-event-selector' 
-                    ? '<option value="matrix">-- Full Matrix View --</option>' 
-                    : (id === 'report-event-selector' 
-                        ? '<option value="">-- Choose Event (Optional) --</option>' 
-                        : '<option value="">-- Choose Event --</option>');
+                const baseOption = id === 'report-event-selector' 
+                    ? '<option value="">-- Choose Event (Optional) --</option>' 
+                    : '<option value="">-- Choose Event --</option>';
                 
                 // Use ALL_EVENTS for results, posters, and reports, UPCOMING_EVENTS for lineups/availability
                 const sourceList = (id === 'result-event-selector' || id === 'card-event' || id === 'report-event-selector') ? ALL_EVENTS : UPCOMING_EVENTS;
@@ -6756,201 +6555,7 @@ body.meeting-mode-active .btn-summary-confirm {
             return window._verifiedClaimsMap;
         }
 
-        async function loadAvailability() {
-            const container = document.getElementById('availability-matrix-container');
-            const subtitle = document.getElementById('availability-subtitle');
-            const selector = document.getElementById('availability-event-selector');
-            const filterAvailable = document.getElementById('filter-available-only');
-            const selectedEventId = selector ? selector.value : 'matrix';
-            const availableOnly = filterAvailable ? filterAvailable.checked : false;
-
-            if (!container) return;
-            container.innerHTML = '<p style="text-align: center; color: var(--text-muted);">Loading availability data...</p>';
-
-            // Ensure events are loaded
-            if (!UPCOMING_EVENTS || UPCOMING_EVENTS.length === 0) {
-                await loadEvents();
-            }
-
-            // Populate selector once
-            if (selector && selector.options.length <= 1) {
-                UPCOMING_EVENTS.forEach(e => {
-                    const opt = document.createElement('option');
-                    opt.value = e.id;
-                    opt.textContent = e.name;
-                    selector.appendChild(opt);
-                });
-            }
-
-            try {
-                const claimsMap = await getVerifiedClaimsMap();
-
-                if (selectedEventId === 'matrix') {
-                    subtitle.textContent = "Driver Availability Matrix";
-                    // Matrix Logic
-                    const allDrivers = {}; // uid -> name
-                    const allResponses = {}; // eventId -> { uid -> { status, slot } }
-
-                    await Promise.all(UPCOMING_EVENTS.map(async (event) => {
-                        try {
-                            const snap = await db.collection("event_availability").doc(event.id).collection("responses").get();
-                            allResponses[event.id] = {};
-                            snap.forEach(doc => {
-                                const data = doc.data();
-                                const resolvedName = claimsMap[doc.id] || ((data.driverName && !data.driverName.toLowerCase().includes('discord user')) ? data.driverName : null) || data.name || data.discordName || "Unknown Driver";
-                                allDrivers[doc.id] = resolvedName;
-                                allResponses[event.id][doc.id] = {
-                                    status: data.status,
-                                    slot: data.preferredSlot
-                                };
-                            });
-                        } catch (err) {
-                            console.warn("Could not load availability for " + event.id, err);
-                        }
-                    }));
-
-                    let driverUids = Object.keys(allDrivers).sort((a,b) => (allDrivers[a] || "").localeCompare(allDrivers[b] || ""));
-
-                    if (availableOnly) {
-                        driverUids = driverUids.filter(uid => {
-                            return Object.values(allResponses).some(resp => resp[uid] && resp[uid].status === 'signed_up');
-                        });
-                    }
-
-                    if (driverUids.length === 0) {
-                        container.innerHTML = '<p style="text-align: center; color: var(--text-muted); padding: 2rem;">No responses received yet.</p>';
-                        return;
-                    }
-
-                    let html = `
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.75rem; text-align: left;">
-                            <thead>
-                                <tr style="border-bottom: 1px solid var(--glass-border);">
-                                    <th style="padding: 1rem; position: sticky; left: 0; background: var(--bg-card); z-index: 2;">Driver</th>
-                                    ${UPCOMING_EVENTS.map(e => `<th style="padding: 1rem; white-space: nowrap; text-align: center;">${e.name.split(' ').slice(0,2).join(' ')}</th>`).join('')}
-                                </tr>
-                            </thead>
-                            <tbody>
-                    `;
-
-                    driverUids.forEach(uid => {
-                        html += `<tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
-                            <td style="padding: 0.8rem; font-weight: 700; color: var(--primary); position: sticky; left: 0; background: var(--bg-card); z-index: 1;">
-                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                                    <span>${allDrivers[uid]}</span>
-                                    <button onclick="deleteDriverRecord('${uid}', '${(allDrivers[uid] || '').replace(/'/g, "\\'")}')" 
-                                            style="background: none; border: none; cursor: pointer; font-size: 0.8rem; opacity: 0.4; transition: opacity 0.2s;" 
-                                            onmouseenter="this.style.opacity='1'" 
-                                            onmouseleave="this.style.opacity='0.4'"
-                                            title="Remove all responses for this driver">🗑️</button>
-                                </div>
-                            </td>
-                        `;
-                        UPCOMING_EVENTS.forEach(event => {
-                            const resp = allResponses[event.id] ? allResponses[event.id][uid] : null;
-                            let statusHtml = "&mdash;";
-                            if (resp) {
-                                if (resp.status === 'signed_up') {
-                                    statusHtml = `<div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
-                                        <span style="color: #00ff88; font-weight: 900;">YES</span>
-                                        ${resp.slot ? `<span style="font-size: 0.6rem; color: var(--text-muted); white-space: nowrap;">${resp.slot.split(':').slice(0,2).join('').trim()}</span>` : ''}
-                                    </div>`;
-                                }
-                                if (resp.status === 'not_interested') statusHtml = `<span style="color: #666;">N/I</span>`;
-                                if (resp.status === 'unavailable') statusHtml = `<span style="color: #ff0055;">N/A</span>`;
-                            }
-                            html += `<td style="padding: 0.8rem; text-align: center;">${statusHtml}</td>`;
-                        });
-                        html += `</tr>`;
-                    });
-
-                    html += `</tbody></table>`;
-                    container.innerHTML = html;
-
-                } else {
-                    // Single Event Detailed View
-                    const event = UPCOMING_EVENTS.find(e => e.id === selectedEventId);
-                    subtitle.textContent = `Detailed Responses: ${event.name}${availableOnly ? ' (Available Only)' : ''}`;
-
-                    const snap = await db.collection("event_availability").doc(selectedEventId).collection("responses").get();
-                    let docs = [];
-                    snap.forEach(doc => docs.push({ id: doc.id, ...doc.data() }));
-
-                    if (availableOnly) {
-                        docs = docs.filter(d => d.status === 'signed_up');
-                    }
-                    
-                    if (docs.length === 0) {
-                        container.innerHTML = `<p style="text-align: center; color: var(--text-muted); padding: 5rem 0;">No ${availableOnly ? 'available ' : ''}driver responses found for this event yet.</p>`;
-                        return;
-                    }
-
-                    let html = `
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: left;">
-                            <thead>
-                                <tr style="border-bottom: 1px solid var(--glass-border);">
-                                    <th style="padding: 1.25rem;">Driver</th>
-                                    <th style="padding: 1.25rem;">Status</th>
-                                    <th style="padding: 1.25rem;">Preferred Class & Car</th>
-                                    <th style="padding: 1.25rem;">Preferred Timeslot</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                    `;
-
-                    docs.forEach(data => {
-                        let statusColor = "#888";
-                        let statusText = (data.status || 'interested').replace('_', ' ').toUpperCase();
-                        if (data.status === 'signed_up') statusColor = "#00ff88";
-                        if (data.status === 'unavailable') statusColor = "#ff0055";
-
-                        const pClass = data.preferredClass || '';
-                        const pChassis = data.preferredChassis || data.preferredCar || data.chassis || '';
-                        let carDesc = '<span style="color:rgba(255,255,255,0.2);">No Preference</span>';
-                        if (pChassis) {
-                            carDesc = `<strong style="color:#fff;">${pChassis}</strong> ${pClass ? `<span style="color:var(--primary); font-size:0.75rem;">(${pClass})</span>` : ''}`;
-                        } else if (pClass) {
-                            carDesc = `<span style="color:var(--primary); font-size:0.8rem;">${pClass} (Any)</span>`;
-                        }
-
-                        const resolvedName = (data.id && claimsMap[data.id]) || ((data.driverName && !data.driverName.toLowerCase().includes('discord user')) ? data.driverName : null) || data.name || data.discordName || "Unknown Driver";
-
-                        html += `
-                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.03);">
-                                <td style="padding: 1.25rem; font-weight: 700; color: var(--primary);">${escapeHtml(resolvedName)}</td>
-                                <td style="padding: 1.25rem;"><span class="status-badge" style="background: ${statusColor}22; color: ${statusColor};">${statusText}</span></td>
-                                <td style="padding: 1.25rem;">${escapeHtml(carDesc)}</td>
-                                <td style="padding: 1.25rem; color: #fff;">${data.preferredSlot || '<span style="color:rgba(255,255,255,0.2);">No Preference Set</span>'}</td>
-                            </tr>
-                        `;
-                    });
-
-                    html += `</tbody></table>`;
-                    container.innerHTML = html;
-                }
-            } catch (error) {
-                container.innerHTML = `<p style="color: #ff0055; text-align: center;">Error loading data: ${escapeHtml(error.message)}</p>`;
-            }
-        }
-
-        async function deleteDriverRecord(uid, name) {
-            if (!confirm(`Are you sure you want to remove ALL availability responses for ${name}? This will clear their status for all upcoming events.`)) return;
-            
-            try {
-                const batch = db.batch();
-                for (const event of UPCOMING_EVENTS) {
-                    const docRef = db.collection("event_availability").doc(event.id).collection("responses").doc(uid);
-                    batch.delete(docRef);
-                }
-                
-                await batch.commit();
-                alert(`Successfully removed ${name} from all lists.`);
-                loadAvailability();
-            } catch (error) {
-                console.error("Error deleting driver records:", error);
-                alert("Action failed: " + error.message);
-            }
-        }
+        
 
         async function loadAdmins() {
             if (typeof checkMaintenanceStatusInAdmin === 'function') {
@@ -10238,7 +9843,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 // Automatically activate tab from URL hash, or default to applications
                 if (typeof ensureEventsLoaded === 'function') ensureEventsLoaded();
                 const currentHash = (window.location.hash ? window.location.hash.replace('#', '').trim() : '');
-                const validTabs = ['applications', 'claims', 'races', 'admins', 'availability', 'roster', 'events', 'leagues', 'race-results', 'streams', 'reports', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
+                const validTabs = ['applications', 'claims', 'races', 'admins', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'telemetry-teams'];
                 const targetTab = validTabs.includes(currentHash) ? currentHash : 'applications';
                 if (typeof switchTab === 'function') switchTab(targetTab, true);
                 if (typeof checkMaintenanceStatusInAdmin === 'function') {
@@ -10275,7 +9880,7 @@ body.meeting-mode-active .btn-summary-confirm {
                 _adminInitialDataLoaded = true;
                 if (typeof ensureEventsLoaded === 'function') ensureEventsLoaded();
                 const currentHash = (window.location.hash ? window.location.hash.replace('#', '').trim() : '');
-                const validTabs = ['applications', 'claims', 'races', 'admins', 'availability', 'roster', 'events', 'leagues', 'race-results', 'streams', 'reports', 'm2rc-schedule', 'm2rc-results', 'm2rc-stewarding', 'm2rc-drivers', 'telemetry-teams'];
+                const validTabs = ['applications', 'claims', 'races', 'admins', 'event-interest', 'roster', 'events', 'race-results', 'streams', 'telemetry-teams'];
                 const targetTab = validTabs.includes(currentHash) ? currentHash : 'applications';
                 if (typeof switchTab === 'function') {
                     switchTab(targetTab, true);
@@ -12543,187 +12148,7 @@ body.meeting-mode-active .btn-summary-confirm {
             </div>
         </div>
     </div>
-
-
-    <!-- M2RC Round Modal -->
-    <div id="m2rc-round-modal-backdrop" onclick="hideM2RCRoundModal()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 10000; backdrop-filter: blur(5px);"></div>
-    <div id="m2rc-round-modal" class="modal-glass" style="display: none; max-width: 600px; padding: 2.5rem; background: #0a0a0c; z-index: 10001; border-radius: 20px;">
-        <h3 style="color: var(--primary); margin-bottom: 2rem;" id="m2rc-round-form-title">Add M2RC Round</h3>
-        <input type="hidden" id="edit-m2rc-round-id">
-        <div style="display: grid; gap: 1.5rem;">
-            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 1rem;">
-                <div>
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">ROUND #</label>
-                    <input type="number" id="m2rc-round-number" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="1">
-                </div>
-                <div>
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">TRACK NAME</label>
-                    <input type="text" id="m2rc-round-track" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="Oulton Park">
-                </div>
-            </div>
-            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 1rem;">
-                <div>
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">TRACK CONFIGURATION</label>
-                    <input type="text" id="m2rc-round-config" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="Fosters">
-                </div>
-                <div>
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">LAPS</label>
-                    <input type="number" id="m2rc-round-laps" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="25">
-                </div>
-            </div>
-            <div>
-                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">RACE DATE (Display string)</label>
-                <input type="text" id="m2rc-round-date" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="August 23, 2026">
-            </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                <div>
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">STATUS</label>
-                    <select id="m2rc-round-status" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;">
-                        <option value="upcoming">Upcoming</option>
-                        <option value="live">LIVE</option>
-                        <option value="completed">Completed</option>
-                    </select>
-                </div>
-                <div>
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">WINNER NAME (Completed)</label>
-                    <input type="text" id="m2rc-round-winner" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="Driver Name">
-                </div>
-            </div>
-            <div>
-                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">BROADCAST LINK (YouTube / Twitch)</label>
-                <input type="text" id="m2rc-round-broadcast" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="https://youtube.com/watch?v=...">
-            </div>
-            <div>
-                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">RACE REPORT LINK</label>
-                <input type="text" id="m2rc-round-report" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="e.g. reports.html?id=round-1">
-            </div>
-            <!-- Simulation Conditions Section -->
-            <div style="margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.05);">
-                <div style="font-size: 0.7rem; color: var(--accent-gold); margin-bottom: 1rem; letter-spacing: 2px; font-weight: bold;">SIMULATION CONDITIONS</div>
-                
-                <!-- Night Racing Warning Banner -->
-                <div id="m2rc-night-warning" style="display:none; background: rgba(255,165,0,0.15); border: 1px solid rgba(255,165,0,0.4); color: #ffa500; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.8rem; font-weight: 600;">⚠️ NIGHT RACING MAY NOT BE SUPPORTED FOR THIS TRACK/CONFIGURATION</div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">SIM START TIME</label>
-                        <input type="text" id="m2rc-round-simtime" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="14:30">
-                    </div>
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">RACE STYLE</label>
-                        <select id="m2rc-round-racestyle" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" onchange="checkNightSupport()">
-                            <option value="DAY">☀️ DAY</option>
-                            <option value="AFTERNOON">☀️ AFTERNOON</option>
-                            <option value="SUNSET">🌇 SUNSET</option>
-                            <option value="EVENING">🌇 EVENING</option>
-                            <option value="NIGHT">🌙 NIGHT</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div style="margin-top: 1rem;">
-                    <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">WEATHER PRESET</label>
-                    <select id="m2rc-weather-preset" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" onchange="applyWeatherPreset()">
-                        <option value="">-- Custom / No Preset --</option>
-                        <option value="CLEAR_DAY">☀️ Clear Day</option>
-                        <option value="PARTLY_CLOUDY">⛅ Partly Cloudy</option>
-                        <option value="OVERCAST">☁️ Overcast</option>
-                        <option value="SUNSET_CLEAR">🌇 Sunset Clear</option>
-                        <option value="NIGHT_CLEAR">🌙 Night Clear</option>
-                        <option value="NIGHT_OVERCAST">🌙 Night Overcast</option>
-                    </select>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">AIR TEMP (°C)</label>
-                        <input type="number" id="m2rc-round-airtemp" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="22">
-                    </div>
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">TRACK TEMP (°C)</label>
-                        <input type="number" id="m2rc-round-tracktemp" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="28">
-                    </div>
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">CLOUD COVER %</label>
-                        <input type="number" id="m2rc-round-clouds" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="10" min="0" max="100">
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">WIND (km/h)</label>
-                        <input type="number" id="m2rc-round-wind" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="8">
-                    </div>
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">PRECIPITATION %</label>
-                        <input type="number" id="m2rc-round-precip" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;" placeholder="0" min="0" max="100">
-                    </div>
-                    <div>
-                        <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">TRACK STATE</label>
-                        <select id="m2rc-round-trackstate" class="btn btn-outline" style="width: 100%; padding: 1rem; text-align: left;">
-                            <option value="Automatically Generated">Auto Generated</option>
-                            <option value="Clean/Swept">Clean/Swept</option>
-                            <option value="Lightly Rubbered">Lightly Rubbered</option>
-                            <option value="Moderately Swept">Moderately Swept</option>
-                            <option value="Medium Rubber">Medium Rubber</option>
-                            <option value="Heavy Rubber">Heavy Rubber</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem;">
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <input type="checkbox" id="m2rc-round-finale" style="accent-color: var(--accent-gold);">
-                        <label for="m2rc-round-finale" style="font-size: 0.8rem; color: var(--accent-gold);">🏁 Season Finale</label>
-                    </div>
-                    <div>
-                        <button onclick="copySessionSettings()" class="btn btn-outline" style="width:100%; padding: 0.7rem; font-size: 0.75rem; border-color: var(--accent-gold); color: var(--accent-gold);">📋 Copy Session Settings</button>
-                    </div>
-                </div>
-            </div>
-            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
-                <button onclick="saveM2RCRound()" class="btn btn-primary" style="flex: 2;">Save Round</button>
-                <button onclick="hideM2RCRoundModal()" class="btn btn-outline" style="flex: 1;">Cancel</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- M2RC Protest Modal -->
-    <div id="m2rc-protest-modal-backdrop" onclick="hideM2RCProtestModal()" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 10000; backdrop-filter: blur(5px);"></div>
-    <div id="m2rc-protest-modal" class="modal-glass" style="display: none; max-width: 600px; padding: 2.5rem; background: #0a0a0c; z-index: 10001; border-radius: 20px;">
-        <h3 style="color: var(--primary); margin-bottom: 1.5rem;">Review M2RC Protest</h3>
-        <input type="hidden" id="edit-protest-id">
-        <div style="display: grid; gap: 1.25rem;">
-            <div>
-                <strong style="color: var(--text-muted); font-size: 0.75rem;">INCIDENT DETAILS:</strong>
-                <p id="protest-modal-incident-text" style="font-size: 0.9rem; margin-top: 0.25rem; background: rgba(255,255,255,0.02); padding: 0.75rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);"></p>
-            </div>
-            <div>
-                <strong style="color: var(--text-muted); font-size: 0.75rem;">DESCRIPTION:</strong>
-                <p id="protest-modal-desc" style="font-size: 0.85rem; margin-top: 0.25rem; background: rgba(0,0,0,0.3); padding: 0.75rem; border-radius: 6px; white-space: pre-wrap; line-height: 1.4; border: 1px solid rgba(255,255,255,0.05);"></p>
-            </div>
-            <div id="protest-modal-video-container">
-                <strong style="color: var(--text-muted); font-size: 0.75rem;">VIDEO FOOTAGE:</strong>
-                <a rel="noopener noreferrer" id="protest-modal-video-link" href="#" target="_blank" style="display: block; margin-top: 0.25rem; color: var(--primary); font-size: 0.85rem; text-decoration: underline;">Watch Video Clip &rarr;</a>
-            </div>
-            <div>
-                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">STEWARD DECISION / PENALTY</label>
-                <textarea id="protest-decision-input" class="btn btn-outline" style="width: 100%; height: 100px; text-align: left; padding: 0.75rem; line-height: 1.4;" placeholder="e.g. Warning issued to driver / +5 Second time penalty applied / No Action."></textarea>
-            </div>
-            <div>
-                <label style="display:block; font-size: 0.7rem; color: var(--primary); margin-bottom: 0.5rem; letter-spacing: 1px;">STATUS</label>
-                <select id="protest-status-input" class="btn btn-outline" style="width: 100%; padding: 0.75rem; text-align: left;">
-                    <option value="under-review">Under Review</option>
-                    <option value="resolved">Resolved</option>
-                    <option value="no-action">No Action Required</option>
-                </select>
-            </div>
-            <div style="display: flex; gap: 1rem; margin-top: 1rem;">
-                <button onclick="saveProtestDecision()" class="btn btn-primary" style="flex: 2;">Save Decision</button>
-                <button onclick="hideM2RCProtestModal()" class="btn btn-outline" style="flex: 1;">Cancel</button>
-            </div>
-        </div>
-    </div>
+    
     <div id="autocomplete-overlay"></div>
     <datalist id="signed-up-drivers-list"></datalist>
 <script>
@@ -12942,602 +12367,7 @@ body.meeting-mode-active .btn-summary-confirm {
             }
         }
 
-
-        // ==========================================
-        // BMW M2 RACING CUP (M2RC) ADMINISTRATION
-        // ==========================================
-
-        let M2RC_ROUNDS_CACHE = {};
-        let M2RC_REGISTRATIONS_CACHE = {};
-        let M2RC_PROTESTS_CACHE = {};
-
-        async function seedM2RCDemoData() {
-            if (!confirm("This will seed initial demo rounds, standings, results, and mock registrations for the BMW M2 CS Cup. Proceed?")) return;
-            try {
-                // 1. Seed Schedule
-                const rounds = [
-                    { id: 'round-1', roundNumber: 1, track: 'Oulton Park', config: 'International', date: 'October 10, 2026', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '14:00', raceStyle: 'DAY', isFinale: false, weather: { airTemp: 18, trackTemp: 22, cloudCover: 40, windSpeed: 12, precipitation: 5, trackState: 'Heavy Rubber' } },
-                    { id: 'round-2', roundNumber: 2, track: 'Donington Park', config: 'National', date: 'October 24, 2026', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '17:30', raceStyle: 'EVENING', isFinale: false, weather: { airTemp: 22, trackTemp: 26, cloudCover: 15, windSpeed: 8, precipitation: 0, trackState: 'Medium Rubber' } },
-                    { id: 'round-3', roundNumber: 3, track: 'Thruxton Circuit', config: 'Grand Prix', date: 'November 7, 2026', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '15:00', raceStyle: 'AFTERNOON', isFinale: false, weather: { airTemp: 24, trackTemp: 30, cloudCover: 10, windSpeed: 6, precipitation: 0, trackState: 'Moderately Swept' } },
-                    { id: 'round-4', roundNumber: 4, track: 'Brands Hatch', config: 'Indy', date: 'November 21, 2026', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '19:00', raceStyle: 'SUNSET', isFinale: false, weather: { airTemp: 19, trackTemp: 21, cloudCover: 30, windSpeed: 10, precipitation: 5, trackState: 'Lightly Rubbered' } },
-                    { id: 'round-5', roundNumber: 5, track: 'Silverstone', config: 'GP', date: 'December 5, 2026', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '14:30', raceStyle: 'DAY', isFinale: false, weather: { airTemp: 16, trackTemp: 18, cloudCover: 60, windSpeed: 18, precipitation: 10, trackState: 'Heavy Rubber' } },
-                    { id: 'round-6', roundNumber: 6, track: 'Snetterton', config: '300', date: 'December 19, 2026', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '16:00', raceStyle: 'AFTERNOON', isFinale: false, weather: { airTemp: 20, trackTemp: 23, cloudCover: 45, windSpeed: 14, precipitation: 0, trackState: 'Medium Rubber' } },
-                    { id: 'round-7', roundNumber: 7, track: 'Spa-Francorchamps', config: 'Grand Prix', date: 'January 2, 2027', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '22:00', raceStyle: 'NIGHT', isFinale: false, weather: { airTemp: 12, trackTemp: 13, cloudCover: 5, windSpeed: 6, precipitation: 0, trackState: 'Lightly Rubbered' } },
-                    { id: 'round-8', roundNumber: 8, track: 'Road Atlanta', config: 'Full Course', date: 'January 16, 2027', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '21:30', raceStyle: 'NIGHT', isFinale: false, weather: { airTemp: 16, trackTemp: 17, cloudCover: 0, windSpeed: 4, precipitation: 0, trackState: 'Clean/Swept' } },
-                    { id: 'round-9', roundNumber: 9, track: 'Nürburgring', config: 'Grand Prix', date: 'January 30, 2027', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '18:00', raceStyle: 'EVENING', isFinale: false, weather: { airTemp: 10, trackTemp: 11, cloudCover: 70, windSpeed: 16, precipitation: 10, trackState: 'Lightly Rubbered' } },
-                    { id: 'round-10', roundNumber: 10, track: 'Brands Hatch', config: 'Grand Prix', date: 'February 13, 2027', status: 'upcoming', winnerName: '', duration: '60 Mins', broadcastUrl: '', reportUrl: '', simStartTime: '20:30', raceStyle: 'EVENING', isFinale: true, weather: { airTemp: 8, trackTemp: 9, cloudCover: 85, windSpeed: 10, precipitation: 5, trackState: 'Clean/Swept' } }
-                ];
-                
-                const batch = db.batch();
-                rounds.forEach(r => {
-                    batch.set(db.collection("m2rc_schedule").doc(r.id), r);
-                });
-                await batch.commit();
-
-                alert("Season 4 Schedule Seeded Successfully!");
-                loadM2RCSchedule();
-            } catch(e) {
-                console.error(e);
-                alert("Error seeding M2RC data: " + e.message);
-            }
-        }
-
-        async function loadM2RCSchedule() {
-            const list = document.getElementById('m2rc-schedule-list');
-            if (!list) return;
-            list.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Loading rounds...</td></tr>';
-            try {
-                const snap = await db.collection("m2rc_schedule").orderBy("roundNumber", "asc").get();
-                M2RC_ROUNDS_CACHE = {};
-                
-                if (snap.empty) {
-                    list.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No rounds created yet. Click "Create Round" or "Seed Demo Data".</td></tr>';
-                    return;
-                }
-                
-                list.innerHTML = '';
-                snap.forEach(doc => {
-                    const r = doc.data();
-                    const id = doc.id;
-                    M2RC_ROUNDS_CACHE[id] = r;
-                    
-                    const tr = document.createElement('tr');
-                    let statusBadge = `<span class="status-badge status-pending">UPCOMING</span>`;
-                    if (r.status === 'live') statusBadge = `<span class="status-badge" style="background:#cc0000; color:#fff;">LIVE</span>`;
-                    if (r.status === 'completed') statusBadge = `<span class="status-badge status-verified">COMPLETED</span>`;
-
-                    tr.innerHTML = `
-                        <td><strong>Round ${r.roundNumber}</strong></td>
-                        <td>${r.track} <span style="font-size:0.75rem; color:var(--text-muted);">(${r.config})</span></td>
-                        <td>${r.date}</td>
-                        <td>${r.laps} Laps</td>
-                        <td style="font-size:0.8rem;">${r.simStartTime || '—'} <span style="font-size:0.65rem; color:var(--text-muted);">${r.raceStyle || ''}</span></td>
-                        <td>${statusBadge}</td>
-                        <td>${r.winnerName || '—'}</td>
-                        <td>
-                            <button onclick="editM2RCRound('${id}')" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.7rem; margin-right: 5px;">Edit</button>
-                            <button onclick="deleteM2RCRound('${id}')" class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.7rem; border-color: #ff3333; color: #ff3333;">Del</button>
-                        </td>
-                    `;
-                    list.appendChild(tr);
-                });
-            } catch(e) {
-                console.error(e);
-                list.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red;">Error: ${e.message}</td></tr>`;
-            }
-        }
-
-        function showM2RCRoundModal() {
-            resetM2RCRoundForm();
-            document.getElementById('m2rc-round-modal').style.display = 'block';
-            document.getElementById('m2rc-round-modal-backdrop').style.display = 'block';
-        }
-
-        function hideM2RCRoundModal() {
-            document.getElementById('m2rc-round-modal').style.display = 'none';
-            document.getElementById('m2rc-round-modal-backdrop').style.display = 'none';
-        }
-
-        function resetM2RCRoundForm() {
-            document.getElementById('edit-m2rc-round-id').value = '';
-            document.getElementById('m2rc-round-number').value = '';
-            document.getElementById('m2rc-round-track').value = '';
-            document.getElementById('m2rc-round-config').value = '';
-            document.getElementById('m2rc-round-laps').value = '';
-            document.getElementById('m2rc-round-date').value = '';
-            document.getElementById('m2rc-round-status').value = 'upcoming';
-            document.getElementById('m2rc-round-winner').value = '';
-            document.getElementById('m2rc-round-broadcast').value = '';
-            document.getElementById('m2rc-round-report').value = '';
-            document.getElementById('m2rc-round-simtime').value = '';
-            document.getElementById('m2rc-round-racestyle').value = 'DAY';
-            document.getElementById('m2rc-weather-preset').value = '';
-            document.getElementById('m2rc-round-airtemp').value = '';
-            document.getElementById('m2rc-round-tracktemp').value = '';
-            document.getElementById('m2rc-round-clouds').value = '';
-            document.getElementById('m2rc-round-wind').value = '';
-            document.getElementById('m2rc-round-precip').value = '';
-            document.getElementById('m2rc-round-trackstate').value = 'Automatically Generated';
-            document.getElementById('m2rc-round-finale').checked = false;
-            document.getElementById('m2rc-night-warning').style.display = 'none';
-            document.getElementById('m2rc-round-form-title').textContent = "Add M2RC Round";
-        }
-
-        function editM2RCRound(id) {
-            const r = M2RC_ROUNDS_CACHE[id];
-            if (!r) return;
-            document.getElementById('edit-m2rc-round-id').value = id;
-            document.getElementById('m2rc-round-number').value = r.roundNumber || '';
-            document.getElementById('m2rc-round-track').value = r.track || '';
-            document.getElementById('m2rc-round-config').value = r.config || '';
-            document.getElementById('m2rc-round-laps').value = r.laps || '';
-            document.getElementById('m2rc-round-date').value = r.date || '';
-            document.getElementById('m2rc-round-status').value = r.status || 'upcoming';
-            document.getElementById('m2rc-round-winner').value = r.winnerName || '';
-            document.getElementById('m2rc-round-broadcast').value = r.broadcastUrl || '';
-            document.getElementById('m2rc-round-report').value = r.reportUrl || '';
-            document.getElementById('m2rc-round-simtime').value = r.simStartTime || '';
-            document.getElementById('m2rc-round-racestyle').value = r.raceStyle || 'DAY';
-            document.getElementById('m2rc-round-airtemp').value = r.weather?.airTemp || '';
-            document.getElementById('m2rc-round-tracktemp').value = r.weather?.trackTemp || '';
-            document.getElementById('m2rc-round-clouds').value = r.weather?.cloudCover || '';
-            document.getElementById('m2rc-round-wind').value = r.weather?.windSpeed || '';
-            document.getElementById('m2rc-round-precip').value = r.weather?.precipitation || '';
-            document.getElementById('m2rc-round-trackstate').value = r.weather?.trackState || 'Automatically Generated';
-            document.getElementById('m2rc-round-finale').checked = r.isFinale || false;
-            checkNightSupport();
-            document.getElementById('m2rc-round-form-title').textContent = "Edit Round " + r.roundNumber;
-
-            document.getElementById('m2rc-round-modal').style.display = 'block';
-            document.getElementById('m2rc-round-modal-backdrop').style.display = 'block';
-        }
-
-        async function saveM2RCRound() {
-            const id = document.getElementById('edit-m2rc-round-id').value;
-            const roundNumber = parseInt(document.getElementById('m2rc-round-number').value);
-            const track = document.getElementById('m2rc-round-track').value.trim();
-            const config = document.getElementById('m2rc-round-config').value.trim();
-            const laps = parseInt(document.getElementById('m2rc-round-laps').value);
-            const date = document.getElementById('m2rc-round-date').value.trim();
-            const status = document.getElementById('m2rc-round-status').value;
-            const winnerName = document.getElementById('m2rc-round-winner').value.trim();
-            const broadcastUrl = document.getElementById('m2rc-round-broadcast').value.trim();
-            const reportUrl = document.getElementById('m2rc-round-report').value.trim();
-
-            if (isNaN(roundNumber) || !track) return alert("Round # and Track are required.");
-
-            const simStartTime = document.getElementById('m2rc-round-simtime').value.trim();
-            const raceStyle = document.getElementById('m2rc-round-racestyle').value;
-            const airTemp = parseFloat(document.getElementById('m2rc-round-airtemp').value);
-            const trackTemp = parseFloat(document.getElementById('m2rc-round-tracktemp').value);
-            const cloudCover = parseFloat(document.getElementById('m2rc-round-clouds').value);
-            const windSpeed = parseFloat(document.getElementById('m2rc-round-wind').value);
-            const precipitation = parseFloat(document.getElementById('m2rc-round-precip').value);
-            const trackState = document.getElementById('m2rc-round-trackstate').value;
-            const isFinale = document.getElementById('m2rc-round-finale').checked;
-
-            const data = {
-                roundNumber,
-                track,
-                config,
-                laps: isNaN(laps) ? 0 : laps,
-                date,
-                status,
-                winnerName,
-                broadcastUrl,
-                reportUrl,
-                simStartTime,
-                raceStyle,
-                isFinale,
-                weather: {
-                    airTemp: isNaN(airTemp) ? 0 : airTemp,
-                    trackTemp: isNaN(trackTemp) ? 0 : trackTemp,
-                    cloudCover: isNaN(cloudCover) ? 0 : cloudCover,
-                    windSpeed: isNaN(windSpeed) ? 0 : windSpeed,
-                    precipitation: isNaN(precipitation) ? 0 : precipitation,
-                    trackState
-                }
-            };
-
-            try {
-                const targetId = id || "round-" + roundNumber;
-                await db.collection("m2rc_schedule").doc(targetId).set(data, { merge: true });
-                alert("Round saved successfully!");
-                hideM2RCRoundModal();
-                loadM2RCSchedule();
-            } catch(e) {
-                alert("Error: " + e.message);
-            }
-        }
-
-        async function deleteM2RCRound(id) {
-            if (!confirm("Are you sure you want to delete this round?")) return;
-            try {
-                await db.collection("m2rc_schedule").doc(id).delete();
-                await db.collection("m2rc_results").doc(id).delete();
-                alert("Round deleted successfully!");
-                loadM2RCSchedule();
-            } catch(e) {
-                alert("Error: " + e.message);
-            }
-        }
-
-        // --- Weather Presets ---
-        function applyWeatherPreset() {
-            const preset = document.getElementById('m2rc-weather-preset').value;
-            const presets = {
-                'CLEAR_DAY': { simTime: '14:00', raceStyle: 'DAY', airTemp: 24, trackTemp: 30, clouds: 5, wind: 6, precip: 0, trackState: 'Heavy Rubber' },
-                'PARTLY_CLOUDY': { simTime: '15:00', raceStyle: 'AFTERNOON', airTemp: 20, trackTemp: 24, clouds: 45, wind: 12, precip: 5, trackState: 'Medium Rubber' },
-                'OVERCAST': { simTime: '14:00', raceStyle: 'DAY', airTemp: 15, trackTemp: 16, clouds: 90, wind: 15, precip: 15, trackState: 'Lightly Rubbered' },
-                'SUNSET_CLEAR': { simTime: '18:30', raceStyle: 'EVENING', airTemp: 20, trackTemp: 22, clouds: 10, wind: 8, precip: 0, trackState: 'Medium Rubber' },
-                'NIGHT_CLEAR': { simTime: '22:00', raceStyle: 'NIGHT', airTemp: 14, trackTemp: 14, clouds: 5, wind: 5, precip: 0, trackState: 'Lightly Rubbered' },
-                'NIGHT_OVERCAST': { simTime: '21:00', raceStyle: 'NIGHT', airTemp: 10, trackTemp: 10, clouds: 85, wind: 8, precip: 10, trackState: 'Clean/Swept' }
-            };
-            if (!presets[preset]) return;
-            const p = presets[preset];
-            document.getElementById('m2rc-round-simtime').value = p.simTime;
-            document.getElementById('m2rc-round-racestyle').value = p.raceStyle;
-            document.getElementById('m2rc-round-airtemp').value = p.airTemp;
-            document.getElementById('m2rc-round-tracktemp').value = p.trackTemp;
-            document.getElementById('m2rc-round-clouds').value = p.clouds;
-            document.getElementById('m2rc-round-wind').value = p.wind;
-            document.getElementById('m2rc-round-precip').value = p.precip;
-            document.getElementById('m2rc-round-trackstate').value = p.trackState;
-            checkNightSupport();
-        }
-
-        // --- Night Support Check ---
-        const NIGHT_SUPPORTED_TRACKS = ['Spa', 'Road Atlanta', 'Nürburgring', 'Nurburgring', 'Daytona', 'Charlotte', 'Motegi', 'Suzuka'];
-        function checkNightSupport() {
-            const style = document.getElementById('m2rc-round-racestyle').value;
-            const track = document.getElementById('m2rc-round-track').value.trim();
-            const warn = document.getElementById('m2rc-night-warning');
-            if (style === 'NIGHT' && !NIGHT_SUPPORTED_TRACKS.some(t => track.toLowerCase().includes(t.toLowerCase()))) {
-                warn.style.display = 'block';
-            } else {
-                warn.style.display = 'none';
-            }
-        }
-
-        // --- Copy Session Settings ---
-        function copySessionSettings() {
-            const track = document.getElementById('m2rc-round-track').value || '???';
-            const config = document.getElementById('m2rc-round-config').value || '???';
-            const laps = document.getElementById('m2rc-round-laps').value || '?';
-            const simTime = document.getElementById('m2rc-round-simtime').value || '???';
-            const raceStyle = document.getElementById('m2rc-round-racestyle').value || 'DAY';
-            const airTemp = document.getElementById('m2rc-round-airtemp').value || '?';
-            const trackTemp = document.getElementById('m2rc-round-tracktemp').value || '?';
-            const clouds = document.getElementById('m2rc-round-clouds').value || '?';
-            const wind = document.getElementById('m2rc-round-wind').value || '?';
-            const precip = document.getElementById('m2rc-round-precip').value || '?';
-            const trackState = document.getElementById('m2rc-round-trackstate').value || '?';
-            const roundNum = document.getElementById('m2rc-round-number').value || '?';
-            const date = document.getElementById('m2rc-round-date').value || '???';
-            const text = `═══════════════════════════════
-🏁 M2RC Season 4 — Round ${roundNum}
-═══════════════════════════════
-📍 ${track} (${config})
-📅 ${date}
-🏎️ ${laps} Laps
-
-⏰ Sim Start: ${simTime}
-🎨 Race Style: ${raceStyle}
-
-🌡️ Air Temp: ${airTemp}°C
-🛣️ Track Temp: ${trackTemp}°C
-☁️ Cloud Cover: ${clouds}%
-💨 Wind: ${wind} km/h
-🌧️ Precipitation: ${precip}%
-🛞 Track State: ${trackState}
-═══════════════════════════════`;
-            navigator.clipboard.writeText(text).then(() => {
-                alert('Session settings copied to clipboard!');
-            }).catch(() => {
-                prompt('Copy these settings:', text);
-            });
-        }
-
-        // --- M2RC Results Management ---
-        async function loadM2RCResultsAdmin() {
-            const selector = document.getElementById('m2rc-result-round-selector');
-            if (!selector) return;
-            try {
-                const snap = await db.collection("m2rc_schedule").orderBy("roundNumber", "asc").get();
-                selector.innerHTML = '<option value="">-- Select Round --</option>';
-                snap.forEach(doc => {
-                    const r = doc.data();
-                    const option = document.createElement('option');
-                    option.value = doc.id;
-                    option.textContent = `Round ${r.roundNumber} - ${r.track}`;
-                    selector.appendChild(option);
-                });
-            } catch(e) {
-                console.error(e);
-            }
-        }
-
-        async function loadM2RCRoundResults(roundId) {
-            const container = document.getElementById('m2rc-results-rows-container');
-            if (!container) return;
-            if (!roundId) {
-                container.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted);">Please select a round first.</td></tr>';
-                return;
-            }
-
-            container.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted);">Loading results...</td></tr>';
-            try {
-                const doc = await db.collection("m2rc_results").doc(roundId).get();
-                if (!doc.exists) {
-                    container.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted);">No results found for this round. Add a driver row or import JSON to start.</td></tr>';
-                    return;
-                }
-                const data = doc.data();
-                const results = data.results || [];
-                container.innerHTML = '';
-                
-                results.forEach((r, idx) => {
-                    appendResultRow(r, idx);
-                });
-            } catch(e) {
-                container.innerHTML = `<tr><td colspan="10" style="color: red; text-align: center;">Error: ${e.message}</td></tr>`;
-            }
-        }
-
-        function appendResultRow(r = {}, index = 0) {
-            const container = document.getElementById('m2rc-results-rows-container');
-            if (!container) return;
-
-            // Remove placeholder if it exists
-            if (container.rows.length === 1 && (container.rows[0].cells[0].colSpan > 1)) {
-                container.innerHTML = '';
-            }
-
-            const tr = document.createElement('tr');
-            tr.className = "result-editor-row";
-            tr.innerHTML = `
-                <td><input type="number" class="res-pos btn btn-outline" style="padding: 0.5rem; text-align: center; width: 50px;" value="${r.pos || ''}"></td>
-                <td><input type="text" class="res-name btn btn-outline" style="padding: 0.5rem; text-align: left; width: 100%;" value="${r.driverName || ''}"></td>
-                <td><input type="text" class="res-team btn btn-outline" style="padding: 0.5rem; text-align: left; width: 100%;" value="${r.teamName || ''}"></td>
-                <td><input type="number" class="res-start btn btn-outline" style="padding: 0.5rem; text-align: center; width: 60px;" value="${r.startPos || ''}"></td>
-                <td><input type="text" class="res-gap btn btn-outline" style="padding: 0.5rem; text-align: left; width: 100%;" value="${r.gap || ''}"></td>
-                <td><input type="number" class="res-inc btn btn-outline" style="padding: 0.5rem; text-align: center; width: 60px;" value="${r.incidents !== undefined ? r.incidents : 0}"></td>
-                <td><input type="number" class="res-pts btn btn-outline" style="padding: 0.5rem; text-align: center; width: 60px;" value="${r.points || 0}"></td>
-                <td><input type="checkbox" class="res-rookie" style="width: 20px; height: 20px;" ${r.isRookie ? 'checked' : ''}></td>
-                <td><input type="checkbox" class="res-fl" style="width: 20px; height: 20px;" ${r.isFastestLap ? 'checked' : ''}></td>
-                <td><button type="button" onclick="this.closest('tr').remove()" class="btn btn-outline" style="border-color: #ff3333; color: #ff3333; padding: 0.4rem 0.6rem;">&times;</button></td>
-            `;
-            container.appendChild(tr);
-        }
-
-        function addM2RCDriverResultRow() {
-            appendResultRow({}, document.getElementById('m2rc-results-rows-container').children.length);
-        }
-
-        async function saveM2RCResults() {
-            const roundId = document.getElementById('m2rc-result-round-selector').value;
-            if (!roundId) return alert("Select a round first.");
-
-            const rows = document.querySelectorAll('.result-editor-row');
-            const results = [];
-            let isValid = true;
-
-            rows.forEach(row => {
-                const pos = parseInt(row.querySelector('.res-pos').value);
-                const driverName = row.querySelector('.res-name').value.trim();
-                const teamName = row.querySelector('.res-team').value.trim();
-                const startPos = parseInt(row.querySelector('.res-start').value);
-                const gap = row.querySelector('.res-gap').value.trim();
-                const incidents = parseInt(row.querySelector('.res-inc').value);
-                const points = parseInt(row.querySelector('.res-pts').value);
-                const isRookie = row.querySelector('.res-rookie').checked;
-                const isFastestLap = row.querySelector('.res-fl').checked;
-
-                if (isNaN(pos) || !driverName) {
-                    isValid = false;
-                    return;
-                }
-
-                results.push({
-                    pos,
-                    driverName,
-                    teamName,
-                    startPos: isNaN(startPos) ? 1 : startPos,
-                    gap,
-                    incidents: isNaN(incidents) ? 0 : incidents,
-                    points: isNaN(points) ? 0 : points,
-                    isRookie,
-                    isFastestLap
-                });
-            });
-
-            if (!isValid) return alert("Make sure all rows have Position and Driver Name.");
-
-            try {
-                await db.collection("m2rc_results").doc(roundId).set({ results });
-                alert("Results saved successfully!");
-                loadM2RCRoundResults(roundId);
-            } catch(e) {
-                alert("Error saving: " + e.message);
-            }
-        }
-
-        function importM2RCResultsJSON() {
-            const jsonText = document.getElementById('m2rc-results-json-import').value.trim();
-            if (!jsonText) return alert("Paste a JSON string first.");
-            try {
-                const data = JSON.parse(jsonText);
-                if (!Array.isArray(data)) return alert("JSON must be an array of objects.");
-                
-                const container = document.getElementById('m2rc-results-rows-container');
-                container.innerHTML = '';
-                data.forEach((r, idx) => {
-                    appendResultRow(r, idx);
-                });
-                alert("JSON imported into editor! Don't forget to click 'Save All Results'.");
-            } catch(e) {
-                alert("Invalid JSON: " + e.message);
-            }
-        }
-
-        // --- M2RC Stewarding Decisions ---
-        async function loadM2RCStewardingAdmin() {
-            const list = document.getElementById('m2rc-stewards-list');
-            if (!list) return;
-            list.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Loading protests...</td></tr>';
-            try {
-                const snap = await db.collection("m2rc_stewarding").orderBy("timestamp", "desc").get();
-                M2RC_PROTESTS_CACHE = {};
-                
-                if (snap.empty) {
-                    list.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">No protests submitted yet.</td></tr>';
-                    return;
-                }
-
-                list.innerHTML = '';
-                snap.forEach(doc => {
-                    const p = doc.data();
-                    const id = doc.id;
-                    M2RC_PROTESTS_CACHE[id] = p;
-                    const date = p.timestamp ? p.timestamp.toDate().toLocaleDateString() : 'N/A';
-
-                    let badge = '';
-                    if (p.status === 'submitted') badge = '<span class="status-badge status-pending">SUBMITTED</span>';
-                    else if (p.status === 'under-review') badge = '<span class="status-badge" style="background:#eab308; color:#000;">UNDER REVIEW</span>';
-                    else if (p.status === 'resolved') badge = '<span class="status-badge status-verified">RESOLVED</span>';
-                    else if (p.status === 'no-action') badge = '<span class="status-badge" style="background:#555; color:#fff;">NO ACTION</span>';
-
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td>${date}</td>
-                        <td>Round ${p.roundNumber}</td>
-                        <td><strong>${p.protesterName}</strong></td>
-                        <td><strong style="color:var(--secondary);">${p.accusedName}</strong></td>
-                        <td style="font-size:0.8rem; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${p.description}</td>
-                        <td>${badge}</td>
-                        <td>
-                            <button onclick="reviewM2RCProtest('${id}')" class="btn btn-outline" style="padding:0.3rem 0.6rem; font-size:0.7rem;">Review</button>
-                        </td>
-                    `;
-                    list.appendChild(tr);
-                });
-            } catch(e) {
-                console.error(e);
-                list.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red;">Error: ${e.message}</td></tr>`;
-            }
-        }
-
-        function reviewM2RCProtest(id) {
-            const p = M2RC_PROTESTS_CACHE[id];
-            if (!p) return;
-            document.getElementById('edit-protest-id').value = id;
-            document.getElementById('protest-modal-incident-text').textContent = `Round ${p.roundNumber} // Protester: ${p.protesterName} vs Accused: ${p.accusedName} (Lap ${p.lap}, Turn ${p.corner})`;
-            document.getElementById('protest-modal-desc').textContent = p.description;
-            
-            const videoLink = document.getElementById('protest-modal-video-link');
-            if (p.videoUrl) {
-                document.getElementById('protest-modal-video-container').style.display = 'block';
-                videoLink.href = p.videoUrl;
-            } else {
-                document.getElementById('protest-modal-video-container').style.display = 'none';
-            }
-
-            document.getElementById('protest-decision-input').value = p.decision || '';
-            document.getElementById('protest-status-input').value = p.status || 'submitted';
-
-            document.getElementById('m2rc-protest-modal').style.display = 'block';
-            document.getElementById('m2rc-protest-modal-backdrop').style.display = 'block';
-        }
-
-        function hideM2RCProtestModal() {
-            document.getElementById('m2rc-protest-modal').style.display = 'none';
-            document.getElementById('m2rc-protest-modal-backdrop').style.display = 'none';
-        }
-
-        async function saveProtestDecision() {
-            const id = document.getElementById('edit-protest-id').value;
-            const decision = document.getElementById('protest-decision-input').value.trim();
-            const status = document.getElementById('protest-status-input').value;
-
-            try {
-                await db.collection("m2rc_stewarding").doc(id).update({
-                    decision,
-                    status
-                });
-                alert("Decision saved!");
-                hideM2RCProtestModal();
-                loadM2RCStewardingAdmin();
-            } catch(e) {
-                alert("Error: " + e.message);
-            }
-        }
-
-        // --- M2RC Driver Registrations ---
-        async function loadM2RCDriversAdmin() {
-            const list = document.getElementById('m2rc-registrations-list');
-            if (!list) return;
-            list.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Loading registrations...</td></tr>';
-            try {
-                const snap = await db.collection("m2rc_registrations").orderBy("timestamp", "desc").get();
-                let count = 0;
-
-                if (snap.empty) {
-                    list.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">No driver registrations found.</td></tr>';
-                    document.getElementById('m2rc-reg-count').textContent = '0 Entries';
-                    return;
-                }
-
-                list.innerHTML = '';
-                snap.forEach(doc => {
-                    const r = doc.data();
-                    const id = doc.id;
-                    const date = r.timestamp ? r.timestamp.toDate().toLocaleDateString() : 'N/A';
-                    count++;
-
-                    let statusColor = 'var(--text-muted)';
-                    if (r.status === 'pending') statusColor = 'orange';
-                    if (r.status === 'approved') statusColor = '#00ff88';
-                    if (r.status === 'denied') statusColor = '#ff3333';
-
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td>${escapeHtml(date)}</td>
-                        <td><strong>${escapeHtml(r.driverName || '')}</strong></td>
-                        <td style="font-family: monospace;">${escapeHtml(r.iracingId || '')}</td>
-                        <td style="font-size: 1.1rem; color: var(--primary); font-weight: bold; text-align: center;">#${escapeHtml(r.carNumber ?? '')}</td>
-                        <td>${escapeHtml(r.teamName || 'Privateer')}</td>
-                        <td>${r.isRookie ? '<span style="color:var(--accent-gold); font-size:0.75rem; font-weight:bold;">ROOKIE</span>' : '<span style="color:#aaa; font-size:0.75rem;">PRO</span>'}</td>
-                        <td style="color: ${statusColor}; font-weight: bold; text-transform: uppercase; font-size: 0.8rem;">${escapeHtml(r.status || 'pending')}</td>
-                        <td>
-                            <div style="display:flex; gap: 5px;">
-                                ${r.status !== 'approved' ? `<button type="button" class="btn btn-primary btn-m2rc-approve" style="padding:0.3rem 0.6rem; font-size:0.7rem; background:#00ff88; color:#000; border:none;">Approve</button>` : ''}
-                                ${r.status !== 'denied' ? `<button type="button" class="btn btn-outline btn-m2rc-deny" style="padding:0.3rem 0.6rem; font-size:0.7rem; border-color:#ff3333; color:#ff3333;">Deny</button>` : ''}
-                            </div>
-                        </td>
-                    `;
-                    const approveBtn = tr.querySelector('.btn-m2rc-approve');
-                    if (approveBtn) approveBtn.addEventListener('click', () => updateM2RCRegStatus(id, 'approved'));
-                    const denyBtn = tr.querySelector('.btn-m2rc-deny');
-                    if (denyBtn) denyBtn.addEventListener('click', () => updateM2RCRegStatus(id, 'denied'));
-                    list.appendChild(tr);
-                });
-                document.getElementById('m2rc-reg-count').textContent = `${count} Entries`;
-            } catch(e) {
-                console.error(e);
-                list.innerHTML = `<tr><td colspan="8" style="text-align: center; color: red;">Error: ${escapeHtml(e.message)}</td></tr>`;
-            }
-        }
-
-        async function updateM2RCRegStatus(id, status) {
-            if (!confirm(`Are you sure you want to set status to ${status.toUpperCase()}?`)) return;
-            try {
-                await db.collection("m2rc_registrations").doc(id).update({ status });
-                alert("Registration updated!");
-                loadM2RCDriversAdmin();
-            } catch(e) {
-                alert("Error updating status: " + e.message);
-            }
-        }
+        
 
         function clearReportForm() {
             document.getElementById('report-id').value = '';
