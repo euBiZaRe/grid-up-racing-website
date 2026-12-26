@@ -1901,7 +1901,35 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                 } else {
                     const esc = typeof window.escapeHtml === 'function' ? window.escapeHtml : (s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;'));
                     const eventColors = ['var(--primary)', 'var(--secondary)', '#00ff88'];
+                    window.__GRIDUP_EVENTS_BY_ID__ = window.__GRIDUP_EVENTS_BY_ID__ || {};
+                    if (typeof window.openEventInterestFromCard !== 'function') {
+                        window.openEventInterestFromCard = function (eventId) {
+                            const ev = (window.__GRIDUP_EVENTS_BY_ID__ && window.__GRIDUP_EVENTS_BY_ID__[eventId]) || null;
+                            if (window.GridUpEventInterest && typeof window.GridUpEventInterest.openModal === 'function') {
+                                window.GridUpEventInterest.openModal(eventId, ev);
+                                return;
+                            }
+                            const existingScript = document.querySelector('script[src*="event-interest.js"]');
+                            if (existingScript) {
+                                existingScript.addEventListener('load', () => {
+                                    if (window.GridUpEventInterest && typeof window.GridUpEventInterest.openModal === 'function') {
+                                        window.GridUpEventInterest.openModal(eventId, ev);
+                                    }
+                                }, { once: true });
+                                return;
+                            }
+                            const s = document.createElement('script');
+                            s.src = 'js/event-interest.js?v=20261226v1';
+                            s.onload = () => {
+                                if (window.GridUpEventInterest && typeof window.GridUpEventInterest.openModal === 'function') {
+                                    window.GridUpEventInterest.openModal(eventId, ev);
+                                }
+                            };
+                            document.body.appendChild(s);
+                        };
+                    }
                     upcomingEvents.forEach((e, i) => {
+                        if (e && e.id) window.__GRIDUP_EVENTS_BY_ID__[e.id] = e;
                         const card = document.createElement('div');
                         card.id = `event-${e.id}`;
                         card.className = 'glass event-horizontal-card reveal active';
@@ -1921,7 +1949,7 @@ function renderEventsUI(upcomingEvents, pastEvents = null, featuredOverride = nu
                                 <p class="event-desc">${esc(classesText)}</p>
                             </div>
                             <div class="event-action">
-                                <button type="button" onclick="window.GridUpEventInterest && window.GridUpEventInterest.openModal(decodeURIComponent('${safeIdEnc}'))" class="btn btn-primary" style="margin-right: 6px;">Register Interest</button>
+                                <button type="button" onclick="window.openEventInterestFromCard(decodeURIComponent('${safeIdEnc}'))" class="btn btn-primary" style="margin-right: 6px;">Register Interest</button>
                                 <a href="${esc(staticIds.includes(e.id) ? getEventLink(e.id, true) : getEventLink(e.id))}" class="btn btn-outline">Details</a>
                                 <button onclick="window.adminDeleteEvent(decodeURIComponent('${safeIdEnc}'), decodeURIComponent('${safeNameEnc}'), event)" class="btn btn-outline admin-event-delete-btn" style="border-color: #ff0055; color: #ff0055; margin-left: 6px; display: none;" title="Delete this event (Admin)">
                                     <i class="fas fa-trash-alt"></i> Delete
