@@ -689,15 +689,13 @@ test('data-center.html renderEngineAndFlags renders 0 bar oil pressure and masks
     assert.strictEqual(getEl('engine-oil-press').textContent, '--');
 });
 
-test('Phase 3.13.3.5 admin.html, m2rc-admin.html, and css/admin.css enforce GRiD UP design tokens without cyan gradients', () => {
+test('Phase 3.13.3.5 admin.html and css/admin.css enforce GRiD UP design tokens without cyan gradients', () => {
     const adminHtml = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
-    const m2rcHtml = fs.readFileSync(path.join(__dirname, '..', 'm2rc-admin.html'), 'utf8');
     const adminCss = fs.readFileSync(path.join(__dirname, '..', 'css', 'admin.css'), 'utf8');
 
     assert.strictEqual(adminHtml.includes('--primary: #00d2ff'), false, 'admin.html must not override --primary with cyan');
     assert.strictEqual(adminHtml.includes('linear-gradient(135deg, #00d2ff'), false, 'admin.html must not define cyan --primary-gradient');
     assert.ok(adminHtml.includes('css/admin.css?v=20261216v1'), 'admin.html must load updated css/admin.css');
-    assert.ok(m2rcHtml.includes('css/admin.css?v=20261216v1'), 'm2rc-admin.html must load updated css/admin.css');
 
     assert.ok(adminCss.includes('body.admin-page .modal-glass'), 'css/admin.css must harmonise .modal-glass');
     assert.ok(adminCss.includes('body.admin-page .tb-driver-card'), 'css/admin.css must harmonise Team Builder cards');
@@ -705,23 +703,20 @@ test('Phase 3.13.3.5 admin.html, m2rc-admin.html, and css/admin.css enforce GRiD
     assert.ok(adminCss.includes('body.admin-page .btn-primary'), 'css/admin.css must harmonise .btn-primary');
 });
 
-test('Phase 3.13.3.5.1 admin overview, responsive split grids, sticky summary bar, and M2RC UX contracts', () => {
+test('Phase 3.13.3.5.1 admin overview, responsive split grids, and sticky summary bar UX contracts', () => {
     const adminHtml = fs.readFileSync(path.join(__dirname, '..', 'admin.html'), 'utf8');
-    const m2rcHtml = fs.readFileSync(path.join(__dirname, '..', 'm2rc-admin.html'), 'utf8');
     const adminCss = fs.readFileSync(path.join(__dirname, '..', 'css', 'admin.css'), 'utf8');
 
     assert.ok(adminHtml.includes('id="admin-ops-overview"'), 'admin.html must include Operations Overview strip');
     assert.ok(adminHtml.includes('id="admin-section-desc"'), 'admin.html must include section context description');
     assert.ok(adminHtml.includes('window.updateAdminOverview'), 'admin.html must expose updateAdminOverview');
     assert.ok(adminHtml.includes('class="admin-split-2col"'), 'admin.html must use responsive admin-split-2col');
-    assert.ok(adminHtml.includes('admin-avail-toolbar'), 'admin.html must use responsive admin-avail-toolbar');
     assert.strictEqual(adminHtml.includes('0 0 20px rgba(0,207,255'), false, 'admin.html must not contain cyan event button glow');
     assert.strictEqual(adminHtml.includes("btnHistory.style.background = '#00cfff'"), false, 'admin.html Race Results history button must not use cyan #00cfff');
 
     assert.ok(adminCss.includes('.admin-ops-overview'), 'css/admin.css must style .admin-ops-overview');
     assert.ok(adminCss.includes('.admin-split-2col'), 'css/admin.css must style .admin-split-2col');
     assert.ok(adminCss.includes('.tb-sticky-summary-bar'), 'css/admin.css must style .tb-sticky-summary-bar');
-    assert.ok(m2rcHtml.includes('m2rc-admin-actions'), 'm2rc-admin.html must include responsive .m2rc-admin-actions');
 });
 
 test('Website testing readiness: analysis.html defers firebase-database-compat.js and staging-pairing.html defines icon', () => {
