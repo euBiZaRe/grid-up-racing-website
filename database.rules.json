@@ -22,24 +22,34 @@
         ".write": "auth != null && (auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')"
       },
       "$teamId": {
+        "members": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+            ".write": "auth != null && (auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+            ".validate": "newData.isBoolean()"
+          }
+        },
         "streams": {
+          ".read": "auth != null && (root.child('teams').child($teamId).child('members').child(auth.uid).val() === true || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
           "$streamKey": {
-            ".read": true,
-            ".write": "auth != null && (((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+            ".read": "auth != null && $teamId === 'solo' && data.child('uid').val() === auth.uid",
+            ".write": "auth != null && ((($teamId === 'solo' || root.child('teams').child($teamId).child('members').child(auth.uid).val() === true) && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid))) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
             ".validate": "$teamId.length <= 64 && $streamKey.length <= 128 && newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('driverName').exists() || (newData.child('driverName').isString() && newData.child('driverName').val().length <= 120))"
           }
         },
         "drivers": {
+          ".read": "auth != null && (root.child('teams').child($teamId).child('members').child(auth.uid).val() === true || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
           "$streamKey": {
-            ".read": true,
-            ".write": "auth != null && (((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid)) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
+            ".read": "auth != null && $teamId === 'solo' && data.child('uid').val() === auth.uid",
+            ".write": "auth != null && ((($teamId === 'solo' || root.child('teams').child($teamId).child('members').child(auth.uid).val() === true) && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid))) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
             ".validate": "$teamId.length <= 64 && $streamKey.length <= 128 && newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('driverName').exists() || (newData.child('driverName').isString() && newData.child('driverName').val().length <= 120))"
           }
         },
         "laps_analysis": {
-          ".read": true,
+          ".read": "auth != null && (root.child('teams').child($teamId).child('members').child(auth.uid).val() === true || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')",
           "$machineId": {
-            ".write": "auth != null && (root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')"
+            ".read": "auth != null && $teamId === 'solo' && root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid",
+            ".write": "auth != null && ((($teamId === 'solo' || root.child('teams').child($teamId).child('members').child(auth.uid).val() === true) && root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid) || auth.uid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2' || auth.uid === 'uYUa2WYZ5TPg98vle6jQzzrItR53' || auth.uid === '8nojtKUFKUUKDFFpnU6EdueLhkN2' || auth.uid === '2TfuhZVILNQerQK95YL1304jYp83')"
           }
         }
       }

@@ -1,0 +1,64 @@
+{
+  "rules": {
+    "setup_jobs": {
+      "$machineId": {
+        ".read": "auth != null && (root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid || auth.uid === '<STAGING_ADMIN_UID>')",
+        "$jobId": {
+          ".write": "auth != null && (root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid || auth.uid === '<STAGING_ADMIN_UID>') && (!newData.exists() || (newData.child('uid').val() === auth.uid && (!newData.child('downloadUrl').exists() || (newData.child('downloadUrl').isString() && newData.child('downloadUrl').val().length <= 2048 && (newData.child('downloadUrl').val().beginsWith('https://firebasestorage.googleapis.com/v0/b/<STAGING_PROJECT_ID>.') || newData.child('downloadUrl').val().beginsWith('https://storage.googleapis.com/<STAGING_PROJECT_ID>.'))))))",
+          ".validate": "newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('checksum').exists() || (newData.child('checksum').isString() && newData.child('checksum').val().length === 64)) && (!newData.child('fileName').exists() || (newData.child('fileName').isString() && newData.child('fileName').val().length <= 255)) && (!newData.child('status').exists() || (newData.child('status').isString() && newData.child('status').val().length <= 64)) && (!newData.child('statusMessage').exists() || (newData.child('statusMessage').isString() && newData.child('statusMessage').val().length <= 500))"
+        }
+      }
+    },
+    "driver_registry": {
+      "$machineId": {
+        ".read": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid || auth.uid === '<STAGING_ADMIN_UID>')",
+        ".write": "auth != null && (((!data.exists() && newData.child('ownerUid').val() === auth.uid) || (data.exists() && data.child('ownerUid').val() === auth.uid && newData.child('ownerUid').val() === auth.uid)) || auth.uid === '<STAGING_ADMIN_UID>')",
+        ".validate": "$machineId.length >= 6 && $machineId.length <= 128 && newData.child('ownerUid').isString() && newData.child('ownerUid').val().length <= 128 && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 120)) && (!newData.child('version').exists() || (newData.child('version').isString() && newData.child('version').val().length <= 32))"
+      }
+    },
+    "teams": {
+      "meta_teams": {
+        ".read": true,
+        ".write": "auth != null && (auth.uid === '<STAGING_ADMIN_UID>')"
+      },
+      "$teamId": {
+        "members": {
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || auth.uid === '<STAGING_ADMIN_UID>')",
+            ".write": "auth != null && (auth.uid === '<STAGING_ADMIN_UID>')",
+            ".validate": "newData.isBoolean()"
+          }
+        },
+        "streams": {
+          ".read": "auth != null && (root.child('teams').child($teamId).child('members').child(auth.uid).val() === true || auth.uid === '<STAGING_ADMIN_UID>')",
+          "$streamKey": {
+            ".read": "auth != null && $teamId === 'solo' && data.child('uid').val() === auth.uid",
+            ".write": "auth != null && ((($teamId === 'solo' || root.child('teams').child($teamId).child('members').child(auth.uid).val() === true) && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid))) || auth.uid === '<STAGING_ADMIN_UID>')",
+            ".validate": "$teamId.length <= 64 && $streamKey.length <= 128 && newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('driverName').exists() || (newData.child('driverName').isString() && newData.child('driverName').val().length <= 120))"
+          }
+        },
+        "drivers": {
+          ".read": "auth != null && (root.child('teams').child($teamId).child('members').child(auth.uid).val() === true || auth.uid === '<STAGING_ADMIN_UID>')",
+          "$streamKey": {
+            ".read": "auth != null && $teamId === 'solo' && data.child('uid').val() === auth.uid",
+            ".write": "auth != null && ((($teamId === 'solo' || root.child('teams').child($teamId).child('members').child(auth.uid).val() === true) && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && newData.child('uid').val() === auth.uid))) || auth.uid === '<STAGING_ADMIN_UID>')",
+            ".validate": "$teamId.length <= 64 && $streamKey.length <= 128 && newData.hasChildren(['uid']) && newData.child('uid').isString() && newData.child('uid').val().length <= 128 && (!newData.child('driverName').exists() || (newData.child('driverName').isString() && newData.child('driverName').val().length <= 120))"
+          }
+        },
+        "laps_analysis": {
+          ".read": "auth != null && (root.child('teams').child($teamId).child('members').child(auth.uid).val() === true || auth.uid === '<STAGING_ADMIN_UID>')",
+          "$machineId": {
+            ".read": "auth != null && $teamId === 'solo' && root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid",
+            ".write": "auth != null && ((($teamId === 'solo' || root.child('teams').child($teamId).child('members').child(auth.uid).val() === true) && root.child('driver_registry').child($machineId).child('ownerUid').val() === auth.uid) || auth.uid === '<STAGING_ADMIN_UID>')"
+          }
+        }
+      }
+    },
+    "telemetry": {
+      ".read": true,
+      ".write": "auth != null && (auth.uid === '<STAGING_ADMIN_UID>')"
+    },
+    ".read": false,
+    ".write": false
+  }
+}
