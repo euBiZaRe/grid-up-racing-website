@@ -4709,7 +4709,7 @@ body.meeting-mode-active .btn-summary-confirm {
     <canvas id="export-canvas" style="display: none;"></canvas>
 
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="js/supabase-compat.js?v=20261222v1"></script>
+    <script defer src="js/supabase-compat.js?v=20261226v1"></script>
     <script defer src="js/auth.js?v=20261217v3"></script>
     <script defer src="script.js?v=20261124v2"></script>
     <script defer src="js/stint-planner.js?v=2"></script>
@@ -4909,22 +4909,16 @@ body.meeting-mode-active .btn-summary-confirm {
                 if (!uids.includes(uid)) {
                     uids.push(uid);
                     await docRef.set({ uids: uids }, { merge: true });
-                    try {
-                        await db.collection("users").doc(uid).set({ isAdmin: true, role: 'admin' }, { merge: true });
-                    } catch (errUser) {
-                        console.warn("Could not sync user profile role in Firestore:", errUser);
-                    }
-                    alert(`SUCCESS: ${name} is now an Admin!`);
+                    await db.collection("users").doc(uid).set({ isAdmin: true, role: 'admin', driverName: name }, { merge: true });
+                    alert(`SUCCESS: ${name} is now a full Admin!`);
                     loadClaims(); // Refresh claims list so the "Promote" button immediately turns into the "ADMIN" badge
                     // If we're on the admins tab, reload the list
                     if (document.getElementById('section-admins').style.display === 'block') {
                         loadAdmins();
                     }
                 } else {
-                    try {
-                        await db.collection("users").doc(uid).set({ isAdmin: true, role: 'admin' }, { merge: true });
-                    } catch (errUser) {}
-                    alert(`${name} is already an admin.`);
+                    await db.collection("users").doc(uid).set({ isAdmin: true, role: 'admin', driverName: name }, { merge: true });
+                    alert(`${name} already had admin listing — full admin permissions synced.`);
                 }
             } catch (e) {
                 console.error("Error promoting admin:", e);
@@ -6597,8 +6591,8 @@ body.meeting-mode-active .btn-summary-confirm {
                     if (window.gridupSupabase) {
                         const { data: adminRows } = await window.gridupSupabase
                             .from('users')
-                            .select('id, role, data')
-                            .or('role.eq.admin,data->>isAdmin.eq.true');
+                            .select('id, data')
+                            .or('data->>role.eq.admin,data->>isAdmin.eq.true');
                         if (Array.isArray(adminRows)) {
                             dbAdminUids = adminRows.map(r => r.id).filter(Boolean);
                         }
