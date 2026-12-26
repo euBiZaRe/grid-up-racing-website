@@ -8698,11 +8698,13 @@ body.meeting-mode-active .btn-summary-confirm {
                 markBuilderUnsaved(false);
             }
 
-            // Load Driver Availability Responses for this Event
+            // Load Driver Availability Responses for this Event (event_availability + event_interest_registrations)
             try {
-                const [respSnap, claimsMap] = await Promise.all([
+                const sb = window.gridupSupabase;
+                const [respSnap, claimsMap, interestRes] = await Promise.all([
                     db.collection("event_availability").doc(activeId).collection("responses").get(),
-                    getVerifiedClaimsMap()
+                    getVerifiedClaimsMap(),
+                    sb ? sb.from('event_interest_registrations').select('*').eq('event_id', activeId) : Promise.resolve({ data: [] })
                 ]);
                 const responses = [];
                 respSnap.forEach(d => {
@@ -8719,6 +8721,37 @@ body.meeting-mode-active .btn-summary-confirm {
                         }, { merge: true }).catch(() => {});
                     }
                     responses.push({ id: d.id, ...rData, driverName: dName || verifiedName || rData.driverName || 'Driver' });
+                });
+
+                const interestRows = (interestRes && Array.isArray(interestRes.data)) ? interestRes.data : [];
+                interestRows.forEach(reg => {
+                    if (!reg || reg.status === 'Withdrawn') return;
+                    const regUid = String(reg.user_id || reg.driver_id || reg.id || '');
+                    const regName = (reg.driver_name || claimsMap[regUid] || 'Driver').trim();
+                    const regNameLower = regName.toLowerCase();
+                    const existing = responses.find(r =>
+                        (regUid && String(r.id) === regUid) ||
+                        (r.driverName && r.driverName.trim().toLowerCase() === regNameLower)
+                    );
+                    if (existing) {
+                        if (!existing.preferredClass && reg.preferred_class) existing.preferredClass = reg.preferred_class;
+                        if (!existing.preferredCar && reg.preferred_car) existing.preferredCar = reg.preferred_car;
+                        if (!existing.preferredChassis && reg.preferred_car) existing.preferredChassis = reg.preferred_car;
+                        if (!existing.preferredTimeSlot && reg.preferred_time_slot) existing.preferredTimeSlot = reg.preferred_time_slot;
+                        if (!existing.notes && reg.additional_notes) existing.notes = reg.additional_notes;
+                    } else {
+                        responses.push({
+                            id: regUid || regName,
+                            driverName: regName,
+                            status: 'interested',
+                            preferredClass: reg.preferred_class || '',
+                            preferredCar: reg.preferred_car || '',
+                            preferredChassis: reg.preferred_car || '',
+                            preferredTimeSlot: reg.preferred_time_slot || '',
+                            notes: reg.additional_notes || '',
+                            source: 'event_interest'
+                        });
+                    }
                 });
                 window._adminBuilderResponses = responses;
 
@@ -8967,7 +9000,8 @@ body.meeting-mode-active .btn-summary-confirm {
                     countBadge.textContent = `${intCount} Interested`;
                 } else {
                     const availCount = allAvailable.filter(r => r.status === 'signed_up').length;
-                    countBadge.textContent = `${availCount} Available`;
+                    const intCount = allAvailable.filter(r => r.status === 'interested' || r.status === 'tentative').length;
+                    countBadge.textContent = intCount > 0 ? `${availCount} Avail · ${intCount} Int` : `${availCount} Available`;
                 }
             }
 
