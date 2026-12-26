@@ -6589,11 +6589,33 @@ body.meeting-mode-active .btn-summary-confirm {
                 }
 
                 const doc = await db.collection("settings").doc("admins").get();
-                const uids = doc.exists ? (doc.data().uids || []) : [];
-                
-                const masterUid = 'B0t4f4nqqpZIQKpT8Ed97xka5gM2';
-                const knownAdmins = (typeof KNOWN_ADMIN_UIDS !== 'undefined') ? KNOWN_ADMIN_UIDS : ['B0t4f4nqqpZIQKpT8Ed97xka5gM2', 'uYUa2WYZ5TPg98vle6jQzzrItR53', '8nojtKUFKUUKDFFpnU6EdueLhkN2', '2TfuhZVILNQerQK95YL1304jYp83'];
-                const allAdminUids = Array.from(new Set([masterUid, ...knownAdmins, ...uids]));
+                const settingsUids = doc.exists ? (doc.data().uids || []) : [];
+
+                // Also include any users in Supabase with role='admin' or data->>isAdmin='true'
+                let dbAdminUids = [];
+                try {
+                    if (window.gridupSupabase) {
+                        const { data: adminRows } = await window.gridupSupabase
+                            .from('users')
+                            .select('id, role, data')
+                            .or('role.eq.admin,data->>isAdmin.eq.true');
+                        if (Array.isArray(adminRows)) {
+                            dbAdminUids = adminRows.map(r => r.id).filter(Boolean);
+                        }
+                    }
+                } catch (errDbAdmins) {
+                    console.warn("Could not query Supabase admin users:", errDbAdmins);
+                }
+
+                const legacyFirebaseUids = new Set([
+                    'B0t4f4nqqpZIQKpT8Ed97xka5gM2',
+                    'uYUa2WYZ5TPg98vle6jQzzrItR53',
+                    '8nojtKUFKUUKDFFpnU6EdueLhkN2',
+                    '2TfuhZVILNQerQK95YL1304jYp83'
+                ]);
+                const masterUid = '3b52d492-e7ee-4302-9b0f-d86006f0c8cb';
+                const allAdminUids = Array.from(new Set([masterUid, ...settingsUids, ...dbAdminUids]))
+                    .filter(uid => uid && !legacyFirebaseUids.has(uid));
 
                 // Fetch user profiles for all admin UIDs concurrently
                 const userDocs = await Promise.all(
@@ -6702,7 +6724,7 @@ body.meeting-mode-active .btn-summary-confirm {
         async function addAdmin() {
             const newUid = document.getElementById('new-admin-uid').value.trim();
             if (!newUid) return alert("Please enter a UID.");
-            if (newUid === 'B0t4f4nqqpZIQKpT8Ed97xka5gM2') return alert("Master Admin is already an admin.");
+            if (newUid === '3b52d492-e7ee-4302-9b0f-d86006f0c8cb') return alert("Master Admin is already an admin.");
             
             try {
                 const docRef = db.collection("settings").doc("admins");
@@ -6768,7 +6790,7 @@ body.meeting-mode-active .btn-summary-confirm {
             const btn = document.getElementById('btn-toggle-maint');
             if (!panel || !badge || !btn) return;
 
-            const masterUid = 'B0t4f4nqqpZIQKpT8Ed97xka5gM2';
+            const masterUid = '3b52d492-e7ee-4302-9b0f-d86006f0c8cb';
             const currentUid = (window.auth && window.auth.currentUser) ? window.auth.currentUser.uid : null;
             if (currentUid === masterUid) {
                 panel.style.display = 'block';
