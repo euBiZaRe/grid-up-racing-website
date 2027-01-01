@@ -640,7 +640,7 @@ function populateCarAndTrackDropdowns() {
         'Mercedes-AMG GT3 2020', 'Chevrolet Corvette Z06 GT3.R', 'Aston Martin Vantage GT3 EVO',
         'Ford Mustang GT3', 'Lamborghini Temerario GT3', 'Mini Stock', 'Street Stock - Panther C1',
         'Dallara P217', 'Cadillac V-Series.R GTP', 'Porsche 963 GTP', 'BMW M Hybrid V8 (Evo)',
-        'Acura ARX-06 GTP', 'Ferrari 499P', 'Supercars Chevrolet Camaro Gen 3', 'Supercars Ford Mustang Gen 3'
+        'Acura ARX-06 GTP', 'Aston Martin Valkyrie AMR-LMH', 'Ferrari 499P', 'Supercars Chevrolet Camaro Gen 3', 'Supercars Ford Mustang Gen 3'
     ]);
 
     if (GARAGE61_DATA && GARAGE61_DATA.drivers) {
