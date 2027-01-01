@@ -138,6 +138,7 @@
     const CLASS_CAR_MODELS = Object.freeze({
         'GTP': [
             'Acura ARX-06 GTP',
+            'Aston Martin Valkyrie AMR-LMH',
             'BMW M Hybrid V8',
             'Cadillac V-Series.R GTP',
             'Ferrari 499P',
@@ -216,7 +217,7 @@
             if (up === cls || up === `${cls} CLASS`) return cls;
             if (models.some(m => m.toUpperCase() === up)) return cls;
         }
-        if (/\bGTP\b|499P|963|V-SERIES|ARX-06|HYBRID V8/i.test(s)) return 'GTP';
+        if (/\bGTP\b|499P|963|V-SERIES|ARX-06|HYBRID V8|VALKYRIE|AMR-LMH/i.test(s)) return 'GTP';
         if (/\bLMP2\b|P217/i.test(s)) return 'LMP2';
         if (/\bLMP3\b|JS P320/i.test(s)) return 'LMP3';
         if (/\bGT3\b/i.test(s)) return 'GT3';
